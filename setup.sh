@@ -68,8 +68,10 @@ run is rejected rather than guessing which one wins.
                    other two browsers' MCP tools in settings.json; remembered
                    in ~/.claude/agent-config.browser. Unset: Playwright advice
                    only, no deny rules. playwright turns on prefer-real-chrome.
---list-features    Print the feature names --skip and --include accept
-                     and exit without linking anything.
+  --list-features    Print the feature names --skip and --include accept,
+                     each on or off for this run (flags and
+                     ~/.claude/agent-config.json applied), and exit without
+                     linking anything.
   --plan, --dry-run  Print what this run would do, one tab-separated action
                      per line (format: scripts/setup-plan-lib.sh), and exit
                      without changing anything. Combines with --skip and
@@ -185,16 +187,6 @@ for entry in "$REPO_ROOT"/claude/conventions/*.md; do
   CONVENTION_NAMES+=("$(basename "$entry" .md)")
 done
 
-if [[ "$LIST_FEATURES" == "1" ]]; then
-  echo "Commands:"
-  printf '  %s\n' ${COMMAND_NAMES[@]+"${COMMAND_NAMES[@]}"}
-  echo "Plugins:"
-  printf '  %s\n' ${PLUGIN_ALL_NAMES[@]+"${PLUGIN_ALL_NAMES[@]}"}
-  echo "Conventions (on by default if listed in claude/conventions/DEFAULT_ENABLED; --include=<name> enables the rest):"
-  printf '  %s\n' ${CONVENTION_NAMES[@]+"${CONVENTION_NAMES[@]}"}
-  exit 0
-fi
-
 # Fail fast on a typo'd --skip/--include name, before anything on disk is
 # touched — same posture as the unknown-argument case above. Without this, a
 # typo'd --skip name would silently install everything (the opposite of what
@@ -261,6 +253,50 @@ case "$BROWSER_CHOICE" in
     ;;
 esac
 
+# ~/.claude/agent-config.json (optional) sets standing per-feature overrides that
+# act like --skip / --include on every run; see docs/setup.md. Flags win: an
+# --include replaces the plugin/command overrides below, and a convention named
+# on the command line is left alone. Without the file this block does nothing
+# and Node is not needed.
+FEATURES_FILE="$HOME/.claude/agent-config.json"
+JSON_SKIPPED=()
+if [[ -f "$FEATURES_FILE" ]]; then
+  if ! command -v node >/dev/null 2>&1 ||
+    ! node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null; then
+    echo "setup: $FEATURES_FILE needs Node 22.18 or newer to read (or remove the file)." >&2
+    exit 1
+  fi
+  join_csv() {
+    local IFS=,
+    printf '%s' "$*"
+  }
+  features_out="$(node "$REPO_ROOT/scripts/ts/features.ts" overrides "$FEATURES_FILE" \
+    "$REPO_ROOT/claude/conventions/DEFAULT_ENABLED" \
+    "--commands=$(join_csv ${COMMAND_NAMES[@]+"${COMMAND_NAMES[@]}"})" \
+    "--plugins=$(join_csv ${PLUGIN_ALL_NAMES[@]+"${PLUGIN_ALL_NAMES[@]}"})" \
+    "--conventions=$(join_csv ${CONVENTION_NAMES[@]+"${CONVENTION_NAMES[@]}"})")" || exit 1
+  in_list() {
+    local n="$1" x
+    shift
+    for x in "$@"; do [[ "$x" == "$n" ]] && return 0; done
+    return 1
+  }
+  while IFS=$'\t' read -r verb name; do
+    case "$verb" in
+      skip) JSON_SKIPPED+=("$name") ;;
+      conv-include)
+        in_list "$name" ${CONV_INCLUDE[@]+"${CONV_INCLUDE[@]}"} ${CONV_SKIP[@]+"${CONV_SKIP[@]}"} ||
+          CONV_INCLUDE+=("$name")
+        ;;
+      conv-skip)
+        in_list "$name" ${CONV_INCLUDE[@]+"${CONV_INCLUDE[@]}"} ${CONV_SKIP[@]+"${CONV_SKIP[@]}"} ||
+          CONV_SKIP+=("$name")
+        ;;
+      "") ;;
+    esac
+  done <<<"$features_out"
+fi
+
 # --include is the positive form of the same selection --skip makes
 # negatively. Rather than teach every downstream consumer (is_skipped,
 # link_dir_contents, prune_skipped_dir_links, the PLUGIN_SRCS loop) a second
@@ -278,6 +314,8 @@ if [[ "$INCLUDE_SET" == 1 ]]; then
     done
     [[ "$included" == 1 ]] || SKIP_FEATURES+=("$known")
   done
+else
+  SKIP_FEATURES+=(${JSON_SKIPPED[@]+"${JSON_SKIPPED[@]}"})
 fi
 
 # Markers that delimit the block setup.sh writes into ~/.claude/CLAUDE.md,
@@ -482,6 +520,40 @@ apply_plan() {
     esac
   done
 }
+
+# --list-features: every feature name with whether this run would leave it on,
+# after --skip/--include, ~/.claude/agent-config.json and the saved conventions.
+if [[ "$LIST_FEATURES" == "1" ]]; then
+  print_state() {
+    local n
+    for n in "$@"; do
+      if is_skipped "$n"; then
+        printf '  %s  off (%s)\n' "$n" "$(exclude_reason "$n")"
+      else
+        printf '  %s  on\n' "$n"
+      fi
+    done
+  }
+  echo "Commands:"
+  print_state ${COMMAND_NAMES[@]+"${COMMAND_NAMES[@]}"}
+  echo "Plugins:"
+  print_state ${PLUGIN_ALL_NAMES[@]+"${PLUGIN_ALL_NAMES[@]}"}
+  echo "Conventions (on by default if listed in claude/conventions/DEFAULT_ENABLED; --include=<name> enables the rest):"
+  conv_on="$({
+    plan_default_conventions
+    plan_opt_in_conventions
+  } | sort -u)"
+  for name in ${CONVENTION_NAMES[@]+"${CONVENTION_NAMES[@]}"}; do
+    skipped=0
+    for s in ${CONV_SKIP[@]+"${CONV_SKIP[@]}"}; do [[ "$s" == "$name" ]] && skipped=1; done
+    if [[ "$skipped" == 0 ]] && grep -qxF "$name" <<<"$conv_on"; then
+      printf '  %s  on\n' "$name"
+    else
+      printf '  %s  off\n' "$name"
+    fi
+  done
+  exit 0
+fi
 
 # Decide first, from the state as it is now; then (unless --plan) apply.
 PLAN="$(plan_install)"

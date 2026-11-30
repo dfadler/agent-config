@@ -877,3 +877,95 @@ assert 'PreToolUse' not in d.get('hooks', {}), d
   refute_file_has "three.md" "$HOME/.claude/CLAUDE.md"
   [ ! -e "$HOME/.claude/agent-config.conventions" ]
 }
+
+# --- ~/.claude/agent-config.json (per-feature overrides) -------------------
+
+# The reader is Node; the fake repo gets the real one.
+install_features_reader() {
+  mkdir -p "$FAKE_REPO/scripts/ts"
+  cp "$REPO_ROOT/scripts/ts/features.ts" "$FAKE_REPO/scripts/ts/features.ts"
+  cp -R "$REPO_ROOT/scripts/ts/lib" "$FAKE_REPO/scripts/ts/lib"
+}
+
+write_features() {
+  mkdir -p "$HOME/.claude"
+  printf '%s\n' "$1" >"$HOME/.claude/agent-config.json"
+}
+
+@test "no agent-config.json: --list-features shows everything on and needs no Node" {
+  run_setup_with --list-features
+  assert_success
+  assert_output_contains "demo  on"
+  assert_output_contains "demo-plugin  on"
+  assert_output_contains "three  off"
+  refute_file_has "agent-config.json" <(echo "$output")
+}
+
+@test "agent-config.json turns off one plugin and one command, the rest stays linked" {
+  install_features_reader
+  write_features '{"features":{"plugin/demo-plugin":false,"command/demo":false}}'
+  run_setup_with --no-companions
+  assert_success
+  assert_output_contains "Skipping plugin (agent-config.json): demo-plugin"
+  [ ! -e "$HOME/.claude/skills/demo-plugin" ]
+  [ ! -e "$HOME/.claude/commands/demo.md" ]
+  grep -qF "@$FAKE_REPO/claude/conventions/one.md" "$HOME/.claude/CLAUDE.md"
+}
+
+@test "agent-config.json: --list-features and --plan reflect it" {
+  install_features_reader
+  write_features '{"features":{"plugin/demo-plugin":false,"convention/three":true,"convention/two":false}}'
+  run_setup_with --list-features
+  assert_success
+  assert_output_contains "demo-plugin  off (agent-config.json)"
+  assert_output_contains "three  on"
+  assert_output_contains "two  off"
+  run_setup_with --plan
+  assert_success
+  assert_output_contains "skip-plugin"
+  assert_output_contains "conventions/three.md"
+  refute_file_has "conventions/two.md" <(echo "$output")
+}
+
+@test "agent-config.json convention entries coexist with the saved conventions file" {
+  install_features_reader
+  mkdir -p "$HOME/.claude"
+  echo "three.md" >"$HOME/.claude/agent-config.conventions"
+  write_features '{"features":{"convention/one":false}}'
+  run_setup_with --no-companions
+  assert_success
+  grep -qF "conventions/three.md" "$HOME/.claude/CLAUDE.md"
+  refute_file_has "conventions/one.md" "$HOME/.claude/CLAUDE.md"
+}
+
+@test "a flag wins over agent-config.json" {
+  install_features_reader
+  write_features '{"features":{"plugin/demo-plugin":false,"convention/three":false}}'
+  run_setup_with --no-companions --include=three,demo-plugin,demo
+  assert_success
+  [ -L "$HOME/.claude/skills/demo-plugin" ]
+  grep -qF "conventions/three.md" "$HOME/.claude/CLAUDE.md"
+}
+
+@test "an unknown id in agent-config.json exits non-zero and links nothing" {
+  install_features_reader
+  write_features '{"features":{"plugin/not-real":false}}'
+  run_setup_with --no-companions
+  [ "$status" -ne 0 ]
+  assert_output_contains "plugin/not-real: no such plugin"
+  [ ! -e "$HOME/.claude/skills" ]
+}
+
+@test "doctor reports a feature agent-config.json turned off that is still linked" {
+  install_features_reader
+  run_setup_with --no-companions
+  assert_success
+  [ -L "$HOME/.claude/skills/demo-plugin" ]
+  write_features '{"features":{"plugin/demo-plugin":false}}'
+  run bash "$FAKE_REPO/scripts/check-companions.sh"
+  assert_output_contains "would unlink these"
+  assert_output_contains "demo-plugin"
+  run_setup_with --no-companions
+  run bash "$FAKE_REPO/scripts/check-companions.sh"
+  assert_output_contains "agent-config.json matches what is linked"
+}

@@ -64,11 +64,18 @@ is_skipped() {
 # Wording for a feature this run leaves out: "--skip" when the user named it,
 # "not in --include" when --include's complement excluded it.
 exclude_reason() {
+  local f
   if [[ "${INCLUDE_SET:-0}" == 1 ]]; then
     printf 'not in --include'
-  else
-    printf -- '--skip'
+    return
   fi
+  for f in ${JSON_SKIPPED[@]+"${JSON_SKIPPED[@]}"}; do
+    if [[ "$f" == "${1:-}" ]]; then
+      printf 'agent-config.json'
+      return
+    fi
+  done
+  printf -- '--skip'
 }
 
 # Print the reference (path after the "@") of each include in the managed
@@ -222,7 +229,7 @@ plan_skipped_plugins() {
   while IFS= read -r plugin_dir; do
     name="$(basename "$plugin_dir")"
     if is_skipped "$name"; then
-      printf 'skip-plugin\t%s\t%s\n' "$name" "$(exclude_reason)"
+      printf 'skip-plugin\t%s\t%s\n' "$name" "$(exclude_reason "$name")"
     fi
   done < <(plan_plugin_dirs)
 }
@@ -317,7 +324,7 @@ plan_dir_contents() {
     # commands/, whose names are built the same way in setup.sh).
     feature="${name%.md}"
     if is_skipped "$feature"; then
-      printf 'skip-command\t%s\t%s\t%s\n' "$dest_dir/$name" "$(exclude_reason)" "$feature"
+      printf 'skip-command\t%s\t%s\t%s\n' "$dest_dir/$name" "$(exclude_reason "$feature")" "$feature"
       continue
     fi
     plan_link "$entry" "$dest_dir/$name"
