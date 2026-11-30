@@ -39,6 +39,31 @@ Real gap: performance traces and heap analysis. Everything else overlaps.
   unless `--userDataDir` is provided"), so logins are not carried over either.
 - Officially supports Google Chrome and Chrome for Testing only.
 
+## Attaching to a running Chrome
+
+Per upstream's
+[advanced-usage.md](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/advanced-usage.md),
+the server can attach to a Chrome that is already running instead of launching its own:
+
+- `--browser-url=http://127.0.0.1:9222`: start Chrome with `--remote-debugging-port=9222`
+  and a non-default `--user-data-dir` (Chrome requires one).
+- `--autoConnect` (Chrome 144+): enable remote debugging at
+  `chrome://inspect/#remote-debugging`; Chrome prompts for permission. It exposes all
+  open windows of the default profile, so avoid it.
+
+This makes a shared browser possible: Playwright attaches with
+`chromium.connectOverCDP('http://localhost:9222')`
+([BrowserType docs](https://playwright.dev/docs/api/class-browsertype)), and
+chrome-devtools-mcp attaches with `--browser-url`. **Not tested, and not a documented
+combination.** Playwright's docs call CDP connections "significantly lower fidelity"
+than its own, and a self-launched Chrome needs Playwright's curated launch args.
+Upstream warns any local application can control the browser while the port is open.
+
+Cheaper for a one-off: Playwright's own `page.context().newCDPSession(page)` gives raw
+DevTools Protocol access (traces, heap) with no new dependency
+([CDPSession docs](https://playwright.dev/docs/api/class-cdpsession)), but without the
+processed insights chrome-devtools-mcp produces.
+
 ## Install safety
 
 - Upstream's manual path (`npm i ...@latest -g`, then copy the skill) is a fetch-and-execute
