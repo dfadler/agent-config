@@ -262,7 +262,7 @@ FEATURES_FILE="$HOME/.claude/agent-config.json"
 JSON_SKIPPED=()
 if [[ -f "$FEATURES_FILE" ]]; then
   if ! command -v node >/dev/null 2>&1 ||
-    ! node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null; then
+    ! node --input-type=module -e 'process.exit(process.features.typescript && typeof import.meta.main === "boolean" ? 0 : 1)' 2>/dev/null; then
     echo "setup: $FEATURES_FILE needs Node 22.18 or newer to read (or remove the file)." >&2
     exit 1
   fi
