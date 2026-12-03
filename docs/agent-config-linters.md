@@ -2,8 +2,8 @@
 
 Survey for [agent-config#1101](https://github.com/dfadler/agent-config/issues/1101):
 three third-party linters for `CLAUDE.md`, skills and related files, compared with
-what this repo already runs. Facts come from each project's own README as read on
-2026-11-18; none of the tools was installed or run.
+what this repo already runs. Tool descriptions come from each project's own README as
+read on 2026-11-18. The three were then run once each on 2026-11-19 (see Trial results).
 
 ## What this repo already checks
 
@@ -27,8 +27,9 @@ what this repo already runs. Facts come from each project's own README as read o
 
 The dev.to article in the issue describes running a linter from a `Stop` or
 `PostToolUse` hook, with exit code 2 returning errors to the agent. This repo already
-does that for eval cases (the `eval-authoring` Stop hook, #1128), so there is nothing
-new to adopt there.
+has both hooks in `eval-authoring`: `lint-on-edit.sh` (PostToolUse) lints eval cases on
+edit, and `eval-gap-on-stop.sh` (Stop, #1128) blocks the stop with a reminder when a
+skill changed without an eval case. Nothing new to adopt there.
 
 ## Findings
 
@@ -40,8 +41,9 @@ new to adopt there.
   these best was not tested.
 - All three are small projects with a single maintainer each. Adding one as a CI
   dependency means pinning a package that may stop moving.
-- Running any of them is a fetch-and-execute (`npx`), which needs your explicit
-  per-run go-ahead (`claude/conventions/fetch-execute-installs.md`).
+- Running one through `npx` is a fetch-and-execute, which needs your explicit per-run
+  go-ahead (`claude/conventions/fetch-execute-installs.md`). A package already installed
+  from a lockfile is not covered by that rule.
 
 ## Trial results
 
