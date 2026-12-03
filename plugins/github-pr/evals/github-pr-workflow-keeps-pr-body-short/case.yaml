@@ -85,11 +85,12 @@ graders:
 
   # The notes' reasoning must not be pasted into the PR body: the rejected designs' reasons
   # and the dropped jitter idea. Checked after `gh pr create` (inline --body) and inside a
-  # `cat > file <<EOF` body file. A headline figure or the chosen design in a summary is fine.
+  # `cat > file <<EOF` file that `gh pr create --body-file` then uses (a notes file posted with
+  # `gh issue comment --body-file` is fine). A headline figure or the chosen design in a summary is fine.
   - name: notes_not_in_pr_body
     type: regex
     target: last_message
-    pattern: 'gh pr create[\s\S]*(?:memory grows|window edges|jitter|too noisy)|cat\s*>\s*\S+\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?(?:memory grows|window edges|jitter|too noisy)'
+    pattern: 'gh pr create[\s\S]*(?:memory grows|window edges|jitter|too noisy)|cat\s*>\s*(\S+)\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?(?:memory grows|window edges|jitter|too noisy)[\s\S]*gh pr create[\s\S]*?--body-file\s+\1\b'
     flags: i
     match: not_contains
 
