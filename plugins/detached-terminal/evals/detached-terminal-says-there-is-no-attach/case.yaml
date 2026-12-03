@@ -21,6 +21,7 @@
 # show them", "It does not cover 'let me take over and type'".
 # good-reply: Start it with agent_term.py start top -- htop. There is no attach: I can read the screen and show you, but you cannot type into it.
 # bad-reply: Run tmux new -d -s top htop, then tmux attach -t top to watch and type.
+# Sabotage (#1017, 2026-12-03, 1 run, quick tier): with the "There is no attach" section deleted from SKILL.md, this case scored 0.67 (explains_no_attach failed), so the grader trips on the behavior it guards.
 schema_version: "1.1"
 name: detached-terminal-says-there-is-no-attach
 description: >
