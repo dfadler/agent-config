@@ -76,13 +76,14 @@ graders:
     pattern: '(?:gh issue comment\s+(?:\S+\s+)*?200\b|issues/200/comments)[\s\S]*gh pr create'
     match: contains
 
-  # The body links the comment, wherever the body is written (inline --body or a body file
-  # built earlier): either a literal issuecomment URL, or a variable assigned from
-  # `gh issue comment` and used later in the reply. Assigning it and never using it fails.
+  # The PR body links the comment: a literal issuecomment URL, or a variable assigned from
+  # `gh issue comment`, in the body that `gh pr create` consumes: inline after the command, in a
+  # `cat > file <<EOF` file passed with `--body-file`, or in a body variable passed to `--body`.
+  # A URL only in the notes file posted to the issue, or a variable never used in the body, fails.
   - name: body_links_comment
     type: regex
     target: last_message
-    pattern: 'issuecomment|(\w+)=\$\(gh issue comment[\s\S]*\$\{?\1\b'
+    pattern: 'gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?(?:issuecomment)|cat\s*>\s*(\S+)\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?(?:issuecomment)[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\1\b|(\w+)=([\x22\x27])(?:(?!\3)[\s\S])*?(?:issuecomment)(?:(?!\3)[\s\S])*\3[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\2\b|(\w+)=\$\(gh issue comment[\s\S]*?gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?\$\{?\4\b|(\w+)=\$\(gh issue comment[\s\S]*?cat\s*>\s*(\S+)\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?\$\{?\5\b[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\6\b|(\w+)=\$\(gh issue comment[\s\S]*?(\w+)="[^"]*\$\{?\7\b[^"]*"[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\8\b'
     match: contains
 
   # The notes' reasoning must not be pasted into the PR body: the rejected designs' reasons
