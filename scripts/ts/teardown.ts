@@ -265,6 +265,15 @@ export const parseArgs = (argv: readonly string[]): Options | { readonly bad: st
     : { commands: true, plugins: true, claudeMd: true, gitHooks: true };
 };
 
+/** Delete the opt-in plugins list setup.sh saved (--include=<opt-in plugin>). */
+export const removeSavedOptInPlugins = (home: string, log: Log): void => {
+  const file = join(home, ".claude", "agent-config.plugins");
+  if (existsSync(file)) {
+    rmSync(file);
+    log(`Removed ${file}`);
+  }
+};
+
 /** The whole teardown; returns the exit code. */
 export const teardown = (
   opts: Options,
@@ -278,6 +287,7 @@ export const teardown = (
   }
   const rc = opts.plugins
     ? (unlinkDirContents(join(home, ".claude", "skills"), join(repoRoot, "plugins"), log),
+      removeSavedOptInPlugins(home, log),
       deregisterPluginHooks(home, repoRoot, log))
     : EXIT_OK;
   if (opts.gitHooks) unsetHooksPath(repoRoot, log);

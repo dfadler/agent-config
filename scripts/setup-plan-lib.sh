@@ -24,6 +24,8 @@
 #   personal-create   <personal>             create the empty personal file
 #   save-conventions  <file> <comma-list>    rewrite the opt-in conventions file
 #                                            (empty list removes it)
+#   save-plugins      <file> <comma-list>    rewrite the opt-in plugins file
+#                                            (empty list removes it)
 #   strip-personal-conventions <file> <comma-list>   one-time: remove hand-written
 #                                            convention includes from CLAUDE.personal.md
 #   include           <ref>                  one @-include of the managed section
@@ -198,6 +200,55 @@ plan_save_conventions() {
   printf 'save-conventions\t%s\t%s\n' "$OPT_IN_FILE" "$wanted"
 }
 
+# Per-machine file listing the opt-in plugins (OPT_IN_PLUGINS in setup.sh) this
+# machine enabled, one name per line, # comments. Written by setup.sh.
+OPT_IN_PLUGINS_FILE="$HOME/.claude/agent-config.plugins"
+
+# Names (sorted, unique) of the opt-in plugins that should be on: the saved file
+# plus this run's --include, minus this run's --skip. PLUG_INCLUDE / PLUG_SKIP
+# come from setup.sh; names that are not opt-in plugins are ignored.
+plan_opt_in_plugins() {
+  local line name s skipped
+  {
+    if [[ -f "$OPT_IN_PLUGINS_FILE" ]]; then
+      while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%%#*}"
+        line="${line## }"
+        line="${line%% }"
+        [[ -n "$line" ]] && printf '%s\n' "$line"
+      done <"$OPT_IN_PLUGINS_FILE"
+    fi
+    printf '%s\n' ${PLUG_INCLUDE[@]+"${PLUG_INCLUDE[@]}"}
+  } | sort -u | while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    in_list "$name" "${OPT_IN_PLUGINS[@]}" || continue
+    skipped=0
+    for s in ${PLUG_SKIP[@]+"${PLUG_SKIP[@]}"}; do
+      [[ "$s" == "$name" ]] && skipped=1
+    done
+    [[ "$skipped" == 1 ]] || printf '%s\n' "$name"
+  done
+}
+
+# save-plugins <file> <comma-list>: rewrite the saved file when the wanted list
+# differs from what it holds (empty list removes the file).
+plan_save_plugins() {
+  local wanted current="" line
+  wanted="$(plan_opt_in_plugins | paste -sd, -)"
+  if [[ -f "$OPT_IN_PLUGINS_FILE" ]]; then
+    current="$(
+      while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%%#*}"
+        line="${line## }"
+        line="${line%% }"
+        [[ -n "$line" ]] && printf '%s\n' "$line"
+      done <"$OPT_IN_PLUGINS_FILE" | sort -u | paste -sd, -
+    )"
+  fi
+  [[ "$wanted" == "$current" ]] && return 0
+  printf 'save-plugins\t%s\t%s\n' "$OPT_IN_PLUGINS_FILE" "$wanted"
+}
+
 # The managed-section body: one "@<ref>" line per include ref.
 managed_section_body() {
   local ref
@@ -221,7 +272,7 @@ plan_skipped_plugins() {
   local plugin_dir name
   while IFS= read -r plugin_dir; do
     name="$(basename "$plugin_dir")"
-    if is_skipped "$name"; then
+    if is_skipped "$name" && ! { in_list "$name" "${OPT_IN_PLUGINS[@]}" && ! in_list "$name" ${PLUG_SKIP[@]+"${PLUG_SKIP[@]}"}; }; then
       printf 'skip-plugin\t%s\t%s\n' "$name" "$(exclude_reason)"
     fi
   done < <(plan_plugin_dirs)
@@ -496,6 +547,7 @@ plan_install() {
   plan_skipped_plugins
   plan_mkdir "$HOME/.claude"
   plan_save_conventions
+  plan_save_plugins
   plan_strip_personal_conventions
   plan_claude_md
   plan_dir_contents "$REPO_ROOT/claude/commands" "$HOME/.claude/commands"
