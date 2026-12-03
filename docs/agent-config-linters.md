@@ -68,10 +68,36 @@ reminder when a skill changed without an eval case. Nothing new to adopt there.
 
 None of the three found a gap the existing checks miss.
 
-## Alternatives found (2026-11-20, desk research, none run)
+Two more were run once each on 2026-12-03, from a fresh worktree, no repo edits:
+
+- **ctxlint 0.30.0** (`npx @yawlabs/ctxlint@0.30.0`, exit 0, about 6s): 4 errors, 8
+  warnings, 3 infos over 3 context files. 0 real gaps. The 4 errors are false
+  positives: it resolved `./setup.sh` and `./upgrade.sh` in `claude/CLAUDE.md`
+  relative to `claude/` and called them missing, so its headline "broken paths" check
+  was wrong on every hit. The 7 stale-path warnings are true but sit in the gitignored
+  `.claude/settings.local.json`. It reported no contradictions between files. Exits 0
+  even with errors unless `--strict`.
+- **skilldoctor 0.1.1** (`npx @studiomeyer-io/skilldoctor@0.1.1 check . --json`, exit 1,
+  grade F 57/100): 362 files, 130 findings. All 64 `sec/*` hits (prompt injection,
+  destructive command, disable-safety, secret access, exfiltration) are this repo's
+  own defensive docs or env-var names, so 0 true security hits. 58 more are the
+  deliberately bad fixtures under `plugins/eval-authoring/tests/lint-fixtures/`. Not
+  usable as a gate.
+  - **One real finding:** `skill/description-too-long`. I recounted the skill and agent
+    descriptions outside the fixtures: 9 of 80 exceed 1024 characters (the longest
+    1894, in `plugins/linux-administration/SKILL.md`), and 4 exceed 1536. The
+    [Agent Skills spec](https://agentskills.io/specification) caps `description` at 1024.
+    The [Claude Code skills reference](https://code.claude.com/docs/en/skills) says the
+    combined `description` and `when_to_use` text is truncated at 1,536 characters in
+    the skill listing, so trigger text at the end of those 4 can be cut. A search of
+    `scripts/ts` and `plugins/*/scripts/ts` found no length check, and
+    `claude plugin validate --strict` passes on all of them.
+
+## Alternatives found (2026-11-20, desk research)
 
 Read from each project's README or registry page, so star counts and activity are
-approximate. All are MIT and single-maintainer or small-org unless noted.
+approximate. ctxlint and skilldoctor were run later (above); the others were not. All
+are MIT and single-maintainer or small-org unless noted.
 
 | Tool | Covers | Why it might matter |
 |---|---|---|
@@ -93,10 +119,13 @@ and agentlint.app.
   `bash scripts/ci.sh validate-plugins` (part of `check`, and a step in
   `typescript.yml` with Claude Code pinned to 2.1.300, as in `plugin-evals.yml`).
   Off CI it skips when the `claude` CLI is missing; under CI it fails.
-- **Not adopted:** cclint, claudelint and agentlinter. The trials above found no gap the
-  existing checks miss, and none reads this repo's skill bodies, hooks or scripts.
-- **Open:** whether to trial ctxlint (checks `CLAUDE.md` against the repo) or skilldoctor
-  (security rules). Each trial needs a per-command go-ahead.
+- **Not adopted:** cclint, claudelint, agentlinter, ctxlint and skilldoctor. The trials
+  above found no gap the existing checks miss, except the one skilldoctor description
+  length finding, which a few lines in `check-plugin-structure` would cover without the
+  tool.
+- **Open (owner's call):** add a `description` length check to `check-plugin-structure`
+  (cap 1024 per the Agent Skills spec, or 1536 for Claude Code's listing), which means
+  first shortening the 9 or 4 skills that exceed it.
 - **Follow-up:** [#1155](https://github.com/dfadler/agent-config/issues/1155) researches
   `claude plugin validate` and where it belongs in the plugin-writing workflow. If a
   suspected gap (`settings.json` schema, `.mcp.json`, `@import` resolution) starts to
