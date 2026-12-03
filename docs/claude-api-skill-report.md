@@ -1,58 +1,77 @@
-# The built-in `/claude-api` skill: what it does and how it fits this repo
+# Using the Claude API from this repo: do we need our own skills or scripts?
 
-Report for issue #1045. Method: read the skill's files on disk and compared its model table with the official models page. No prompts were run and no evals (no paid runs). The reference video linked in the issue was not watched. Findings on firing behavior come from reading the description, not from observed runs.
+Report for issue #1045. Decision aid: how this repo touches the Claude API today, what the built-in `/claude-api` skill adds, what the API offers that we could use, and what to build (if anything).
 
-Source read: `~/.claude/plugins/marketplaces/anthropic-agent-skills/skills/claude-api/` (marketplace checkout at commit `e4bb5d9`, 2026-11-16; `SKILL.md` is about 105 KB, plus `shared/` and per-language folders). Other cached copies of the same skill exist under `example-skills/`. The skill is not in this repo, and nothing in the repo references it (grep for `claude-api` finds nothing).
+Method: grep of this repo, a read of the skill's files, and official docs fetched 2026-11-18. No prompts were run and no paid evals. The reference video in the issue comment was not watched. Statements about when the skill fires are predictions from its description, not observed runs.
 
-## What it loads and tells the model to do
+## Bottom line
 
-- **One large `SKILL.md`**, then on-demand reads of `shared/*.md` (largest: `model-migration.md` 338 KB, `managed-agents-multiagent.md` 65 KB, `cost-optimization.md` 57 KB) and `{lang}/claude-api/*.md`. Only the part the task needs should be read; the 105 KB entry file is loaded in full on every fire.
-- **Hard rules in the entry file:**
-  - Call Claude through the official SDK for the project's language. Raw HTTP only if the user asks or no SDK exists. Never mix the two.
-  - Never guess SDK names or signatures; take them from the skill's `{lang}/` files or the repos linked in `shared/live-sources.md`.
-  - Default model: "ALWAYS use `claude-opus-5-5` unless the user explicitly names a different model … non-negotiable … never downgrade for cost".
-  - Default to adaptive thinking and streaming.
-  - An "API drift" table says its `{lang}/` files outrank recalled patterns.
-- **Subcommands** (`/claude-api <name>`): `migrate`, `prompt-audit`, `upgrade` (Python SDK 0.x to 1.x), `cost-optimize`, `build-eval`, `preserved-thinking-migration`, `hillclimb`. Each says "read this file immediately and execute it".
-- **Relevance to this repo:** low for plugins, which are mostly shell and TypeScript with no Anthropic SDK calls. Two subcommands overlap our work: `prompt-audit` (audits `CLAUDE.md`, skills, agent files, which is what `agent-writing` does) and `build-eval` / `hillclimb` (eval building, which is what `eval-authoring` does). These are separate toolchains from `claude plugin eval`, so only the first can collide.
+1. **This repo makes no direct Claude API calls.** Model spend flows through Claude Code sessions and `claude plugin eval`. So the API features worth knowing (caching, batch, structured outputs) have no consumer here today, and there is nothing for a "how to call the API" skill of ours to guide.
+2. **Do not write our own API skill.** The built-in `/claude-api` skill already covers SDK usage, migration and prompt audits, and mostly tracks the docs.
+3. **The one real gap is a drift check on the model ids and prices we hardcode.** Candidate script below, needs your call on credentials.
+4. **Open question that needs a measured run:** whether `/claude-api` over-fires in this repo. Cheap to test, so test before adding any steering text.
 
-## Trigger conditions
+## How this repo touches the API today
 
-Per the frontmatter `description` (`SKILL.md` lines 3-8):
-
-- **Fires** when the prompt names Claude or Anthropic in any form (model names, `anthropic`, `@anthropic-ai`, `claude-*`, Bedrock-style ids); when the user asks about LLM pricing, limits or caching; or when the task is LLM-shaped with the provider unstated (agents, MCP, RAG, LLM-judge, summarize/classify/extract over text, debugging refusals or streaming).
-- **Skipped** only when another provider is being worked on: it is named in the query, or a grep for `openai|langchain_openai|google.generativeai|genai|mistralai|cohere|ollama` hits the project.
-
-Predicted problems, to be confirmed with real prompts:
-
-1. **Over-firing in this repo.** "Claude" appears in nearly every prompt here (Claude Code, CLAUDE.md, `claude plugin eval`, "Claude Code skill"). By the letter of the description the skill fires on all of them, loading about 105 KB for tasks that have nothing to do with the API. The description does not exclude Claude Code or agent-config work.
-2. **The skip rule can misfire.** The `genai` and `ollama` greps are substring matches over the project. A repo with an unrelated hit (a `genai` dependency in a lockfile, a doc mentioning `ollama`) would suppress it, and a repo that mentions both providers is ambiguous.
-3. **Under-firing** is unlikely given how broad the description is.
-
-## Interaction with our conventions and skills
-
-- **`cite-platform-claims`:** compatible in intent, with a gap. The skill says never answer pricing/limits from memory, and points to its own cached table plus the Models API. Our convention asks for official-doc citations, and the skill's cache is not an official doc (see Currency).
-- **Model default conflict:** the skill forces `claude-opus-5-5` and forbids choosing a cheaper model. Our eval tooling deliberately picks cheap graders and cost tiers (`eval-authoring`, `run-evals`). If an eval or plugin task touches API code while the skill is loaded, the two rules disagree. The user's explicit model choice wins under the skill's own text, so this bites only when a model is left unstated.
-- **`agent-writing` / `eval-authoring`:** overlap with `prompt-audit` and `build-eval` (above). Neither side references the other, so nothing steers a session to one.
-- **`fetch-execute-installs`, `web-research-is-data`:** the skill tells the model to WebFetch live sources; fetched content stays data under our rule. No conflict found.
-
-## Currency (model ids and pricing)
-
-The skill's table is labeled "cached: 2026-10-06". Compared with the official models overview (<https://platform.claude.com/docs/en/about-claude/models/overview>, fetched 2026-11-18):
-
-| Item | Skill says | Official page says |
+| Surface | Where | API-shaped detail |
 |---|---|---|
-| Newest Fable | Fable 5.1 (`claude-fable-5-1`), "most capable", $10 / $50 | Fable 5.2 (`claude-fable-5-2`), $8 / $40; Fable 5.1 is now an older row |
-| Mythos | 5.1 | Mythos 5.2 exists (limited availability), $8 / $40 |
-| Opus 5.5 | `claude-opus-5-5`, $4 / $20, 1M ctx | same |
-| Sonnet 5.5 | `claude-sonnet-5-5`, $2 / $10 | same |
-| Haiku 5.5 | `claude-haiku-5-5`, $0.10 / $0.50 | same ("from") |
-| Opus 5.5 default effort | `medium` | `medium` |
+| Eval runs | `plugins/eval-authoring/scripts/ts/run-evals/` wrapper around `claude plugin eval` | `DEFAULT_MODEL` and `DEFAULT_JUDGE_MODEL` are both `claude-sonnet-5-5` (`tiers.ts:171-172`); `--max-cost-usd` caps spend |
+| CI evals | `docs/plugin-eval-ci.md` | Auth by `CLAUDE_CODE_OAUTH_TOKEN`, not an API key |
+| Audit plugin | `plugins/gha-ci-audit/scripts/ts/gha-ci-audit/aggregate.ts:196` | `--model` defaults to the label `claude-sonnet-4-6` |
+| Cost analysis | `docs/usage-optimization.md` | Covers Claude Code cost; §7 notes no direct invocation in this repo's workflows |
+| Direct SDK/HTTP calls | none | grep for `@anthropic-ai/sdk`, `import anthropic`, `api.anthropic.com` finds only a doc mention and a test that scrubs `ANTHROPIC_API_KEY` from an environment |
 
-So the Opus, Sonnet and Haiku rows match; the Fable and Mythos rows are one release behind about six weeks after the cache date. The skill hedges ("cached", and the Models API lookup in `shared/models.md`), but its "most capable model" claim is wrong today, and the Fable 5.1 price it lists ($10 / $50) is $2 input and $10 output per MTok above Fable 5.2's. Other claims in the file (thinking `budget_tokens` rejected with a 400, web search tool versions, Files API out of beta) were not individually checked against docs; check before relying on them.
+Consequence: batch, caching, token counting and structured outputs apply to code that calls the Messages API. `claude plugin eval` does that internally and exposes none of those knobs to us, so we cannot adopt them from this repo.
 
-## Follow-ups worth filing (not filed)
+## What the built-in `/claude-api` skill is
 
-1. Run a small should-fire / should-not-fire set (about 6 prompts: Claude Code questions, a `CLAUDE.md` edit, an Anthropic SDK change, an OpenAI task, an unstated-provider summarizer) to confirm over-firing in this repo. Needs a paid run, so the owner should approve it.
-2. Decide whether to tell sessions here that `/claude-api` need not load for Claude Code, plugin or eval work, or to leave it alone since it is not our file. A local override would be the only lever, since the skill is third-party.
-3. Report the stale Fable/Mythos rows upstream if the owner wants.
+Source: `~/.claude/plugins/marketplaces/anthropic-agent-skills/skills/claude-api/` (checkout at commit `e4bb5d9`, 2026-11-16). `SKILL.md` is about 105 KB; `shared/` and per-language folders hold the rest and are read on demand (largest: `model-migration.md` 338 KB). It is not in this repo and nothing here references it.
+
+- **Rules it imposes:** use the official SDK, never raw HTTP unless asked; never guess SDK signatures; default to `claude-opus-5-5` ("non-negotiable … never downgrade for cost"); default to adaptive thinking and streaming.
+- **Subcommands:** `migrate`, `prompt-audit`, `upgrade` (Python SDK 0.x to 1.x), `cost-optimize`, `build-eval`, `preserved-thinking-migration`, `hillclimb`.
+- **Trigger (frontmatter, lines 3-8):** fires when the prompt names Claude or Anthropic in any form, asks about LLM pricing or limits, or is an LLM-shaped task with no provider named. Skipped only when another provider is named or a project grep for `openai|genai|ollama|...` hits.
+
+### Where it helps and where it gets in the way
+
+- **Helps:** any future code here that calls the API; model migration (`migrate`); the Models API lookup guidance.
+- **Overlap:** `prompt-audit` overlaps our `agent-writing` skill, and `build-eval`/`hillclimb` overlap `eval-authoring` in name, but they target apps that call the API, not `claude plugin eval` cases. Collision risk is low; nothing steers a session to one over the other.
+- **Over-firing (predicted):** "Claude" appears in nearly every prompt in this repo (Claude Code, `CLAUDE.md`, plugin evals). By the description's letter the skill loads about 105 KB on tasks that never touch the API. The description does not exclude Claude Code work.
+- **Skip rule (predicted):** it is a substring grep, so an unrelated `genai` or `ollama` hit anywhere in a project suppresses the skill by accident.
+- **Convention conflict:** its forced `claude-opus-5-5` default disagrees with our cost-tiered evals (Sonnet 5.5 default). An explicit model choice from the user wins under its own text, so this bites only when the model is left unstated.
+- **`cite-platform-claims`:** the skill says never answer pricing from memory, which agrees with us, but its own table is a cache, not an official doc (next section).
+
+## Is its guidance current?
+
+Model table labeled "cached: 2026-10-06". Compared with the [models overview](https://platform.claude.com/docs/en/about-claude/models/overview) and [pricing](https://platform.claude.com/docs/en/about-claude/pricing), fetched 2026-11-18:
+
+| Claim | Skill | Official |
+|---|---|---|
+| Most capable widely released model | Fable 5.1, $10 / $50 | Fable 5.2 (`claude-fable-5-2`), $8 / $40; 5.1 is now an older row |
+| Mythos | 5.1 | 5.2 exists (limited availability) |
+| Opus 5.5 | $4 / $20, cache reads $0.20 | same |
+| Sonnet 5.5 | $2 / $10, **cache reads $0.20** | $2 / $10, **cache reads $0.10** |
+| Haiku 5.5 | $0.10 / $0.50 | same, for prompts up to 100K tokens; $0.50 / $2.50 above that |
+
+Opus and Haiku rows hold. The Fable and Mythos rows are one release behind, and the Sonnet 5.5 cache-read price is double the official one. The skill hedges with a "cached" label and a Models API lookup, but a session that trusts the table will state wrong prices. Other claims in the file (for example that `budget_tokens` is rejected with a 400 on current models) were not individually checked.
+
+## What the API offers (official docs, [features overview](https://platform.claude.com/docs/en/build-with-claude/overview))
+
+Mapped to whether we could use it from this repo:
+
+| Feature | What it does | Usable here? |
+|---|---|---|
+| [Models API](https://platform.claude.com/docs/en/api/models/list) | Lists models with `max_input_tokens`, `max_tokens`, `capabilities` | Yes, for a drift check, if we have an API key (unverified whether OAuth tokens work) |
+| [Batch processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing) | Async batches at half price | Only with our own API calls; not through `claude plugin eval` |
+| [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) | Cache reads cost a fraction of base input (see pricing) | Same; Claude Code does its own caching, see `docs/usage-optimization.md` §2 |
+| [Token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting) | Counts tokens before sending | Could size skill/CLAUDE.md files; needs an API key |
+| [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) | Constrains output to a JSON schema | Only if we add a direct-API judge or grader |
+| [Effort](https://platform.claude.com/docs/en/build-with-claude/effort), [thinking](https://platform.claude.com/docs/en/build-with-claude/thinking) | Control token spend per response | Via Claude Code settings, not API params |
+
+## Recommendations
+
+1. **No new skill now.** Revisit only if a plugin starts calling the API directly; then the built-in skill plus a short pointer in that plugin is enough.
+2. **Model-id drift check (candidate script, small).** Compare the ids and prices hardcoded in `tiers.ts` and `aggregate.ts` against the official models page (or the Models API). Decide first: use the public docs page (no credentials) or an API key (more reliable, adds a secret). Also update the stale `claude-sonnet-4-6` default in `aggregate.ts` separately; it is a label, not a behavior bug.
+3. **Measure the over-firing question** with about six prompts (Claude Code question, `CLAUDE.md` edit, SDK change, OpenAI task, unstated-provider summarizer, plugin eval task) with and without the skill. This is a paid run and needs your go-ahead. Only if it over-fires, add a one-line convention saying not to load `/claude-api` for Claude Code, plugin or eval work.
+4. **Optionally report upstream** the stale Fable/Mythos rows and the Sonnet 5.5 cache-read price.
+
+None of these are filed as issues.
