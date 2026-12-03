@@ -35,8 +35,12 @@ Real gap: performance traces and heap analysis. Everything else overlaps.
   gateway. chrome-devtools-mcp is a different mechanism (a local Node process
   launching or attaching to Chrome), so that reason does not obviously apply. **Not
   tested.** Verify before relying on it.
-- Like Playwright it uses a clean profile by default ("Isolated is enabled by default
-  unless `--userDataDir` is provided"), so logins are not carried over either.
+- The MCP server does not use a clean profile by default. It reuses a persistent profile
+  at `$HOME/.cache/chrome-devtools-mcp/chrome-profile`, so logins can carry over between
+  sessions; pass `--isolated` for a fresh one
+  ([advanced-usage.md](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/advanced-usage.md)).
+  The `chrome-devtools` CLI differs: its daemon is isolated unless `--userDataDir` is
+  given ([cli.md](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/cli.md)).
 - Officially supports Google Chrome and Chrome for Testing only.
 
 ## Attaching to a running Chrome
@@ -82,12 +86,20 @@ processed insights chrome-devtools-mcp produces.
 The issue's premise is partly out of date. Upstream ships a Claude Code plugin:
 `/plugin marketplace add ChromeDevTools/chrome-devtools-mcp`, then
 `/plugin install chrome-devtools-mcp@chrome-devtools-plugins`. Its `plugin.json`
-declares the MCP server pinned to the exact version
-(`npx --prefix ${CLAUDE_PLUGIN_DATA} chrome-devtools-mcp@1.13.0`) and includes all
+declares the MCP server pinned to an exact version
+(`npx --prefix ${CLAUDE_PLUGIN_DATA} chrome-devtools-mcp@<version>`) and includes all
 skills. So no copy into `~/.claude/skills/` and no hand-written wrapper plugin is needed.
-The pin is still an `npx` fetch, so it needs the same explicit yes, once per
-version. The README also warns skills must be refreshed whenever the server updates;
-a plugin install avoids that drift.
+
+- **Version:** this review read 1.13.0, but the marketplace commands install whatever
+  `main` pins. On 2026-11-30 that was 1.15.0, outside this review. No verified way to
+  select 1.13.0 was found; re-check the manifest before installing.
+- **Approval:** the pin is still an `npx` fetch, so each run needs its own explicit yes
+  (`fetch-execute-installs.md`), not one yes per version.
+- **CLI skill:** `chrome-devtools-cli` calls a `chrome-devtools` executable that the
+  plugin does not install; it comes from `npm i chrome-devtools-mcp -g`
+  ([installation.md](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/skills/chrome-devtools-cli/references/installation.md)).
+  A plugin update does not update it, so update it separately to match the skill. The
+  README's "keep skills up to date" drift warning therefore still applies to the CLI.
 
 ## Recommendation
 
