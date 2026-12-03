@@ -90,6 +90,30 @@ full rationale and incident history. `bash scripts/ci.sh lint-actions`/`actionli
 the required check for a workflow-*syntax* problem — none of the above can
 diagnose one, since a syntax error never reaches a runner.
 
+## When `gh pr` fails on a rate limit
+
+`gh pr create` calls GraphQL, and `gh pr view` and `gh pr checks` read PR data
+that way too. GraphQL and REST have separate hourly limits, so a PR command that
+fails with a rate-limit error does not mean REST is out. Check, then use REST:
+
+```bash
+gh api rate_limit --jq .resources.graphql   # remaining, reset (epoch seconds)
+gh api repos/<o>/<r>/pulls/<n>              # PR state, head.sha, mergeable
+gh api repos/<o>/<r>/commits/<sha>/check-runs --paginate
+gh api repos/<o>/<r>/pulls -f title=... -f head=... -f base=main -F draft=true -F body=@<file>
+```
+
+- `mergeable` is `null` while GitHub computes it: ask again shortly.
+- `check-runs` pages at 100 and keeps only the 1000 most recent check suites per ref.
+- Review-thread resolution (`isResolved`) exists only in GraphQL: with GraphQL
+  exhausted, say so and wait for the reset rather than guessing.
+- `pr-snapshot.ts` is GraphQL-backed: out of quota it reports the `gh` error
+  (`snapshot-error`, or exit 1) and does not fall back.
+
+Sources: docs.github.com/en/rest/rate-limit/rate-limit,
+/en/graphql/overview/rate-limits-and-node-limits-for-the-graphql-api,
+/en/rest/pulls/pulls, /en/rest/checks/runs.
+
 ## Follow-ups must be filed issues
 
 If a PR body says "follow-up", "later" or "out of scope", file each item as an
