@@ -54,6 +54,14 @@ reply terse.
   keeping every `## ` heading in order and its checklist. Put extra material (such
   as "Not checked") under those headings. Delete a section only when its own comment
   says to. Check: `gh pr view <n> --json body` shows every template heading.
+- Write the title and body for a reader who has not seen the diff. Open the
+  summary with the problem in plain words, taken from the user's request, then
+  the fix in a sentence or two; never lead with a list of changed files or
+  functions. The title keeps the repo's `type(scope): subject` form (check recent
+  merged PRs) and its subject says what the change fixes or enables, not which
+  code moved. Under "How verified", one line on how you proved it. Before
+  creating, read the title, body and any attachment for secrets and private
+  details.
 - Size a PR by whether it would be mergeable and valuable standing alone, not by
   line count. Split when a piece is independently useful on its own; keep pieces
   together when they only make sense as one concern.
