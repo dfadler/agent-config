@@ -27,9 +27,10 @@ read on 2026-11-18. The three were then run once each on 2026-11-19 (see Trial r
 
 The dev.to article in the issue describes running a linter from a `Stop` or
 `PostToolUse` hook, with exit code 2 returning errors to the agent. This repo already
-has both hooks in `eval-authoring`: `lint-on-edit.sh` (PostToolUse) lints eval cases on
-edit, and `eval-gap-on-stop.sh` (Stop, #1128) blocks the stop with a reminder when a
-skill changed without an eval case. Nothing new to adopt there.
+has both hooks in `eval-authoring`, but not through exit code 2: both wrappers exit 0.
+`lint-on-edit.sh` (PostToolUse) lints eval cases on edit and reports findings as
+context, and `eval-gap-on-stop.sh` (Stop, #1128) returns a JSON block decision with a
+reminder when a skill changed without an eval case. Nothing new to adopt there.
 
 ## Findings
 
