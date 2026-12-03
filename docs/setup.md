@@ -145,8 +145,10 @@ IDs are `plugin/<name>`, `command/<name>` and `convention/<name>`, the names
 `true` enables an opt-in one and `false` drops any. An unknown ID or a non-boolean value
 stops setup before it changes anything. Flags win: `--include` replaces the plugin and
 command entries, and a convention named on the command line ignores its entry. A
-convention entry is saved into `agent-config.conventions` like its flag would be, so
-deleting the entry later does not undo it. Reading the file needs Node 22.18 or newer;
+`true` convention entry is saved into `agent-config.conventions` like its flag would be,
+so deleting the entry later does not undo it. A `false` entry on a default convention
+is not saved: it holds only while the entry stays, and deleting it enables the
+convention again. Reading the file needs Node 22.18 or newer;
 setup says so and stops if Node is missing. `./setup.sh --list-features` shows each name
 with its effective state, and `--plan` shows what the entries would change. Teardown leaves the file alone. Hooks,
 skills and agents have no entry yet: they go with their plugin.
