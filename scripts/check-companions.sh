@@ -1721,6 +1721,11 @@ check_feature_overrides() {
     while IFS= read -r line; do printf '  %s\n' "$line" >&2; done <<<"$stale"
     return 0
   fi
+  # A convention entry changes the managed CLAUDE.md block, not a symlink.
+  if printf '%s\n' "$plan" | awk -F'\t' '$1 == "claude-md" {found=1} END {exit !found}'; then
+    echo "⚠ $file: setup would update the managed block in ~/.claude/CLAUDE.md (a convention it turns on or off); run ./setup.sh to apply it" >&2
+    return 0
+  fi
   echo "✓ $file matches what is linked"
 }
 

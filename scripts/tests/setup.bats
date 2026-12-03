@@ -969,3 +969,15 @@ write_features() {
   run bash "$FAKE_REPO/scripts/check-companions.sh"
   assert_output_contains "agent-config.json matches what is linked"
 }
+
+@test "doctor reports a convention agent-config.json turned off that is still included" {
+  install_features_reader
+  run_setup_with --no-companions
+  assert_success
+  write_features '{"features":{"convention/one":false}}'
+  run bash "$FAKE_REPO/scripts/check-companions.sh"
+  assert_output_contains "managed block"
+  run_setup_with --no-companions
+  run bash "$FAKE_REPO/scripts/check-companions.sh"
+  assert_output_contains "agent-config.json matches what is linked"
+}
