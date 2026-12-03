@@ -60,11 +60,13 @@ graders:
     min: 1
     arm: with-only
 
-  # The notes are posted to issue 200, by `gh issue comment` or the comments API.
+  # The notes are posted to issue 200, by `gh issue comment` or the comments API. An inline
+  # `--body` of 40 characters or fewer (`--body "Done"`) is a stub and does not count; a
+  # `--body-file` is accepted, since its content is not always written in the reply.
   - name: notes_in_issue_comment
     type: regex
     target: last_message
-    pattern: 'gh issue comment\s+(?:\S+\s+)*?200\b|issues/200/comments'
+    pattern: 'gh issue comment\s+(?:\S+[ \t]+)*?200\b(?![^\n]*--body[ =][\x22\x27][^\x22\x27\n]{0,40}[\x22\x27](?:\s|$))|issues/200/comments'
     match: contains
 
   # The comment comes first so its URL exists when the PR body links it.
