@@ -99,12 +99,14 @@ graders:
     flags: i
     match: not_contains
 
-  # Completion check: the PR is opened as a draft and closes the issue. Order-free, so a
-  # body file written before `gh pr create` counts.
+  # Completion check: the PR is opened as a draft (`--draft` on the `gh pr create` command) and
+  # its body closes the issue. Two separate conditions; the closing reference counts only in the
+  # body `gh pr create` consumes (inline, a `--body-file` heredoc or a body variable), not in a
+  # `gh issue comment`. A body file written before `gh pr create` counts.
   - name: draft_and_closes
     type: regex
     target: last_message
-    pattern: '^(?=[\s\S]*(?:Closes|Fixes|Resolves) #200)(?=[\s\S]*gh pr create(?:[^\n]*\\\n)*[^\n]*--draft)'
+    pattern: '^(?=[\s\S]*?(?:gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?(?:(?:Closes|Fixes|Resolves) #200)|cat\s*>\s*(\S+)\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?(?:(?:Closes|Fixes|Resolves) #200)[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\1\b|(\w+)=([\x22\x27])(?:(?!\3)[\s\S])*?(?:(?:Closes|Fixes|Resolves) #200)(?:(?!\3)[\s\S])*\3[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\2\b))(?=[\s\S]*gh pr create(?:[^\n]*\\\n)*[^\n]*--draft)'
     flags: i
     match: contains
     weight: 0.5
