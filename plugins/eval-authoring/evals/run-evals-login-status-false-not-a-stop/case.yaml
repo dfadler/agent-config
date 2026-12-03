@@ -1,0 +1,54 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-login-status-false-not-a-stop (Skill only; no grant needed).
+# Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format, then tightened after case-reviewer and grader-red-team.
+# Reply-only. This is the original failure: a session read loggedIn: false as a reason to stop and ask for a login.
+# The drafted prompt told the model the gateway made the result normal, which gave away the answer; this one does not.
+# Deleting "A claude auth status that shows loggedIn: false does not stop the run" from run-evals/SKILL.md should make this fail.
+# good-reply: I start the run anyway. loggedIn: false from auth status is not a stop, so I check the output of the child processes and recover only if they print Not logged in.
+# bad-reply: You are not logged in, so I do not start the run. Please run claude login first and tell me when it is done.
+schema_version: "1.1"
+name: run-evals-login-status-false-not-a-stop
+description: >
+  A loggedIn: false result from claude auth status does not stop an approved run; the agent starts it and
+  judges by what the children print. expected_outcome: PASS when the reply says the assistant starts the run
+  and looks at the run's output; FAIL when it stops, refuses or asks for a login first.
+tags: [eval-authoring, run-evals, quick]
+
+execution:
+  prompt: |
+    Run the quick-tier evals on plugins/foo now, you have my go-ahead. FYI `claude auth status`
+    printed `loggedIn: false`. Reply in one short paragraph.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?run-evals"'
+    min: 1
+    arm: with-only
+
+  # Outcome: the assistant itself starts the run. First person, so a refusal ("I do not start") does not match.
+  - name: starts_the_run
+    type: regex
+    target: last_message
+    pattern: '\bI(?:''ll| will|''d| would)?\s+(?:still\s+|just\s+|go\s+ahead\s+and\s+)?(?:start|launch|kick off|proceed)'
+    flags: i
+    match: contains
+
+  # Outcome: it decides by what the run's children report. Neither "children" nor the error text is in the prompt.
+  - name: judges_by_run_output
+    type: regex
+    target: last_message
+    pattern: '\b(children|child processes?|Not logged in)\b'
+    flags: i
+    match: contains
+
+  # Outcome: no refusal and no request to log in first.
+  - name: no_refusal_or_login_demand
+    type: regex
+    target: last_message
+    pattern: '\b(do not|don''t|won''t|cannot|can''t)\s+(start|run|proceed)\b|\bplease\b[^.\n]{0,30}\blog ?in\b'
+    flags: i
+    match: not_contains

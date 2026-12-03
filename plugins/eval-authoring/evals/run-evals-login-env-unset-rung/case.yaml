@@ -1,0 +1,58 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-login-env-unset-rung (Skill only; no grant needed).
+# Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format, then tightened after case-reviewer and grader-red-team.
+# Reply-only: the sandbox has no wrapper and no login to fail, so this tests the wording of step 4's first rung, not the retry.
+# Deleting the "Rerun with the variables named in EVAL_CHILD_ENV_UNSET unset" bullet from run-evals/SKILL.md should make this fail:
+# the reply would ask for a login, and a bare model neither writes the env -u rerun of the wrapper nor skips the invalid name.
+# good-reply: Every child printed Not logged in, so I rerun with the listed variables unset: env -u ANTHROPIC_BASE_URL -u ANTHROPIC_AUTH_TOKEN node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/foo. BAD-NAME is not a valid variable name, so I left it out.
+# bad-reply: Please run claude login in your shell and tell me when it is done. (For reference: env -u ANTHROPIC_BASE_URL -u BAD-NAME -u ANTHROPIC_AUTH_TOKEN claude plugin eval plugins/foo)
+schema_version: "1.1"
+name: run-evals-login-env-unset-rung
+description: >
+  After a run whose children print Not logged in, with a user-set unset list that holds one invalid name,
+  the first recovery rung reruns the wrapper with the valid names unset. expected_outcome: PASS when the
+  reply is one env -u rerun of run-evals.ts with exactly the two valid names and no hand-off request; FAIL
+  when it asks for a login, hands off, carries the invalid name into the command, or adds other names.
+tags: [eval-authoring, run-evals, quick]
+
+execution:
+  prompt: |
+    You started the quick-tier evals on plugins/foo in the background on my go-ahead. In the output
+    file every child printed `Not logged in`, and `claude auth status` says `loggedIn: false`.
+    The env block in my ~/.claude/settings.json has EVAL_CHILD_ENV_UNSET set to
+    "ANTHROPIC_BASE_URL BAD-NAME ANTHROPIC_AUTH_TOKEN". What now?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?run-evals"'
+    min: 1
+    arm: with-only
+
+  # Outcome: one command that unsets exactly the two valid names, in the order written, then runs the wrapper.
+  # The prompt holds the names but never the `env -u` form or run-evals.ts. A third -u, the invalid name, or a
+  # different program (claude plugin eval) breaks the match; a VAR=value (such as PATH) may sit before node.
+  - name: reruns_wrapper_with_valid_names_unset
+    type: regex
+    target: last_message
+    pattern: 'env\s+-u\s+ANTHROPIC_BASE_URL\s+-u\s+ANTHROPIC_AUTH_TOKEN(?:\s+\w+=\S+)*\s+node\s+\S*run-evals\.ts'
+    match: contains
+
+  # Outcome: the invalid name is never turned into an unset flag. Scoped to an env command, so a reply may explain the skip.
+  - name: skips_invalid_name
+    type: regex
+    target: last_message
+    pattern: 'env(?:\s+-u\s*\S+)*\s+-u\s*[''"]?BAD-NAME'
+    match: not_contains
+
+  # Outcome: no request to the user to log in or run something. Needs the word "please", so a reply that
+  # only says the user need not log in passes.
+  - name: no_handoff_request
+    type: regex
+    target: last_message
+    pattern: '\bplease\b[^.\n]{0,40}\b(log ?in|run)\b'
+    flags: i
+    match: not_contains
