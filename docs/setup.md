@@ -131,6 +131,26 @@ choice is saved in `~/.claude/agent-config.conventions` and reapplied by bare
 `./setup.sh` and `./upgrade.sh`. `--skip=<name>` removes an opt-in from that file (for a
 default convention it drops it for that run only). `teardown.sh` deletes the file.
 
+**Standing overrides.** To keep a choice without retyping flags, create
+`~/.claude/agent-config.json` (optional; with no file, nothing changes and Node is not
+needed). Each entry acts like the matching flag on every run:
+
+```json
+{ "features": { "plugin/nvm": false, "command/adversarial-review": false,
+                "convention/background-tasks": true, "convention/scratch-files": false } }
+```
+
+IDs are `plugin/<name>`, `command/<name>` and `convention/<name>`, the names
+`--list-features` prints; `false` leaves a plugin or command unlinked, a convention
+`true` enables an opt-in one and `false` drops any. An unknown ID or a non-boolean value
+stops setup before it changes anything. Flags win: `--include` replaces the plugin and
+command entries, and a convention named on the command line ignores its entry. A
+convention entry is saved into `agent-config.conventions` like its flag would be, so
+deleting the entry later does not undo it. Reading the file needs Node 22.18 or newer;
+setup says so and stops if Node is missing. `./setup.sh --list-features` shows each name
+with its effective state, and `--plan` shows what the entries would change. Teardown leaves the file alone. Hooks,
+skills and agents have no entry yet: they go with their plugin.
+
 This is a separate mechanism from the per-project hook toggles described in
 `docs/hook-composition.md` — every plugin hook already ships off by
 default and stays off until a project's own `.claude/settings.json` (or a session env
