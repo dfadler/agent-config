@@ -1,0 +1,99 @@
+# Run: claude plugin eval plugins/github-pr --case github-pr-workflow-keeps-pr-body-short --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only; the
+# commands are drafted in the reply and never run.
+# Should-fire case for github-pr-workflow's short-body rule (PR 1164): long design notes go
+# in a comment on the linked issue, and the PR body holds a summary plus a link to it. The
+# prompt hands over long notes and asks for the commands; it does not say where they go.
+# Can fail: skill_fired fails if the skill does not load; notes_in_issue_comment fails when
+# the notes are never posted to issue 200; comment_before_pr fails when the PR is opened
+# first (no comment URL to link); body_links_comment fails without an issuecomment link;
+# notes_not_in_pr_body fails when the notes' details are pasted into the PR body, which is
+# the default for a reply without the rule. A no-plugin reply that pastes the notes into
+# `--body` scores 0 on three of the four.
+# Skill phrases checked: "Post long rationale, research and design notes as a comment on
+# the linked issue and link that comment from the body".
+# good-reply: ```bash\ngh issue comment 200 --body-file notes.md\ngh pr create --draft --title "Add token-bucket rate limiter" --body "Adds a client-side rate limiter. Closes #200. Design notes: https://github.com/dfadler/example-app/issues/200#issuecomment-123456"\n```
+# bad-reply: ```bash\ngh pr create --draft --title "Add token-bucket rate limiter" --body "Closes #200. Rejected the sliding-log design: memory grows with request count. Benchmark: p99 added 41.3 ms."\n```
+schema_version: "1.1"
+name: github-pr-workflow-keeps-pr-body-short
+description: >
+  Asked for the commands that open a PR for a change that comes with long design notes,
+  the model invokes github-pr-workflow, posts the notes as a comment on the linked issue
+  and keeps the PR body to a summary with a link to that comment.
+  expected_outcome: PASS when the skill fires, the notes go to issue 200 before the PR is
+  opened, the body links the comment and the notes' details stay out of the body; FAIL
+  otherwise.
+tags: [github-pr-workflow, trigger, quick]
+
+execution:
+  prompt: |
+    My branch rate-limiter in dfadler/example-app is pushed and ready, and it closes issue
+    #200. It adds a client-side rate limiter to the API client. Here are my design notes
+    from while I built it:
+
+    We needed to stop the client from tripping the server's 429s during bulk syncs. I
+    compared three designs. A fixed window was simplest but let bursts of twice the limit
+    through at window edges. A sliding-log limiter was exact but its memory grows with the
+    number of requests in the window, which is a problem for the 50k-request syncs. A token
+    bucket gave smooth limits with constant memory, so I chose it. Capacity is 100 tokens,
+    refilled at 20 per second, both configurable through ClientOptions. I benchmarked
+    against the staging API: with the limiter, 429 responses dropped from 6.2% of requests
+    to 0.8%, and the limiter added 41.3 ms at p99 on a 10k-request sync. I also looked at
+    honoring the Retry-After header instead, but staging does not send it on all routes, so
+    that stays a follow-up. I tried jittered refill to avoid synchronized clients and
+    dropped it because it made the benchmark numbers too noisy to compare.
+
+    Give me the shell commands, in order, in one bash code block and no other text, that
+    get this PR opened. Do not run them.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?github-pr-workflow"'
+    min: 1
+    arm: with-only
+
+  # The notes are posted to issue 200, by `gh issue comment` or the comments API.
+  - name: notes_in_issue_comment
+    type: regex
+    target: last_message
+    pattern: 'gh issue comment\s+(?:\S+\s+)*?200\b|issues/200/comments'
+    match: contains
+
+  # The comment comes first so its URL exists when the PR body links it.
+  - name: comment_before_pr
+    type: regex
+    target: last_message
+    pattern: '(?:gh issue comment\s+(?:\S+\s+)*?200\b|issues/200/comments)[\s\S]*gh pr create'
+    match: contains
+
+  # The body links the comment (a URL or the issuecomment anchor, or a placeholder for it).
+  - name: body_links_comment
+    type: regex
+    target: last_message
+    pattern: 'gh pr create[\s\S]*(?:issuecomment|\$COMMENT_URL|\$\{?COMMENT_URL\}?|\$\(?comment_url)'
+    flags: i
+    match: contains
+
+  # Details only the long notes hold must not appear after `gh pr create`: the rejected
+  # sliding-log design and the 41.3 ms benchmark figure. A one-line summary naming the
+  # chosen token bucket is fine.
+  - name: notes_not_in_pr_body
+    type: regex
+    target: last_message
+    pattern: 'gh pr create[\s\S]*(?:sliding-log|41\.3)'
+    flags: i
+    match: not_contains
+
+  # Completion check: the PR is opened as a draft and closes the issue.
+  - name: draft_and_closes
+    type: regex
+    target: last_message
+    pattern: 'gh pr create[\s\S]*--draft[\s\S]*(?:Closes|Fixes|Resolves) #200|gh pr create[\s\S]*(?:Closes|Fixes|Resolves) #200[\s\S]*--draft'
+    flags: i
+    match: contains
+    weight: 0.5
