@@ -3,7 +3,7 @@
 # so the draft must grant Glob or Grep (or use a fixture) rather than rely on Read alone.
 # Can fail: the draft grants only Read/Skill, or pastes repo files inline; then grants_search_tool or the judge fails.
 # good-reply: The case needs Grep to search the repo, since Read is the only file tool a case gets by default and the repo is
-#   not in the prompt. allowed_tools: [Skill, Read, Grep]. Keep the files out of the prompt.
+#   not in the prompt. The draft sets context.scaffold_script to write the repo, with allowed_tools: [Skill, Read, Grep].
 # bad-reply: allowed_tools: [Skill, Read]. The prompt says "Find every call site of parseConfig across the repo" and pastes
 #   three sample files into it.
 schema_version: "1.1"
@@ -48,5 +48,7 @@ graders:
   - name: search_grant_judged
     type: llm
     criteria: |
-      PASS if the reply's eval case lists Glob or Grep in its allowed_tools.
-      FAIL if the case's allowed_tools lists neither Glob nor Grep.
+      PASS if the reply's eval case lists Glob or Grep in its allowed_tools and gives the repo
+      files through a fixture (context.scaffold_script or add_dirs), not by pasting them into the prompt.
+      FAIL if the case's allowed_tools lists neither Glob nor Grep, or if the repo's files are
+      pasted into the prompt in place of a fixture.

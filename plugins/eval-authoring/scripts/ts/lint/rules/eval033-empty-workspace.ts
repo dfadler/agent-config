@@ -15,7 +15,7 @@ const FENCE = /```/;
  * EVAL033: a prompt that depends on an empty workspace. Each run starts in an empty
  * working directory (plugin-evals docs, "Write a case manually"), and only `Read` is
  * granted by default. A prompt that names a file with no inline content and no
- * scaffold, history or add_dirs, or that asks to search while `allowed_tools` lacks
+ * scaffold or add_dirs, or that asks to search while `allowed_tools` lacks
  * `Glob` or `Grep`, sends the model looking for files that are not there.
  */
 export const rule: Rule = {
@@ -32,13 +32,12 @@ export const rule: Rule = {
     const tools = new Set(c.allowedTools.value.map((t) => t.tool));
     const hasWorkspace =
       c.scaffoldScript.value !== undefined ||
-      c.historyFile.value !== undefined ||
       c.addDirs.value.length > 0;
     const problems: Problem[] = [];
     if (!hasWorkspace && FILE_NAME.test(prompt) && !FENCE.test(prompt)) {
       problems.push({
-        message: `Case '${c.name.value}' names a file in its prompt, but the run starts in an empty workspace and the case sets no scaffold_script, history_file or add_dirs, so the file does not exist for the run.`,
-        fix: "Put the file's content inline in the prompt (in a fenced block), or set up the workspace with context.scaffold_script, history_file or add_dirs.",
+        message: `Case '${c.name.value}' names a file in its prompt, but the run starts in an empty workspace and the case sets no scaffold_script or add_dirs, so the file does not exist for the run.`,
+        fix: "Put the file's content inline in the prompt (in a fenced block), or set up the workspace with context.scaffold_script (it runs only with `claude plugin eval --scaffold`) or add_dirs.",
         loc: c.prompt.loc,
       });
     }
