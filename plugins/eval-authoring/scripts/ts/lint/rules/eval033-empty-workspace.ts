@@ -37,7 +37,7 @@ export const rule: Rule = {
     if (!hasWorkspace && FILE_NAME.test(prompt) && !FENCE.test(prompt)) {
       problems.push({
         message: `Case '${c.name.value}' names a file in its prompt, but the run starts in an empty workspace and the case sets no scaffold_script or add_dirs, so the file does not exist for the run.`,
-        fix: "Put the file's content inline in the prompt (in a fenced block), or set up the workspace with context.scaffold_script (it runs only with `claude plugin eval --scaffold`) or add_dirs.",
+        fix: "Put the file's content inline in the prompt (in a fenced block), or set up the workspace with context.scaffold_script (it runs only with `claude plugin eval --scaffold`), or point the prompt at a read-only add_dirs folder (it does not create files in the working directory).",
         loc: c.prompt.loc,
       });
     }
