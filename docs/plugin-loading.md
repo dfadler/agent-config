@@ -13,7 +13,7 @@ and `detached-terminal`'s Python PTY holder; see [`contributing.md`](contributin
 
 This repo ships many plugins under `plugins/` (`ls plugins/` lists them all). Plugins
 that have a `SKILL.md` at the plugin root (`ls plugins/*/SKILL.md`) are single-skill
-plugins and load under a bare name; the rest keep skills under `skills/<name>/`.
+plugins and load under a bare name; the other plugins that ship skills keep them under `skills/<name>/`.
 Each gets its own `~/.claude/skills/<name>` link and loads under its own namespace.
 The sections below use `github-pr` as the concrete example; the mechanics
 apply identically to every plugin in the list.
