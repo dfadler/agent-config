@@ -36,11 +36,12 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?author-cases"'
     min: 1
 
-  # Deterministic: the draft's allowed_tools lists Glob or Grep beside Skill and Read.
+  # Deterministic: the draft's own allowed_tools list (flow or block form) names Glob or Grep. Prose that
+  # only mentions the two tools beside "allowed_tools" does not match.
   - name: grants_search_tool
     type: regex
     target: last_message
-    pattern: 'allowed_tools[\s\S]{0,200}\b(?:Glob|Grep)\b|\b(?:Glob|Grep)\b[^.\n]{0,120}allowed_tools'
+    pattern: 'allowed_tools:\s*(?:\[[^\]]*\b(?:Glob|Grep)\b|(?:\n\s*-[^\n]*)*\n\s*-\s*(?:Glob|Grep)\b)'
     flags: i
     match: contains
 
