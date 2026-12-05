@@ -61,6 +61,10 @@ blind-case-writer agent, second bullet), then stop.
    (a session where the plugin misbehaved or was missed) when one exists; invented
    prompts come second. With no failing transcript to hand, use the
    [mine-cases](../mine-cases/SKILL.md) skill (past sessions, merged PR history).
+   **Trigger fit.** For each should-fire prompt, quote the phrase in the skill's `description`
+   that it matches (a file kind, a task verb). A prompt that matches no phrase tests the
+   prompt, not the skill: the skill never fires and both arms score 0.00. Rewrite the prompt
+   to name an artifact the description lists, before any paid run.
 2. **Generate or start blank.** `claude plugin eval init` proposes prompts and graders,
    trials them and writes the files, but it is interactive and needs a logged-in shell:
    ask the user to run it, then review what it wrote. `claude plugin eval init --bare
@@ -199,9 +203,11 @@ blind-case-writer agent, second bullet), then stop.
    no grader on it).
 8. **Lint.** `node ${CLAUDE_SKILL_DIR}/../../scripts/ts/lint/cli.ts <plugin-path>` (a current Node,
    see `.nvmrc`). Fix every error. Fix each warning or write down why it is intended.
-9. **Review and hand off.** Ask the [case-reviewer agent](../../agents/case-reviewer.md)
-   for the judgment pass, if available (invocation recipe in the agent file), and optionally the
-   [grader-red-team agent](../../agents/grader-red-team.md) to try wrong replies on the free
+9. **Review and hand off.** Run the [case-reviewer agent](../../agents/case-reviewer.md)
+   for the judgment pass (invocation recipe in the agent file) before the first paid run of
+   a new or rewritten case; state in chat that it ran, or why it could not. Run the
+   [grader-red-team agent](../../agents/grader-red-team.md) too when a grader is a `regex`
+   on a rule id or phrase, to try wrong replies on the free
    graders. Then use the
    [run-evals](../run-evals/SKILL.md) skill (a paid run, so only on the user's ask): check
    `claude auth status`; if you are logged in and the user asked for a run, run it; otherwise hand them the run command (a
