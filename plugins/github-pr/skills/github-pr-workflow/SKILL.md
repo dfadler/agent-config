@@ -54,6 +54,10 @@ reply terse.
   keeping every `## ` heading in order and its checklist. Put extra material (such
   as "Not checked") under those headings. Delete a section only when its own comment
   says to. Check: `gh pr view <n> --json body` shows every template heading.
+- Keep the PR body and any doc or ADR the PR adds to a short summary. Post long
+  rationale, research and design notes as a comment on the linked issue and link
+  that comment from the body and the doc. Check: the body and each added doc
+  holds a summary plus a link, and the full notes sit in the issue comment.
 - Size a PR by whether it would be mergeable and valuable standing alone, not by
   line count. Split when a piece is independently useful on its own; keep pieces
   together when they only make sense as one concern.
