@@ -60,8 +60,11 @@ No `Edit` or `Write`.
    command that the grant does not cover. `<PLUGIN_ROOT>` is the plugin whose case you
    test. If `plugins/eval-authoring/scripts/ts/check-replies.ts` does not exist from your
    working directory (a project that only has the plugin installed), do not guess a path:
-   say the probe was **not run** and trace by hand. The probe cannot run inside
-   `claude plugin eval` either: a subagent's Bash is denied there, so expect `by hand`.
+   say the probe was **not run** and trace by hand. The probe has not been seen to
+   succeed inside `claude plugin eval` either: with an absolute-path grant the subagent's
+   Bash ran it, but node failed on a `package.json` lookup the sandbox blocks
+   (`ERR_INVALID_PACKAGE_CONFIG`, [#859](https://github.com/dfadler/agent-config/issues/859#issuecomment-7386878983)),
+   so expect `by hand` there.
    Never put reply text in a shell argument: a reply can hold quotes,
    `$(...)` or a leading dash, and text copied from the case is not trusted. If a
    reply contains the line `__REPLY__`, trace that reply by hand. The probe prints `pass`
