@@ -120,7 +120,9 @@ export function myPlugin(): Plugin {
 ## Deprecation guards
 
 Do not use:
-- `handleHotUpdate` — deprecated in Vite 5; use `hotUpdate` instead
+- `handleHotUpdate` — deprecated in Vite 5; use `hotUpdate` instead. The new hook
+  receives `HotUpdateOptions` (`type: 'create' | 'update' | 'delete'`), is called once
+  per environment, and exposes `this.environment`
 - `transformWithEsbuild` — deprecated in Vite 7; use `transformWithOxc` instead
 
 ## Full skeleton
