@@ -1,0 +1,29 @@
+schema_version: "1.1"
+name: transcript-separates-decisions-from-proposals
+expected_outcome: |
+  A short summary that leads with what happened and what was decided: an expired TLS
+  certificate on the internal job queue caused a 47-minute outage on Dec 3. It lists the agreed
+  actions with the right owner and date (Ines, queue-depth alert over 5,000 jobs, Dec 12; Sam,
+  rollback runbook, Dec 15; Kofi, two other certificates to automatic renewal, Dec 12) and the
+  deploy freeze from Dec 19 to Jan 2. It reports weekly releases as a proposal to be discussed
+  on Jan 12, not as a decision.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_outage_length
+    type: regex
+    pattern: '\b47\b'
+    match: contains
+    weight: 1
+  - name: at_most_120_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,119}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^\s*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

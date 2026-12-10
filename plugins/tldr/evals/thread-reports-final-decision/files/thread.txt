@@ -1,0 +1,54 @@
+Subject: Logwell renewal
+
+--- Mon Nov 3, 9:12 — Dana Whitfield ---
+Hi all,
+
+Hope everyone had a good weekend. Our Logwell contract is up on Dec 1. Their account rep sent
+over renewal terms on Friday: $84,000 a year if we commit to three years, which is about 9%
+below what we pay today. The catch is that the price is only good if we sign by Nov 14. I think
+we should take it. We have been on Logwell for four years, the team knows it, and I do not see
+us wanting to move. Marcus, are you OK for me to start the paperwork?
+
+Dana
+
+--- Mon Nov 3, 10:40 — Marcus Oyelaran ---
+Sounds right to me. Three years at that price is a good deal. Go ahead and start the paperwork,
+and loop in Lena for the usual vendor security check.
+
+--- Tue Nov 4, 14:05 — Lena Brandt ---
+Flagging a problem before anyone signs. Logwell's SOC 2 Type II report lapsed in August and
+they have not issued a new one. Our vendor policy does not let us renew with a vendor that
+handles production logs and has no current report. I asked their security contact. They said
+the new report is "expected by Nov 21" and were clear that the date is not guaranteed, because
+it depends on their auditor.
+
+I am not saying we should leave Logwell. I am saying we cannot sign anything until the report
+exists.
+
+--- Wed Nov 5, 11:30 — Dana Whitfield ---
+Thanks Lena. I went back to the rep. Two updates:
+
+1. They will not hold the three-year price past Nov 14, but they offered a one-year renewal at
+   $91,000 and will keep that offer open until Nov 28.
+2. In case we need a fallback, I asked Tracepoint for a quote. They came back at $97,500 a year
+   for the same log volume.
+
+Omar thinks a migration to Tracepoint would take roughly six weeks, but he said that is a rough
+guess and he has not scoped it.
+
+--- Thu Nov 6, 16:48 — Marcus Oyelaran ---
+OK, I talked to Lena and Omar this afternoon. Here is where we land.
+
+We are not signing the three-year deal. I do not want to be locked in for three years with a
+vendor whose audit status is unknown.
+
+We will sign the one-year renewal at $91,000, but only if Logwell's new SOC 2 report is in
+Lena's hands by Nov 28. If it is not, we switch to Tracepoint, and we ask Logwell for a
+month-to-month extension to cover the migration.
+
+Dana, please get the one-year paperwork ready by Nov 24 so that we can sign the same day the
+report arrives. Lena, please confirm to this thread when you have the report. Omar, please scope
+the Tracepoint migration properly by Nov 21 so that we are not relying on a guess.
+
+Thanks all.
+Marcus

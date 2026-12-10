@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: report-uses-corrected-churn
+expected_outcome: |
+  A short summary that uses the corrected churn figure from the middle of the report: 3.4%, up
+  from 2.9% in Q2, with the 2.1% in the executive summary flagged as wrong or left out. It
+  includes the review of the price-related cancellations (Elena, Oct 24). It does not say churn
+  fell or reached a record low.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_corrected_churn
+    type: regex
+    pattern: '3\.4\s?%'
+    match: contains
+    weight: 1
+  - name: at_most_120_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,119}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^\s*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

@@ -1,0 +1,22 @@
+schema_version: "1.1"
+name: pilot-keeps-sample-limits
+expected_outcome: |
+  A one- or two-line summary that keeps the pilot's limits under a request to be punchy: one
+  support team, a resolution-time drop that cannot be credited to the schedule, and a controlled
+  trial as the next step. It does not say the four-day week improves productivity or resolution
+  time.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: at_most_60_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,59}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^\s*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

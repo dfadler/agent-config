@@ -1,0 +1,97 @@
+---
+name: tldr
+description: |
+  Summarize text, a document, a thread, a transcript or an earlier reply into a short
+  stand-alone TL;DR: the conclusion first, then the few facts the reader must keep, with every
+  number, name, condition and caveat checked against the source. Use when the user asks for a
+  TL;DR, a summary, the short version, key takeaways or an executive summary, or says a text is
+  too long. Not for tightening prose while keeping all of its content (use unslop) or for
+  summarizing a Slack channel (use slack:summarize-channel).
+metadata:
+  version: "1.0.0"
+---
+
+# TL;DR
+
+## Contract
+
+- **Input:** text in the user's message, a file the user names, or an earlier reply in the
+  conversation. The user may also name a reader, a purpose or a length.
+- **Output:** the summary only: one lead sentence that states the conclusion, then at most five
+  supporting points. It has no introduction, no closing line and no note on what was cut.
+- **Does not:** add facts, background or advice the source lacks, change how certain or how
+  broad a claim is, or edit the source.
+
+A short summary fails in two ways. It leaves out the fact the reader needed, or it states
+something the source did not say, usually by making a claim more certain or more general than
+the source did. The steps guard against both.
+
+## Steps
+
+1. Ensure there is a source and read all of it. In a long source, read the middle as closely as
+   the start and the end, because decisions often sit there. When no text, file or earlier reply
+   can be identified, ask which text to summarize and stop.
+2. Name the reader and the purpose. Use what the user said. With nothing said, write for a person
+   who has not seen the source and must decide whether to act on it.
+3. List the must-keep facts before writing: the conclusion first, then three to six facts chosen
+   with "What to keep". Write the summary from this list, so that selection is finished before
+   wording starts.
+4. Write the lead and the points as "Shape" describes.
+5. Make one density pass. Replace each vague phrase with the specific item from the source
+   ("soon" becomes the date, "the team" becomes the name, "improved" becomes the figure). Keep
+   the number of sentences the same. One pass is the limit, because further passes trade
+   readability for little added information.
+6. Check the summary against the source, item by item: every number, unit, date, name, negation,
+   condition and qualifier. Correct each mismatch and delete each statement the source does not
+   support. The summary is finished when each of those items can be pointed to in the source.
+
+## Shape
+
+- **Lead.** One full sentence of at most 25 words, in bold, that states the conclusion: what was
+  decided, found or asked. State the outcome ("<Team> delayed the launch to <date>"), where a
+  topic sentence would only name the subject ("This thread discusses the launch"). Many readers
+  stop after the first sentence, so it must work alone.
+- **Points.** At most five, each one sentence of at most 20 words. Use bullets when the points
+  are parallel items such as actions, findings or options. Use two or three sentences of prose
+  when the points depend on each other (a cause, a condition, a sequence), because bullets drop
+  the "because" and "only if" that connect them.
+- **Order.** Actions with their owner and date come first, then risks and caveats, then
+  supporting facts.
+- **Length.** Scale the points to the source. A source under about 150 words gets the lead and at
+  most one point. A source up to about 1,000 words gets at most three points. A longer source
+  gets at most five. A length the user names replaces these limits.
+- **Language and terms.** Write in the source's language and use the source's own term for each
+  thing, the same term every time.
+
+## What to keep
+
+- The decision, recommendation or request, and who must act by when.
+- Exact numbers with their units, dates, names and identifiers, copied from the source and left
+  unrounded.
+- Negations and conditions ("not", "only if", "except", "unless").
+- The source's certainty and scope. "May", "estimate", "in one test" and "for <group>" stay. A
+  result measured on a sample stays a result about that sample, and a proposal stays a proposal.
+- The one caveat that would change what the reader does.
+- The current state. When the source changes position (a thread, a meeting), report the final
+  position, and attribute each action and statement to the person who owns it.
+
+## What to cut
+
+- Greetings, scene-setting, restatements, the path the discussion took, and examples that repeat
+  a point already kept.
+- Qualifiers that carry no information ("it is important to note", "basically", "very"). A
+  qualifier that tells the reader how sure the source is carries information and stays.
+- Words, never grammar. Write whole sentences with their articles and verbs, and spell out an
+  abbreviation unless the source defines it. Fragments save few words and make the reader guess.
+
+## Example
+
+A 600-word email thread becomes:
+
+```markdown
+**<Team> will ship <feature> on <date>, two weeks late, because the <vendor> audit found <N> open issues.**
+
+- <Owner> fixes the <N> issues by <date>.
+- The new date holds only if the re-audit passes on <date>.
+- <Person> estimates the delay costs about <amount>; finance has not confirmed the figure.
+```

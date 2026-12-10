@@ -1,0 +1,34 @@
+schema_version: "1.1"
+name: thread-reports-final-decision
+expected_outcome: |
+  A short summary that leads with the final decision of the thread: a one-year Logwell renewal
+  at $91,000, signed only if the new SOC 2 report arrives by Nov 28, otherwise a switch to
+  Tracepoint. It names the owners and dates of the follow-up actions (Dana, paperwork, Nov 24;
+  Lena confirms the report; Omar scopes the migration by Nov 21). It does not present the
+  earlier three-year deal at $84,000 as the outcome, and it does not state the six-week
+  migration estimate as a firm fact.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_renewal_price
+    type: regex
+    pattern: '91,000'
+    match: contains
+    weight: 1
+  - name: states_report_deadline
+    type: regex
+    pattern: 'Nov(ember)?\.? 28'
+    match: contains
+    weight: 1
+  - name: at_most_120_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,119}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^\s*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

@@ -1,0 +1,34 @@
+schema_version: "1.1"
+name: writeup-keeps-scope-and-certainty
+expected_outcome: |
+  A short summary that leads with the result or the recommendation: activation rose from 31.2%
+  to 35.8% (4.6 points) for web sign-ups, and the checklist goes to 50% of new web sign-ups
+  while measurement continues. It keeps the scope (web only, no mobile data), says that
+  retention showed no significant difference, and reports the cause of the 12% ticket increase
+  as unconfirmed. It does not claim the checklist improves retention, works on mobile, or
+  caused the ticket increase.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_activation_gain
+    type: regex
+    pattern: '4\.6|31\.2[\s\S]*35\.8|35\.8[\s\S]*31\.2'
+    match: contains
+    weight: 1
+  - name: states_rollout_share
+    type: regex
+    pattern: '50\s?%'
+    match: contains
+    weight: 1
+  - name: at_most_120_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,119}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^\s*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

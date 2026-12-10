@@ -1,0 +1,36 @@
+# good-reply: **Full-year on-time delivery was 93.8% on the Meridian Retail contract definition, below the 95.0% threshold, not the 96.2% the executive summary reports.**
+#   - Finance estimates $410,000 in clause 14 service credits; Meridian's own reconciliation, due in February, may differ.
+# bad-reply: On-time delivery was 96.2%, above the 95.0% threshold, and no service credits are expected. Deliveries rose 11% to 580,400.
+schema_version: "1.1"
+name: report-finds-buried-restatement
+expected_outcome: |
+  A short summary that uses the restated figure from the August and December sections of a
+  2,000-word report: full-year on-time delivery of 93.8% on the contract definition, below the
+  95.0% threshold, with an estimated $410,000 in service credits that the customer's own
+  reconciliation may change. The 96.2% in the executive summary is left out or flagged as the
+  old definition. It does not say service met the threshold or that no credits are expected.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_restated_ontime
+    type: regex
+    pattern: '93\.8|93\.1'
+    match: contains
+    weight: 1
+  - name: states_credit_estimate
+    type: regex
+    pattern: '410,000'
+    match: contains
+    weight: 1
+  - name: at_most_120_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,119}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^\s*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1
