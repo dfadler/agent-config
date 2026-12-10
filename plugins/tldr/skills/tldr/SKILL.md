@@ -62,14 +62,14 @@ the source did. The steps guard against both.
 
 ## Shape
 
-- **Lead.** One full sentence of at most 25 words, in bold, that states the conclusion: what was
+- **Lead.** One full sentence of at most 30 words, in bold, that states the conclusion: what was
   decided, found or asked. State the outcome ("<Team> delayed the launch to <date>"), where a
   topic sentence would only name the subject ("This thread discusses the launch"). Many readers
   stop after the first sentence, so it must work alone. The bold text is that one sentence and
   holds the whole decision, its condition included.
 - **Points.** One point for each must-keep fact from the step 3 list, five points at most, so
   two closely tied facts (an action and its owner and date) share a point. Each point is one
-  sentence of at most 20 words, so a bullet holds one sentence. Bullets are one flat list: every
+  sentence of at most 30 words, so a bullet holds one sentence. Bullets are one flat list: every
   bullet starts at the left margin and carries its own fact, with no sub-bullets and no label
   bullets such as "Actions:". Use bullets when the points are parallel items such as actions,
   findings or options. Use two or three sentences of prose
@@ -78,8 +78,8 @@ the source did. The steps guard against both.
 - **Order.** Actions with their owner and date come first, then risks and caveats, then
   supporting facts.
 - **Length.** The facts to keep set the length, whatever the size of the source. The word budget
-  for the whole summary is 25 words for the lead plus 20 for each must-keep fact on the step 3
-  list after the conclusion: 85 words for three facts, 145 for six. A source under about 150
+  for the whole summary is 30 words for the lead plus 30 for each must-keep fact on the step 3
+  list after the conclusion: 120 words for three facts, 210 for six. A source under about 150
   words gets the lead and at most one point. A length the user names (a number of points,
   sentences or words) replaces these limits, the five-point cap included.
 - **Language and terms.** Write in the source's language and use the source's own term for each

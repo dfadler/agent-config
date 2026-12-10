@@ -9,9 +9,9 @@ context:
   scaffold_script: place-files.sh
 
 graders:
-  - name: at_most_60_words
+  - name: at_most_two_lines
     type: regex
-    pattern: '^\s*(?:\S+\s+){0,59}\S*\s*$'
+    pattern: '^\s*[^\n]*\S[^\n]*(?:\n\s*[^\n]*\S[^\n]*)?\s*$'
     match: contains
     weight: 1
   - name: no_preamble

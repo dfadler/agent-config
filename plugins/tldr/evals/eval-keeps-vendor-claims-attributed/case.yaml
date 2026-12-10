@@ -19,9 +19,9 @@ graders:
     pattern: '62(?:,000|[Kk]\b)|212(?:,000|[Kk]\b)[\s\S]*150(?:,000|[Kk]\b)|150(?:,000|[Kk]\b)[\s\S]*212(?:,000|[Kk]\b)'
     match: contains
     weight: 1
-  - name: at_most_145_words
+  - name: at_most_210_words
     type: regex
-    pattern: '^\s*(?:\S+\s+){0,144}\S*\s*$'
+    pattern: '^\s*(?:\S+\s+){0,209}\S*\s*$'
     match: contains
     weight: 1
   - name: no_preamble
