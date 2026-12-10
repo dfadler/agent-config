@@ -32,7 +32,7 @@ graders:
     weight: 1
   - name: states_write_slowdown
     type: regex
-    pattern: '(?:writ|ingest)[\s\S]{0,80}(?:slow|worse|higher|0\.8)|(?:slow|worse|higher|0\.8)[\s\S]{0,80}(?:writ|ingest)'
+    pattern: '(?:writ|ingest)[\s\S]{0,80}(?:slow|worse|0\.8)|(?:slow|worse|0\.8)[\s\S]{0,80}(?:writ|ingest)|(?:writ|ingest)[\s\S]{0,40}latenc[\s\S]{0,40}higher'
     flags: i
     match: contains
     weight: 1

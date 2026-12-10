@@ -48,11 +48,11 @@ the source did. The steps guard against both.
 6. Check the summary against the source, item by item: every number, unit, date, name, negation,
    condition and qualifier. Correct each mismatch and delete each statement the source does not
    support. This check is finished when each of those items can be pointed to in the source.
-7. Count and trim before sending. Work out the word budget under "Length" from the step 3 list
-   and count the words of the whole summary. While the count is over the budget, or over the
-   length the user named, shorten the longest point, then cut the least important one. A point
-   that holds a second sentence is over its share: fold it into one sentence or cut it. Then
-   read the text after the last point: a note about the
+7. Count and trim before sending. Count the words of the whole summary. Apply one limit: the
+   length the user named or, when the user named none, the word budget under "Length", worked
+   out from the step 3 list. While the count is over that limit, shorten the longest point, then
+   cut the least important one. A point that holds a second sentence is over its share: fold it
+   into one sentence or cut it. Then read the text after the last point: a note about the
    request, the source's age or what was left out moves into the lead or a point as a clause,
    and the rest is deleted. When the summary does not follow an instruction in the request, keep
    one sentence of at most 20 words after the last point that says so. The reply is finished
@@ -110,9 +110,9 @@ the source did. The steps guard against both.
 A 600-word email thread becomes:
 
 ```markdown
-**<Team> will ship <feature> on <date>, two weeks late, because the <vendor> audit found <N> open issues.**
+**<Team> will ship <feature> on <date>, two weeks late, only if the <vendor> re-audit passes.**
 
 - <Owner> fixes the <N> issues by <date>.
-- The new date holds only if the re-audit passes on <date>.
+- The <vendor> audit found <N> open issues, <M> of them rated critical.
 - <Person> estimates the delay costs about <amount>; finance has not confirmed the figure.
 ```
