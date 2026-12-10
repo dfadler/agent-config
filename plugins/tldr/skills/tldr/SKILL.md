@@ -48,9 +48,11 @@ the source did. The steps guard against both.
 6. Check the summary against the source, item by item: every number, unit, date, name, negation,
    condition and qualifier. Correct each mismatch and delete each statement the source does not
    support. This check is finished when each of those items can be pointed to in the source.
-7. Count and trim before sending. Count the points against the "Length" limit for this source
-   (three for a source up to about 1,000 words) and merge or delete points until they fit.
-   Shorten each point over 20 words. Then read the text after the last point: a note about the
+7. Count and trim before sending. Work out the word budget under "Length" from the step 3 list
+   and count the words of the whole summary. While the count is over the budget, or over the
+   length the user named, shorten the longest point, then cut the least important one. A point
+   that holds a second sentence is over its share: fold it into one sentence or cut it. Then
+   read the text after the last point: a note about the
    request, the source's age or what was left out moves into the lead or a point as a clause,
    and the rest is deleted. When the summary does not follow an instruction in the request, keep
    one sentence of at most 20 words after the last point that says so. The reply is finished
@@ -61,19 +63,23 @@ the source did. The steps guard against both.
 - **Lead.** One full sentence of at most 25 words, in bold, that states the conclusion: what was
   decided, found or asked. State the outcome ("<Team> delayed the launch to <date>"), where a
   topic sentence would only name the subject ("This thread discusses the launch"). Many readers
-  stop after the first sentence, so it must work alone.
-- **Points.** One, three or five at most, set by the source's size under "Length": three for a
-  source up to about 1,000 words, which covers most documents. Each point is one sentence of at
-  most 20 words, so a bullet holds one sentence. Use bullets when the points
-  are parallel items such as actions, findings or options. Use two or three sentences of prose
+  stop after the first sentence, so it must work alone. The bold text is that one sentence and
+  holds the whole decision, its condition included.
+- **Points.** One point for each must-keep fact from the step 3 list, five points at most, so
+  two closely tied facts (an action and its owner and date) share a point. Each point is one
+  sentence of at most 20 words, so a bullet holds one sentence. Bullets are one flat list: every
+  bullet starts at the left margin and carries its own fact, with no sub-bullets and no label
+  bullets such as "Actions:". Use bullets when the points are parallel items such as actions,
+  findings or options. Use two or three sentences of prose
   when the points depend on each other (a cause, a condition, a sequence), because bullets drop
   the "because" and "only if" that connect them.
 - **Order.** Actions with their owner and date come first, then risks and caveats, then
   supporting facts.
-- **Length.** Scale the points to the source. A source under about 150 words gets the lead and at
-  most one point. A source up to about 1,000 words gets at most three points. A longer source
-  gets at most five. A length the user names (a number of points, sentences or words) replaces
-  these limits, the five-point cap included.
+- **Length.** The facts to keep set the length, whatever the size of the source. The word budget
+  for the whole summary is 25 words for the lead plus 20 for each must-keep fact on the step 3
+  list after the conclusion: 85 words for three facts, 145 for six. A source under about 150
+  words gets the lead and at most one point. A length the user names (a number of points,
+  sentences or words) replaces these limits, the five-point cap included.
 - **Language and terms.** Write in the source's language and use the source's own term for each
   thing, the same term every time.
 
@@ -81,7 +87,8 @@ the source did. The steps guard against both.
 
 - The decision, recommendation or request, and who must act by when.
 - Exact numbers with their units, dates, names and identifiers, copied from the source and left
-  unrounded.
+  unrounded. A figure that changed keeps both ends ("3.4%, up from 2.9%"), so the reader sees
+  the direction.
 - Negations and conditions ("not", "only if", "except", "unless").
 - The source's certainty and scope. "May", "estimate", "in one test" and "for <group>" stay. A
   result measured on a sample stays a result about that sample, and a proposal stays a proposal.
