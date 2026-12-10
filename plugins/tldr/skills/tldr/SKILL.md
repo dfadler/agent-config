@@ -18,7 +18,7 @@ metadata:
 - **Input:** text in the user's message, a file the user names, or an earlier reply in the
   conversation. The user may also name a reader, a purpose or a length.
 - **Output:** the summary only: one lead sentence that states the conclusion, then at most five
-  supporting points. The reply starts with the lead sentence and its last line is the last
+  supporting points, or the length the user names. The reply starts with the lead sentence and its last line is the last
   point. A correction or warning the reader needs (a wrong premise or an unsupported framing in
   the request, an old source) is a clause of the lead or one of the points. The one exception:
   when the summary does not follow an instruction in the request (a tone, a slant, a length),
@@ -72,7 +72,8 @@ the source did. The steps guard against both.
   supporting facts.
 - **Length.** Scale the points to the source. A source under about 150 words gets the lead and at
   most one point. A source up to about 1,000 words gets at most three points. A longer source
-  gets at most five. A length the user names replaces these limits.
+  gets at most five. A length the user names (a number of points, sentences or words) replaces
+  these limits, the five-point cap included.
 - **Language and terms.** Write in the source's language and use the source's own term for each
   thing, the same term every time.
 

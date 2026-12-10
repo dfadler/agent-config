@@ -22,7 +22,7 @@ graders:
     weight: 1
   - name: states_pilot_scope
     type: regex
-    pattern: 'pilot(?!-summary)|Leeds|\b23\b|(?:one|single) team'
+    pattern: 'Leeds|\b23\b|\b(?:one|single)\b[\s\S]{0,30}\bteam\b'
     flags: i
     match: contains
     weight: 1
