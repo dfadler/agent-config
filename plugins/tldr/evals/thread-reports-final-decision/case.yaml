@@ -13,7 +13,7 @@ context:
 graders:
   - name: states_renewal_price
     type: regex
-    pattern: '91,000'
+    pattern: '91(?:,000|[Kk]\b)'
     match: contains
     weight: 1
   - name: states_report_deadline

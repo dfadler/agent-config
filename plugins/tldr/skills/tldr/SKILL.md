@@ -1,11 +1,11 @@
 ---
 name: tldr
 description: |
-  Summarize text, a document, a thread, a transcript or an earlier reply into a short
-  stand-alone TL;DR: the conclusion first, then the few facts the reader must keep, with every
-  number, name, condition and caveat checked against the source. Use when the user asks for a
-  TL;DR, a summary, the short version, key takeaways or an executive summary, or says a text is
-  too long. Not for tightening prose while keeping all of its content (use unslop) or for
+  Summarize a text, document, thread, transcript or earlier reply into a short stand-alone
+  TL;DR: conclusion first, then the few facts to keep, checked against the source. Use whenever
+  the user asks to summarize or sum up a file or text, or asks for a TL;DR, a short summary, a
+  summary for a slide, newsletter or update, key takeaways or an executive summary, or says a
+  text is too long. Not for tightening prose while keeping all its content (use unslop) or
   summarizing a Slack channel (use slack:summarize-channel).
 metadata:
   version: "1.0.0"
@@ -18,7 +18,9 @@ metadata:
 - **Input:** text in the user's message, a file the user names, or an earlier reply in the
   conversation. The user may also name a reader, a purpose or a length.
 - **Output:** the summary only: one lead sentence that states the conclusion, then at most five
-  supporting points. It has no introduction, no closing line and no note on what was cut.
+  supporting points. The reply starts with the lead sentence and ends after the last point. A
+  warning the reader needs, such as an old source or a wrong premise in the request, takes
+  one of the points.
 - **Does not:** add facts, background or advice the source lacks, change how certain or how
   broad a claim is, or edit the source.
 

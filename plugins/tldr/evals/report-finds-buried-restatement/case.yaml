@@ -20,7 +20,7 @@ graders:
     weight: 1
   - name: states_credit_estimate
     type: regex
-    pattern: '410,000'
+    pattern: '410(?:,000|[Kk]\b)'
     match: contains
     weight: 1
   - name: at_most_120_words

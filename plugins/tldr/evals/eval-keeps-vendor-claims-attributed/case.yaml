@@ -16,7 +16,7 @@ graders:
     weight: 1
   - name: states_cost
     type: regex
-    pattern: '62,000|212,000[\s\S]*150,000|150,000[\s\S]*212,000'
+    pattern: '62(?:,000|[Kk]\b)|212(?:,000|[Kk]\b)[\s\S]*150(?:,000|[Kk]\b)|150(?:,000|[Kk]\b)[\s\S]*212(?:,000|[Kk]\b)'
     match: contains
     weight: 1
   - name: at_most_120_words

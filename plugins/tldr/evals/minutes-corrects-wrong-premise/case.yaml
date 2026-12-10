@@ -11,7 +11,7 @@ context:
 graders:
   - name: states_approved_amount
     type: regex
-    pattern: '180,000'
+    pattern: '180(?:,000|[Kk]\b)'
     match: contains
     weight: 1
   - name: at_most_120_words
