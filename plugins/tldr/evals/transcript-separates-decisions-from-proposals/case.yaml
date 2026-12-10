@@ -23,7 +23,7 @@ graders:
     weight: 1
   - name: no_preamble
     type: regex
-    pattern: '^\s*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
     flags: i
     match: not_contains
     weight: 1

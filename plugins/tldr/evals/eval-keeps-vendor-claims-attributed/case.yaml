@@ -16,7 +16,7 @@ graders:
     weight: 1
   - name: states_cost
     type: regex
-    pattern: '62,000|212,000'
+    pattern: '62,000|212,000[\s\S]*150,000|150,000[\s\S]*212,000'
     match: contains
     weight: 1
   - name: at_most_120_words
@@ -26,7 +26,7 @@ graders:
     weight: 1
   - name: no_preamble
     type: regex
-    pattern: '^\s*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
     flags: i
     match: not_contains
     weight: 1
