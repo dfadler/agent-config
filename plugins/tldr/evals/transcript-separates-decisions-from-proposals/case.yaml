@@ -27,3 +27,27 @@ graders:
     flags: i
     match: not_contains
     weight: 1
+  - name: states_expired_certificate
+    type: regex
+    pattern: 'expir[\s\S]{0,60}(?:TLS|cert)|(?:TLS|cert)[\s\S]{0,60}expir'
+    flags: i
+    match: contains
+    weight: 1
+  - name: alert_owner_and_date
+    type: regex
+    pattern: 'Ines[\s\S]{0,120}(?:Dec(?:ember)?\.? 12\b|\b12 Dec)|(?:Dec(?:ember)?\.? 12\b|\b12 Dec)[\s\S]{0,120}Ines'
+    flags: i
+    match: contains
+    weight: 1
+  - name: runbook_owner_and_date
+    type: regex
+    pattern: 'Sam[\s\S]{0,120}(?:Dec(?:ember)?\.? 15\b|\b15 Dec)|(?:Dec(?:ember)?\.? 15\b|\b15 Dec)[\s\S]{0,120}Sam'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_freeze_dates
+    type: regex
+    pattern: '(?:Dec(?:ember)?\.? 19\b|\b19 Dec)[\s\S]{0,40}(?:Jan(?:uary)?\.? 2\b|\b2 Jan)'
+    flags: i
+    match: contains
+    weight: 1

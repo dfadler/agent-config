@@ -25,3 +25,9 @@ graders:
     flags: i
     match: not_contains
     weight: 1
+  - name: later_phases_return
+    type: regex
+    pattern: '(?:Mar(?:ch)?\.? 19\b|\b19 Mar)|cost model'
+    flags: i
+    match: contains
+    weight: 1

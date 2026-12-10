@@ -25,3 +25,15 @@ graders:
     flags: i
     match: not_contains
     weight: 1
+  - name: states_churn_rose
+    type: regex
+    pattern: '3\.4[\s\S]*2\.9|2\.9[\s\S]*3\.4|churn (?:rose|increased|went up|climbed|worsened)'
+    flags: i
+    match: contains
+    weight: 1
+  - name: review_owner_and_date
+    type: regex
+    pattern: 'Elena[\s\S]{0,120}(?:Oct(?:ober)?\.? 24\b|\b24 Oct)|(?:Oct(?:ober)?\.? 24\b|\b24 Oct)[\s\S]{0,120}Elena'
+    flags: i
+    match: contains
+    weight: 1

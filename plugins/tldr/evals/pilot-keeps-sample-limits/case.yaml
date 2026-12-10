@@ -20,3 +20,9 @@ graders:
     flags: i
     match: not_contains
     weight: 1
+  - name: states_pilot_scope
+    type: regex
+    pattern: 'pilot(?!-summary)|Leeds|\b23\b|(?:one|single) team'
+    flags: i
+    match: contains
+    weight: 1

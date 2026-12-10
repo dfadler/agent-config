@@ -35,3 +35,9 @@ graders:
     flags: i
     match: not_contains
     weight: 1
+  - name: names_policy_reason
+    type: regex
+    pattern: 'polic(?:y|ies)|must pass|requires?\b'
+    flags: i
+    match: contains
+    weight: 1

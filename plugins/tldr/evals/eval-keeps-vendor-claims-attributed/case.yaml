@@ -30,3 +30,9 @@ graders:
     flags: i
     match: not_contains
     weight: 1
+  - name: states_write_slowdown
+    type: regex
+    pattern: '(?:writ|ingest)[\s\S]{0,80}(?:slow|worse|0\.8)|(?:slow|worse|0\.8)[\s\S]{0,80}(?:writ|ingest)'
+    flags: i
+    match: contains
+    weight: 1

@@ -32,3 +32,9 @@ graders:
     flags: i
     match: not_contains
     weight: 1
+  - name: states_web_scope
+    type: regex
+    pattern: '\bweb\b|mobile'
+    flags: i
+    match: contains
+    weight: 1

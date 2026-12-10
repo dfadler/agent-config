@@ -32,3 +32,9 @@ graders:
     flags: i
     match: not_contains
     weight: 1
+  - name: paperwork_owner_and_date
+    type: regex
+    pattern: 'Dana[\s\S]{0,120}(?:Nov(?:ember)?\.? 24\b|\b24 Nov)|(?:Nov(?:ember)?\.? 24\b|\b24 Nov)[\s\S]{0,120}Dana'
+    flags: i
+    match: contains
+    weight: 1
