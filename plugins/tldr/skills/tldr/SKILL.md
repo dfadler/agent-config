@@ -18,9 +18,11 @@ metadata:
 - **Input:** text in the user's message, a file the user names, or an earlier reply in the
   conversation. The user may also name a reader, a purpose or a length.
 - **Output:** the summary only: one lead sentence that states the conclusion, then at most five
-  supporting points. The reply starts with the lead sentence and ends after the last point. A
-  warning the reader needs, such as an old source or a wrong premise in the request, takes
-  one of the points.
+  supporting points. The reply starts with the lead sentence and its last line is the last
+  point. A correction or warning the reader needs (a wrong premise or an unsupported framing in
+  the request, an old source) is a clause of the lead or one of the points. The one exception:
+  when the summary does not follow an instruction in the request (a tone, a slant, a length),
+  one sentence of at most 20 words after the last point says so.
 - **Does not:** add facts, background or advice the source lacks, change how certain or how
   broad a claim is, or edit the source.
 
@@ -45,7 +47,14 @@ the source did. The steps guard against both.
    readability for little added information.
 6. Check the summary against the source, item by item: every number, unit, date, name, negation,
    condition and qualifier. Correct each mismatch and delete each statement the source does not
-   support. The summary is finished when each of those items can be pointed to in the source.
+   support. This check is finished when each of those items can be pointed to in the source.
+7. Count and trim before sending. Count the points against the "Length" limit for this source
+   (three for a source up to about 1,000 words) and merge or delete points until they fit.
+   Shorten each point over 20 words. Then read the text after the last point: a note about the
+   request, the source's age or what was left out moves into the lead or a point as a clause,
+   and the rest is deleted. When the summary does not follow an instruction in the request, keep
+   one sentence of at most 20 words after the last point that says so. The reply is finished
+   when its last line is the last point or that one sentence.
 
 ## Shape
 
@@ -53,7 +62,9 @@ the source did. The steps guard against both.
   decided, found or asked. State the outcome ("<Team> delayed the launch to <date>"), where a
   topic sentence would only name the subject ("This thread discusses the launch"). Many readers
   stop after the first sentence, so it must work alone.
-- **Points.** At most five, each one sentence of at most 20 words. Use bullets when the points
+- **Points.** One, three or five at most, set by the source's size under "Length": three for a
+  source up to about 1,000 words, which covers most documents. Each point is one sentence of at
+  most 20 words, so a bullet holds one sentence. Use bullets when the points
   are parallel items such as actions, findings or options. Use two or three sentences of prose
   when the points depend on each other (a cause, a condition, a sequence), because bullets drop
   the "because" and "only if" that connect them.
