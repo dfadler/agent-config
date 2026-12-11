@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "linux-administration",
-  "version": "1.0.1",
+  "version": "1.1.1",
   "description": "Safe Linux system administration: labeled command tiers, package-manager reference, and man-page citations.",
   "author": {
     "name": "Dustin Fadler",
