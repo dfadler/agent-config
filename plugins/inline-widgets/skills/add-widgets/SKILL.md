@@ -60,7 +60,7 @@ Check each of these before finishing:
 1. Ensure the scope is known: the skills the user named, or the output of
    `find <repo root> -name SKILL.md -not -path '*/node_modules/*'`.
 2. For more than three skills, give a read-only sub-agent the absolute repo root, the file
-   list, the scratchpad path and the table above. It returns one row per skill with a
+   list, the scratchpad path and the decision table. It returns one row per skill with a
    `file:line` for the output it judged, in at most 60 lines. When the scope has more than
    50 skills, split the file list into batches of 50 and start one sub-agent per batch.
 3. Report one table: skill, result it produces, widget or none, reason. Merge the rows from
