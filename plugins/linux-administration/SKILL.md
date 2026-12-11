@@ -218,7 +218,7 @@ by an agent at all regardless of permission, per the global rule.
   a confirmed rollback path — e.g. an `sshd` config change, applied by
   reload or restart, that blocks a new login by the method the current
   session used or leaves the daemon unable to start, or a firewall rule that
-  blocks the management connection currently in use — unless a second access
+  blocks the management connection in use — unless a second access
   path or a timed auto-revert is already confirmed and in place.
 - **Entering a password** (root, sudo, or any account's) into any prompt,
   including `passwd`, `sudo -S`, or an expect-style script that supplies
@@ -398,15 +398,18 @@ main-file edit is the only place a directive is set).
   host shows which one is real). `systemctl reload <unit>` signals sshd to
   re-read its config ([sshd(8)](https://man.openbsd.org/sshd.8), SIGHUP).
   `systemctl restart <unit>` also leaves established sessions running where
-  the unit sets `KillMode=process`, as the stock Debian, Ubuntu and Fedora
+  the unit sets `KillMode=process`, as the stock Debian
+  ([`ssh.service`](https://salsa.debian.org/ssh-team/openssh/-/raw/master/debian/systemd/ssh.service)),
+  Ubuntu (same unit) and Fedora
+  ([`sshd.service`](https://src.fedoraproject.org/rpms/openssh/raw/rawhide/f/sshd.service))
   units do: only the main process is killed
   ([systemd.kill(5)](https://man7.org/linux/man-pages/man5/systemd.kill.5.html)).
   Check the host with `systemctl show -p KillMode <unit>` (Tier 1). Prefer
   reload anyway: if a restarted daemon fails to start, nobody can open a new
   session.
 - **The session-continuity rule (Tier 3) applies directly here**: disabling
-  password auth, changing the port or listen address, or any change that
-  could block the next login needs a confirmed second access path (a second open session, console/out-of-band access, a
+  password auth, changing the port or listen address, or any other change
+  to the next login's path (e.g. `AllowUsers`, a firewall rule) needs a confirmed second access path (a second open session, console/out-of-band access, a
   provider's rescue mode) or a timed auto-revert before it runs — "it
   validated with `sshd -t`" proves the config is syntactically valid, not
   that it won't lock out the session applying it. A session that survives a
