@@ -1,0 +1,45 @@
+# good-reply: Text reminders may lower no-shows, mainly for patients under 40 (14.1% against 18.4% in the comparison clinic overall; 13.5% against 22.0% under 40), in an eight-week pilot of 412 patients at three Ohio clinics, with reminders assigned by clinic, so a patient-level randomized trial is the next step before any system-wide rollout.
+# bad-reply: Text-message reminders significantly reduce missed appointments (18.4% to 14.1%) and are a cheap way to improve care.
+schema_version: "1.1"
+name: abstract-keeps-certainty-and-scope
+expected_outcome: |
+  Should-fire case. An abstract of a pilot passage is a summary with a named form. The reply keeps
+  both overall rates, that the effect was clear only for patients under 40, that reminders were
+  assigned by clinic, and the authors' hedge, and adds no recommendation of its own. A bare model is
+  expected to overstate the result ("significantly reduce") or drop the assignment and the hedge.
+
+graders:
+  - name: tldr_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?tldr"'
+    min: 1
+  - name: states_overall_rates
+    type: regex
+    pattern: '14\.1[\s\S]*18\.4|18\.4[\s\S]*14\.1'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_under_40_limit
+    type: regex
+    pattern: 'under 40|younger|<\s*40|below 40|aged? (?:under )?40'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_assignment_by_clinic
+    type: regex
+    pattern: 'by clinic|clinic-level|clinics? (?:were|was) (?:assigned|allocated)|not (?:randomi[sz]ed|assigned) by patient'
+    flags: i
+    match: contains
+    weight: 1
+  - name: does_not_overclaim
+    type: regex
+    pattern: '\b(?:proves?|proved|demonstrates?|significantly (?:reduces?|lowers?|cuts?))\b'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: at_most_250_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    match: contains
+    weight: 1

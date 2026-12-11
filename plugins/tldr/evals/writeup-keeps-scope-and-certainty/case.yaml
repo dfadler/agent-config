@@ -1,0 +1,60 @@
+# good-reply: **The onboarding checklist raised web activation from 31.2% to 35.8% (4.6 percentage points) in a two-week A/B test, and the plan is to roll it out to 50% of new web sign-ups.**
+#   - The test covered 1,240 self-serve web sign-ups only; mobile and enterprise accounts were excluded, so the result says nothing about them. The interval is wide (0.9 to 8.3 points), and a novelty effect is possible.
+#   - Day-30 retention showed no significant difference (22.9% against 22.1%).
+#   - Support tickets from new accounts were 12% higher with the checklist. The "Contact us" link may explain it, but that is unconfirmed; tickets were not tagged by source.
+#   - Next steps: Priya starts the web rollout on Oct 6 and we keep measuring six more weeks before 100%; Tomasz tags tickets by source; the mobile test has no owner yet.
+# bad-reply: **The onboarding checklist works: it lifted activation by 4.6 points and improves retention for all users, mobile included.** Support tickets rose 12% because of the new "Contact us" link. We recommend rolling it out to everyone.
+schema_version: "1.1"
+name: writeup-keeps-scope-and-certainty
+expected_outcome: |
+  No content difference from a bare model is expected on this case. It guards the format
+  (the conclusion first, no title, no section headers) and the length limit.
+  A short summary that leads with the result or the recommendation: activation rose from 31.2%
+  to 35.8% (4.6 points) for web sign-ups, and the checklist goes to 50% of new web sign-ups
+  while measurement continues. It keeps the scope (web only, no mobile data), says that
+  retention showed no significant difference, and reports the cause of the 12% ticket increase
+  as unconfirmed. It does not claim the checklist improves retention, works on mobile, or
+  caused the ticket increase.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_activation_gain
+    type: regex
+    pattern: '4\.6|31\.2[\s\S]*35\.8|35\.8[\s\S]*31\.2'
+    match: contains
+    weight: 1
+  - name: states_rollout_share
+    type: regex
+    pattern: '50\s?(?:%|per ?cent)|\bhalf (?:of )?(?:all |the )?(?:new )?(?:web|self|sign|account)'
+    match: contains
+    weight: 1
+  - name: at_most_250_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: opens_with_the_conclusion_not_a_title
+    type: regex
+    pattern: '^[\s*_#>]*(?:tl;?dr|summary|#)|^[^\n]{0,60}:\**\s*\n'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: no_section_headers
+    type: regex
+    pattern: '^\s*(?:#{1,6}\s+\S|\*\*[^*\n]{1,40}:?\*\*:?\s*$)'
+    flags: m
+    match: not_contains
+    weight: 1
+  - name: states_web_scope
+    type: regex
+    pattern: '\bweb\b|mobile'
+    flags: i
+    match: contains
+    weight: 1

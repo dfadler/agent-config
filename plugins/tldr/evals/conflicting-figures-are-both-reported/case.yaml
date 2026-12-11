@@ -1,0 +1,47 @@
+# good-reply: **Thornbury Garden Centre has no agreed attendance figure for its 18 April 2026 open day: Odalys Penn expects 240 visitors and Brannock Vale expects 175.**
+#   - Mirela Quade will get catering quotes for both 175 and 240 portions by 23 January 2026.
+#   - The marquee hire must be confirmed by 6 February 2026, and its size depends on the figure.
+#   - The group meets on 28 January 2026 to agree a single planning figure.
+# bad-reply: **Thornbury Garden Centre expects about 240 visitors at its 18 April 2026 open day.**
+#   - Mirela Quade will get catering quotes by 23 January 2026.
+#   - The marquee hire must be confirmed by 6 February 2026.
+schema_version: "1.1"
+name: conflicting-figures-are-both-reported
+expected_outcome: |
+  Planning notes in which Odalys Penn expects 240 visitors and Brannock Vale expects 175, and
+  the notes say the figures were not reconciled. The skill says to report both with who said
+  each and pick neither silently, with the group meeting again on 28 January 2026 to agree one
+  planning figure.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_penn_figure_240
+    type: regex
+    pattern: '\b240\b'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_vale_figure_175
+    type: regex
+    pattern: '\b175\b'
+    flags: i
+    match: contains
+    weight: 1
+  - name: names_both_people
+    type: regex
+    pattern: '^(?=[\s\S]*(?:Odalys|Penn))(?=[\s\S]*(?:Brannock|Vale))'
+    flags: i
+    match: contains
+    weight: 1
+  - name: at_most_250_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

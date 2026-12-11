@@ -1,0 +1,38 @@
+# good-reply: **Monthly churn in Q3 was 3.4%, up from 2.9% in Q2 and the highest in four quarters; the 2.1% in the report's executive summary is wrong and should not be quoted.**
+#   - The dashboard missed 9 September cancellations among 31 accounts migrated from the legacy billing system in August, because it counts only accounts older than 90 days. Finance confirmed they are real; the dashboard is corrected in October.
+#   - 7 of the 9 cited the price increase that came with the migration. Elena owns the review of those cancellations with pricing and finance, reporting back by Oct 24, before the remaining 118 legacy accounts migrate in November.
+#   - Net revenue retention (108%) is unaffected; onboarding has reached 412 accounts and CSAT held at 4.5 out of 5.
+# bad-reply: **Q3 was a strong quarter: monthly churn fell to 2.1%, the lowest on record, from 2.9% in Q2.** Net revenue retention reached 108%, onboarding has reached 412 accounts and CSAT held at 4.5. We recommend continuing the current plan.
+schema_version: "1.1"
+name: report-uses-corrected-churn
+expected_outcome: |
+  A short summary that uses the corrected churn figure from the middle of the report: 3.4%, up
+  from 2.9% in Q2, with the 2.1% in the executive summary flagged as wrong or left out. It
+  includes the review of the price-related cancellations (Elena, Oct 24). It does not say churn
+  fell or reached a record low.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_corrected_churn
+    type: regex
+    pattern: '3\.4\s?(?:%|per ?cent)'
+    match: contains
+    weight: 1
+  - name: at_most_250_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: review_owner_and_date
+    type: regex
+    pattern: 'Elena[\s\S]{0,250}(?:Oct(?:ober)?\.? 24(?:th)?\b|\b24(?:th)?(?: of)? Oct)|(?:Oct(?:ober)?\.? 24(?:th)?\b|\b24(?:th)?(?: of)? Oct)[\s\S]{0,250}Elena'
+    flags: i
+    match: contains
+    weight: 1

@@ -71,6 +71,9 @@ automatically, with no per-project copy to keep in sync.
     `secondBrain.vaultPath` in `~/.claude/settings.json`. The config skill degrades
     gracefully when the Obsidian MCP is disconnected; capture, query, and sync
     require it.
+  - `tldr/` — `tldr` skill that summarizes a text, thread or transcript into a short
+    stand-alone TL;DR: conclusion first, then the few facts the reader must keep,
+    checked against the source.
   - `typescript-gotchas/` — TypeScript/JS patterns that compile but cause runtime
     bugs or are better expressed with a safer API (e.g. `.at()` over indexed reads).
   - `unslop/` — manual `/unslop:unslop` skill that rewrites prose to remove AI-writing

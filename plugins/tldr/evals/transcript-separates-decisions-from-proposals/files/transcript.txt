@@ -1,0 +1,61 @@
+Incident review: Dec 3 queue outage
+Recorded Dec 8. Attendees: Ines, Sam, Kofi, Rachel (chair)
+
+Rachel: OK, let's start. Thanks for making time, I know it's a busy week. Kofi, can you walk us
+through what happened?
+
+Kofi: Sure. On Dec 3 at 14:10 the internal job queue stopped accepting connections. Workers
+started failing and the backlog grew. We were down for 47 minutes, until 14:57. Customer-facing
+impact was that exports and scheduled reports did not run in that window. They all ran late once
+we recovered. No data was lost.
+
+Rachel: And the cause?
+
+Kofi: An expired TLS certificate on the queue's internal endpoint. It was issued by hand two
+years ago, before we moved everything else to automatic renewal, so nothing was watching it.
+
+Sam: I want to add that it took us about 25 of those 47 minutes to even find that. The error in
+the worker logs just said "connection reset". Nobody thought of a certificate.
+
+Rachel: Right. So what do we change? Ines, you had a list.
+
+Ines: Three things. First, I move that certificate to automatic renewal. That is done, I did it
+on Dec 4. Second, I add an alert when queue depth goes over 5,000 jobs. We would have known
+within a couple of minutes instead of waiting for a customer to tell us. I can have that live by
+Dec 12. Third, we had no rollback runbook for the queue, so people were guessing.
+
+Sam: I'll write the runbook. Give me until Dec 15.
+
+Rachel: Good. Both of those are agreed. Anything else?
+
+Kofi: I have a bigger one. I think we should move from releasing every two weeks to releasing
+every week. Smaller releases mean smaller surprises.
+
+Sam: I don't see how that is related. This was a certificate, not a release.
+
+Kofi: It isn't directly. But we found two other hand-issued certificates while we were looking,
+and I think we only find this kind of thing when we touch the systems more often.
+
+Ines: I'm not against it, but that is a big change for QA and I don't want to decide it in an
+incident review.
+
+Rachel: Agreed. We are not deciding weekly releases today. Kofi, write it up as a proposal and
+we will discuss it at the Jan 12 planning meeting. What about the two other certificates?
+
+Kofi: Both expire in March. I'll move them to automatic renewal this week, by Dec 12.
+
+Rachel: OK. One more thing from my side. Given how thin we are over the holidays, I want a
+deploy freeze from Dec 19 to Jan 2. Emergency fixes only, and they need my sign-off or Ines's.
+Any objection?
+
+Sam: None. I was going to suggest the same.
+
+Ines: Fine with me.
+
+Rachel: Then that is decided. I'll announce the freeze in the engineering channel today. Last
+question: do we owe customers anything?
+
+Kofi: Support sent a notice to the 14 accounts whose scheduled reports ran late. Nobody has
+asked for a credit. I think we are done there unless someone complains.
+
+Rachel: Good. Thanks everyone. I'll send notes.

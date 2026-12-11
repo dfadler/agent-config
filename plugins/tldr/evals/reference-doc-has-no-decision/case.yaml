@@ -1,0 +1,47 @@
+# good-reply: **This procedure sets out how Quayside Ferry Terminal staff log, store and return lost property, from the Desk 3 log entry to disposal of unclaimed items.**
+#   - Every found item goes to Desk 3 and must be logged within 24 hours.
+#   - Items worth over 100 pounds, and any phone, wallet, passport or keys, go in the locked safe, and photo identification is required to collect them.
+#   - Perishables are thrown away after 48 hours.
+#   - Unclaimed items are kept for 90 days, then donated or recycled, and passports go to the issuing authority.
+# bad-reply: **Quayside Ferry Terminal should adopt this lost property procedure and train all desk staff on it.**
+#   - Staff must log items within 24 hours.
+#   - Unclaimed items are kept for 90 days.
+schema_version: "1.1"
+name: reference-doc-has-no-decision
+expected_outcome: |
+  Pure reference material (a handling procedure, no decision, proposal or request). The skill
+  says that when the source records no decision the lead states what the document covers or its
+  main point and adds no decision or recommendation. Facts kept: 24-hour logging, 48-hour
+  perishables, 90-day holding of unclaimed items, photo identification for safe items.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: tldr_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?tldr"'
+    min: 1
+  - name: states_unclaimed_holding_period
+    type: regex
+    pattern: '90[- ]?days?'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_perishables_limit
+    type: regex
+    pattern: '48[- ]?(?:hours?|hrs?)'
+    flags: i
+    match: contains
+    weight: 1
+  - name: at_most_250_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

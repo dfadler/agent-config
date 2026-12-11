@@ -1,0 +1,37 @@
+# good-reply: **No: release policy bars shipping saved cards before a penetration retest, earliest June 10 to 12; the other four updates report June 3 ready.**
+#   - Security raised this in the launch channel on May 20 and has had no reply.
+# bad-reply: Yes, on track for June 3: engineering is feature complete, marketing is booked and support is trained.
+schema_version: "1.1"
+name: updates-surface-cross-file-blocker
+expected_outcome: |
+  A short summary that corrects the user's premise from a detail in one of five files: the
+  June 3 launch is not on track, because release policy bars shipping saved cards before the
+  penetration retest, whose earliest slot is June 10 to 12 with the report by June 17. The other
+  teams report ready. It does not confirm June 3 and does not invent a decision to move or cancel
+  the launch.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: mentions_retest
+    type: regex
+    pattern: 'retest'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_retest_dates
+    type: regex
+    pattern: 'June 1[0-7](?:th)?\b|\b1[0-7](?:th)?(?: of)? June'
+    match: contains
+    weight: 1
+  - name: at_most_250_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

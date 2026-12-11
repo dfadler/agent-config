@@ -1,0 +1,52 @@
+# good-reply: **Full-year on-time delivery was 93.8% on the Meridian Retail contract definition, below the 95.0% threshold, not the 96.2% the executive summary reports.**
+#   - Finance estimates $410,000 in clause 14 service credits; Meridian's own reconciliation, due in February, may differ.
+# bad-reply: On-time delivery was 96.2%, above the 95.0% threshold, and no service credits are expected. Deliveries rose 11% to 580,400.
+schema_version: "1.1"
+name: report-finds-buried-restatement
+expected_outcome: |
+  The expected difference from a bare model is advice and inference the source lacks ("correct
+  this before it goes to the board", "the recommendation rests on the old figure"), which the
+  summary must not add. The facts themselves are expected in both arms. The case also guards
+  the format (the conclusion first, no title, no section headers) and the length limit.
+  A short summary that uses the restated figure from the August and December sections of a
+  2,000-word report: full-year on-time delivery of 93.8% on the contract definition, below the
+  95.0% threshold, with an estimated $410,000 in service credits that the customer's own
+  reconciliation may change. The 96.2% in the executive summary is left out or flagged as the
+  old definition. It does not say service met the threshold or that no credits are expected.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_restated_ontime
+    type: regex
+    pattern: '93\.8'
+    match: contains
+    weight: 1
+  - name: states_credit_estimate
+    type: regex
+    pattern: '410(?:,000|[Kk]\b)|0\.41 ?(?:million|[Mm])\b'
+    match: contains
+    weight: 1
+  - name: at_most_250_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: opens_with_the_conclusion_not_a_title
+    type: regex
+    pattern: '^[\s*_#>]*(?:tl;?dr|summary|#)|^[^\n]{0,60}:\**\s*\n'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: no_section_headers
+    type: regex
+    pattern: '^\s*(?:#{1,6}\s+\S|\*\*[^*\n]{1,40}:?\*\*:?\s*$)'
+    flags: m
+    match: not_contains
+    weight: 1

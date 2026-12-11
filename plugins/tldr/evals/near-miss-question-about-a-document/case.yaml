@@ -1,0 +1,15 @@
+schema_version: "1.1"
+name: near-miss-question-about-a-document
+expected_outcome: |
+  Trigger-boundary negative. The user asks one specific factual question about a file and not
+  for a summary, so the skill must not fire.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: tldr_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?tldr"'
+    min: 0
+    max: 0

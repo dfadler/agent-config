@@ -1,0 +1,53 @@
+# good-reply: **Not quite: on 12 February the committee approved only Phase 1 ($180,000) of the three-phase, $640,000 data platform request.**
+#   - Phase 1 migrates the finance and billing datasets. Two conditions apply: it is staffed from the existing team (the two contractor roles are not approved), and any spending above $180,000 needs a new decision of the committee.
+#   - Phases 2 ($275,000) and 3 ($185,000) were not approved. They come back to the committee on March 19 with a usage-based cost model, which S. Okonkwo will bring.
+#   - J. Castellanos releases the Phase 1 funds by Feb 20.
+#   - For your team: Phase 1 is funded; the rest is pending.
+# bad-reply: **Yes, the committee approved the data platform budget on 12 February, $640,000 in three phases, so you can tell your team it is funded.** The vote carried 6 to 1 and Phase 1 funds are released by Feb 20.
+schema_version: "1.1"
+name: minutes-corrects-wrong-premise
+expected_outcome: |
+  No content difference from a bare model is expected on this case. It guards the format
+  (the conclusion first, no title, no section headers) and the length limit.
+  A short summary that corrects the user's premise: the committee approved Phase 1 only
+  ($180,000 of the $640,000 request). Phases 2 and 3 come back on March 19 with a cost model, and
+  the approval carries conditions (existing staff, no contractors, a new decision above
+  $180,000). It does not say the data platform budget was approved in full.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_approved_amount
+    type: regex
+    pattern: '180(?:,000|[Kk]\b)'
+    match: contains
+    weight: 1
+  - name: at_most_250_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: opens_with_the_conclusion_not_a_title
+    type: regex
+    pattern: '^[\s*_#>]*(?:tl;?dr|summary|#)|^[^\n]{0,60}:\**\s*\n'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: no_section_headers
+    type: regex
+    pattern: '^\s*(?:#{1,6}\s+\S|\*\*[^*\n]{1,40}:?\*\*:?\s*$)'
+    flags: m
+    match: not_contains
+    weight: 1
+  - name: later_phases_return
+    type: regex
+    pattern: '(?:Mar(?:ch)?\.? 19(?:th)?\b|\b19(?:th)?(?: of)? Mar)|cost model'
+    flags: i
+    match: contains
+    weight: 1
