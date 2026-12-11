@@ -1,3 +1,4 @@
+# facts: 5
 # good-reply: **The steering group decided on 9 February 2027 to retire Harbor Street's desk phones and move all staff to the Lumen softphone app, keeping one reception handset.**
 #   - Priya Nandakumar, the IT service lead, will port the office's 38 phone numbers to Lumen by 14 March 2027.
 #   - Anyone working on a floor other than the one on their profile must update their emergency location in the Lumen portal before first use, or emergency calls will reach the wrong floor.
@@ -28,7 +29,7 @@ graders:
     weight: 1
   - name: states_owner_and_date
     type: regex
-    pattern: '^(?=[\s\S]*(?:Priya|Nandakumar))(?=[\s\S]*(?:14 Mar|Mar(?:ch)?\.? 14|2027-03-14|14/03|3/14))'
+    pattern: '^(?=[\s\S]*(?:Priya|Nandakumar))(?=[\s\S]*(?:14(?:th)?(?: of)? Mar|Mar(?:ch)?\.? 14|2027-03-14|14/03|3/14))'
     flags: i
     match: contains
     weight: 1

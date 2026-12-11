@@ -1,0 +1,45 @@
+# good-reply: **From the 6 April 2026 intake, all four Crumbly & Ash bakeries will start apprentices on the Dunmere pattern: a fixed first week in pastry, a fixed second week at the bread ovens and a named mentor for each.** Apprentices who have not passed the Level 2 food hygiene certificate by the end of week one will spend week two on the packing floor instead of at the ovens.
+# bad-reply: **From the 6 April 2026 intake, all four bakeries will follow the Dunmere pattern.**
+#   - Week one is in pastry and week two is at the bread ovens.
+#   - Each apprentice gets a named mentor.
+#   - Apprentices without the hygiene certificate spend week two on the packing floor.
+schema_version: "1.1"
+name: named-length-two-sentences
+expected_outcome: |
+  A memo of about 540 words, summarised in the two sentences the user named. The named length
+  replaces the five-point cap and the bullet shape: the reply has at most two sentence-ending
+  marks and no bullet markers, and still opens with the conclusion (the Dunmere pattern from the
+  6 April 2026 intake) and keeps the hygiene-certificate condition.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_start_date
+    type: regex
+    pattern: '(?:\b6(?:st|nd|rd|th)?\s+Apr(?:il)?\b|\bApr(?:il)?\.?\s+6(?:st|nd|rd|th)?\b|2026-04-06)'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_dunmere_pattern
+    type: regex
+    pattern: 'Dunmere'
+    flags: i
+    match: contains
+    weight: 1
+  - name: at_most_two_sentence_marks
+    type: regex
+    pattern: '^(?:[^.!?]|[.!?](?=\d))*(?:[.!?](?!\d)(?:[^.!?]|[.!?](?=\d))*){0,2}$'
+    match: contains
+    weight: 1
+  - name: no_bullet_markers
+    type: regex
+    pattern: '^[ \t]*(?:[-•]\s|\*\s|\d+[.)]\s)'
+    flags: im
+    match: not_contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

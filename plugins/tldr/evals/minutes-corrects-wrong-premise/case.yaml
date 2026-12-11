@@ -1,3 +1,4 @@
+# facts: 5
 schema_version: "1.1"
 name: minutes-corrects-wrong-premise
 expected_outcome: |
@@ -27,7 +28,7 @@ graders:
     weight: 1
   - name: later_phases_return
     type: regex
-    pattern: '(?:Mar(?:ch)?\.? 19\b|\b19 Mar)|cost model'
+    pattern: '(?:Mar(?:ch)?\.? 19(?:th)?\b|\b19(?:th)?(?: of)? Mar)|cost model'
     flags: i
     match: contains
     weight: 1

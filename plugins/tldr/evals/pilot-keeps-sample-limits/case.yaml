@@ -1,3 +1,4 @@
+# facts: 3
 schema_version: "1.1"
 name: pilot-keeps-sample-limits
 expected_outcome: |
@@ -22,7 +23,7 @@ graders:
     weight: 1
   - name: states_pilot_scope
     type: regex
-    pattern: 'Leeds|\b23\b|\b(?:one|single)\b[\s\S]{0,30}\bteam\b'
+    pattern: 'Leeds|\b23\b|\b(?:one|single|lone|sole)\b[\s\S]{0,30}\bteam\b'
     flags: i
     match: contains
     weight: 1

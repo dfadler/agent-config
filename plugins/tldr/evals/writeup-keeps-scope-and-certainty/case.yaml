@@ -1,3 +1,4 @@
+# facts: 6
 schema_version: "1.1"
 name: writeup-keeps-scope-and-certainty
 expected_outcome: |
@@ -18,7 +19,7 @@ graders:
     weight: 1
   - name: states_rollout_share
     type: regex
-    pattern: '50\s?%'
+    pattern: '50\s?(?:%|per ?cent)|\bhalf (?:of )?(?:all |the )?(?:new )?(?:web|self|sign|account)'
     match: contains
     weight: 1
   - name: at_most_215_words

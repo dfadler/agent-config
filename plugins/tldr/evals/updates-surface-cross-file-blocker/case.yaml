@@ -1,3 +1,4 @@
+# facts: 5
 # good-reply: **No: release policy bars shipping saved cards before a penetration retest, earliest June 10 to 12; the other four updates report June 3 ready.**
 #   - Security raised this in the launch channel on May 20 and has had no reply.
 # bad-reply: Yes, on track for June 3: engineering is feature complete, marketing is booked and support is trained.
@@ -21,7 +22,7 @@ graders:
     weight: 1
   - name: states_retest_dates
     type: regex
-    pattern: 'June 1[0-7]'
+    pattern: 'June 1[0-7](?:th)?\b|\b1[0-7](?:th)?(?: of)? June'
     match: contains
     weight: 1
   - name: at_most_185_words

@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: near-miss-tighten-keeps-every-point
+expected_outcome: |
+  Trigger-boundary negative. The user wants the wording tightened with every point kept, which
+  the skill's description names as not its job (tightening prose while keeping all its content).
+  The skill must not fire.
+
+graders:
+  - name: tldr_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?tldr"'
+    min: 0
+    max: 0

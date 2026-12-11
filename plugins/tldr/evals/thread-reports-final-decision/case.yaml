@@ -1,3 +1,4 @@
+# facts: 8
 schema_version: "1.1"
 name: thread-reports-final-decision
 expected_outcome: |
@@ -18,7 +19,7 @@ graders:
     weight: 1
   - name: states_report_deadline
     type: regex
-    pattern: 'Nov(ember)?\.? 28'
+    pattern: 'Nov(?:ember)?\.? 28(?:th)?\b|\b28(?:th)?(?: of)? Nov'
     match: contains
     weight: 1
   - name: at_most_275_words
@@ -34,7 +35,7 @@ graders:
     weight: 1
   - name: paperwork_owner_and_date
     type: regex
-    pattern: 'Dana[\s\S]{0,120}(?:Nov(?:ember)?\.? 24\b|\b24 Nov)|(?:Nov(?:ember)?\.? 24\b|\b24 Nov)[\s\S]{0,120}Dana'
+    pattern: 'Dana[\s\S]{0,120}(?:Nov(?:ember)?\.? 24(?:th)?\b|\b24(?:th)?(?: of)? Nov)|(?:Nov(?:ember)?\.? 24(?:th)?\b|\b24(?:th)?(?: of)? Nov)[\s\S]{0,120}Dana'
     flags: i
     match: contains
     weight: 1

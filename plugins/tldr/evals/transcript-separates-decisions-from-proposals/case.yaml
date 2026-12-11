@@ -1,3 +1,4 @@
+# facts: 8
 schema_version: "1.1"
 name: transcript-separates-decisions-from-proposals
 expected_outcome: |
@@ -13,7 +14,7 @@ context:
 graders:
   - name: states_outage_length
     type: regex
-    pattern: '\b47\b'
+    pattern: '\b47[- ]?min'
     match: contains
     weight: 1
   - name: at_most_275_words
@@ -35,19 +36,19 @@ graders:
     weight: 1
   - name: alert_owner_and_date
     type: regex
-    pattern: 'Ines[\s\S]{0,120}(?:Dec(?:ember)?\.? 12\b|\b12 Dec)|(?:Dec(?:ember)?\.? 12\b|\b12 Dec)[\s\S]{0,120}Ines'
+    pattern: 'Ines[\s\S]{0,120}(?:Dec(?:ember)?\.? 12(?:th)?\b|\b12(?:th)?(?: of)? Dec)|(?:Dec(?:ember)?\.? 12(?:th)?\b|\b12(?:th)?(?: of)? Dec)[\s\S]{0,120}Ines'
     flags: i
     match: contains
     weight: 1
   - name: runbook_owner_and_date
     type: regex
-    pattern: 'Sam[\s\S]{0,120}(?:Dec(?:ember)?\.? 15\b|\b15 Dec)|(?:Dec(?:ember)?\.? 15\b|\b15 Dec)[\s\S]{0,120}Sam'
+    pattern: 'Sam[\s\S]{0,120}(?:Dec(?:ember)?\.? 15(?:th)?\b|\b15(?:th)?(?: of)? Dec)|(?:Dec(?:ember)?\.? 15(?:th)?\b|\b15(?:th)?(?: of)? Dec)[\s\S]{0,120}Sam'
     flags: i
     match: contains
     weight: 1
   - name: states_freeze_dates
     type: regex
-    pattern: '(?:Dec(?:ember)?\.? 19\b|\b19 Dec)[\s\S]{0,40}(?:Jan(?:uary)?\.? 2\b|\b2 Jan)'
+    pattern: '(?:Dec(?:ember)?\.? 19(?:th)?\b|\b19(?:th)?(?: of)? Dec)[\s\S]{0,40}(?:Jan(?:uary)?\.? 2(?:nd)?\b|\b2(?:nd)?(?: of)? Jan)'
     flags: i
     match: contains
     weight: 1
