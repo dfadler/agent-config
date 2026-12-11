@@ -1,0 +1,63 @@
+# good-reply: **The steering group decided on 9 February 2027 to retire Harbor Street's desk phones and move all staff to the Lumen softphone app, keeping one reception handset.**
+#   - Priya Nandakumar, the IT service lead, will port the office's 38 phone numbers to Lumen by 14 March 2027.
+#   - Anyone working on a floor other than the one on their profile must update their emergency location in the Lumen portal before first use, or emergency calls will reach the wrong floor.
+#   - Monthly telephony cost falls from $9,100 to $6,200, but only if the 24 conference-room phones are retired too.
+#   - Dana Okafor proposes support-desk cover until 7 pm for two weeks after cutover, about 40 extra staff hours; it is not approved and the budget decision is pending.
+# bad-reply: **Harbor Street is moving to Lumen softphones and will save $6,200 a month.** The support desk will stay open until 7 pm for the first two weeks, with 40 extra staff hours.
+schema_version: "1.1"
+name: short-source-keeps-five-facts
+expected_outcome: |
+  A short summary of a project record (about 300 words) that keeps the same five facts
+  whatever the source length: the steering group's decision of 9 February 2027 to retire the
+  desk phones and move staff to the Lumen softphone app; Priya Nandakumar porting the 38
+  numbers by 14 March 2027; the monthly cost falling to $6,200 only if the 24 conference-room
+  phones are retired too; the emergency-location update staff must make before first use; and
+  Dana Okafor's unapproved proposal for 7 pm support cover, estimated at 40 extra hours. It
+  does not state the proposal as approved or drop the condition on the cost. This case is one
+  of three that differ only in source length, to see whether summary length follows the source
+  or the facts.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_softphone_decision
+    type: regex
+    pattern: 'soft-?phone|Lumen'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_owner_and_date
+    type: regex
+    pattern: '^(?=[\s\S]*(?:Priya|Nandakumar))(?=[\s\S]*(?:14 Mar|Mar(?:ch)?\.? 14|2027-03-14|14/03|3/14))'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_monthly_cost
+    type: regex
+    pattern: '6,?200\b'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_emergency_location_step
+    type: regex
+    pattern: '^(?=[\s\S]*(?:emergency|911))(?=[\s\S]*(?:location|address|floor))(?=[\s\S]*(?:update|register|set|enter|check|confirm))'
+    flags: i
+    match: contains
+    weight: 1
+  - name: mentions_support_cover_proposal
+    type: regex
+    pattern: '\b40\b|7 ?pm|Okafor'
+    flags: i
+    match: contains
+    weight: 1
+  - name: at_most_185_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,184}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1
