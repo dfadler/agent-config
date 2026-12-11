@@ -68,7 +68,7 @@ into `unslop` by id.
 
 ## Principles (24)
 
-Ports are rows 1, 7, 12, 20, 23 (see the ranked table). The rest duplicate what we ship
+Ports are rows 3, 4, 11, 12, 13 and 15 (see the ranked table). The rest duplicate what we ship
 or do not fit.
 
 | Skill | Closest ours | Call |
