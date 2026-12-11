@@ -125,7 +125,10 @@ message (stated by the `elicitation` module of `read_me`; observed, 2026-12), no
 widget's state. `ask-form` draws an inline form where the tool exists and keeps its HTML page
 as the fallback. This went ahead of the spike in
 [#1181](https://github.com/dfadler/agent-config/issues/1181), so its tab-switch and
-render-failure questions are still open.
+render-failure questions are still open. The one-line reply of the inline form does not repeat
+the questions, so a form that fails to render shows the user no questions until they say so;
+the skill then builds the HTML page. A form that renders but returns no answers is handled the
+same way.
 
 ## Sources
 

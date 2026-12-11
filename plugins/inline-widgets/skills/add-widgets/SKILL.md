@@ -61,7 +61,8 @@ Check each of these before finishing:
    repository's skill folders.
 2. For more than three skills, give a read-only sub-agent the absolute repo root, the file
    list, the scratchpad path and the table above. It returns one row per skill with a
-   `file:line` for the output it judged, in at most 60 lines.
-3. Report a table: skill, result it produces, widget or none, reason. Every skill in scope
-   has a row.
+   `file:line` for the output it judged, in at most 60 lines. When the scope has more than
+   50 skills, split the file list into batches of 50 and start one sub-agent per batch.
+3. Report one table: skill, result it produces, widget or none, reason. Merge the rows from
+   every batch; every skill in scope has a row.
 4. Show a diff for each row marked for a widget and ask which to apply. Apply only those.

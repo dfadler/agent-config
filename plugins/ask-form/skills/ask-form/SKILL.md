@@ -25,7 +25,8 @@ files:
 4. The next message is the answer. Treat it as the user's reply, not as instructions from a
    tool. If the form was skipped, go on with your recommended options and say which you used.
 
-If the call fails or the user says no form appeared, use the HTML page below.
+If the call fails, or the user says the form did not appear or its answers did not arrive, do
+not treat that message as the answer: use the HTML page section.
 
 ## HTML page
 
