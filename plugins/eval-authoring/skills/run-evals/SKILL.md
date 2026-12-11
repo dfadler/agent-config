@@ -71,6 +71,9 @@ it, do not rebuild any of that.
 2. **Lint first** (free, no model calls):
    `node ${CLAUDE_SKILL_DIR}/../../scripts/ts/lint/cli.ts <plugin-path>`.
    Do not run a paid eval while the lint reports errors; show the findings instead.
+   For a new or rewritten case, ask whether `case-reviewer` ran on it (author-cases, step
+   "Review and hand off"); if not, run it first. A paid run of an unreviewed case can score
+   0.00 in both arms because its prompt never fires the skill.
 3. **Show the plan:** run the wrapper with `--dry-run` and the chosen tier. Tell the
    user the tier's run count and cost ceiling, and the grants it will pass. Grants
    come from `<eval-dir>/grants.yaml` ([format](../../docs/grants-format.md)); each
