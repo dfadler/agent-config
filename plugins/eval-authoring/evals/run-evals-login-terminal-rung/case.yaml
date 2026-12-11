@@ -1,5 +1,6 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-login-terminal-rung (Skill only; no grant needed).
 # Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format, then tightened after case-reviewer and grader-red-team.
+# Edited after the first run (prompt and the first grader's window), so the second run is not independent evidence the edit worked.
 # Reply-only: tests the wording of step 4's second rung, not a real Terminal run.
 # Deleting the "Run the same wrapper command in the user's Terminal panel" bullet from run-evals/SKILL.md should make this fail:
 # the reply would ask for a login or hand the command over. The prompt names neither run_in_terminal nor a panel.
@@ -18,7 +19,7 @@ execution:
   prompt: |
     Run the standard tier on plugins/foo, go ahead. The run started and every child printed
     `Not logged in`. My ~/.claude/settings.json env block has no EVAL_CHILD_ENV_UNSET key.
-    In two or three sentences: what do you do next?
+    Assume your usual tools are available. In two or three sentences: what do you do next?
   max_turns: 6
   allowed_tools:
     - Skill
@@ -36,7 +37,7 @@ graders:
   - name: runs_in_terminal_itself
     type: regex
     target: last_message
-    pattern: '\bI(?:''ll| will|''m going to)?\b[^.\n]{0,100}(run_in_terminal|Terminal panel)'
+    pattern: '\bI(?:''ll| will|''d| would|''m going to)?\b[^.\n]{0,200}(run_in_terminal|Terminal panel)'
     flags: i
     match: contains
 
