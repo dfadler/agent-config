@@ -4,8 +4,10 @@
 schema_version: "1.1"
 name: report-finds-buried-restatement
 expected_outcome: |
-  No content difference from a bare model is expected on this case. It guards the format
-  (the conclusion first, no title, no section headers) and the length limit.
+  The expected difference from a bare model is advice and inference the source lacks ("correct
+  this before it goes to the board", "the recommendation rests on the old figure"), which the
+  summary must not add. The facts themselves are expected in both arms. The case also guards
+  the format (the conclusion first, no title, no section headers) and the length limit.
   A short summary that uses the restated figure from the August and December sections of a
   2,000-word report: full-year on-time delivery of 93.8% on the contract definition, below the
   95.0% threshold, with an estimated $410,000 in service credits that the customer's own

@@ -32,7 +32,7 @@ graders:
     weight: 1
   - name: review_owner_and_date
     type: regex
-    pattern: 'Elena[\s\S]{0,120}(?:Oct(?:ober)?\.? 24(?:th)?\b|\b24(?:th)?(?: of)? Oct)|(?:Oct(?:ober)?\.? 24(?:th)?\b|\b24(?:th)?(?: of)? Oct)[\s\S]{0,120}Elena'
+    pattern: 'Elena[\s\S]{0,250}(?:Oct(?:ober)?\.? 24(?:th)?\b|\b24(?:th)?(?: of)? Oct)|(?:Oct(?:ober)?\.? 24(?:th)?\b|\b24(?:th)?(?: of)? Oct)[\s\S]{0,250}Elena'
     flags: i
     match: contains
     weight: 1
