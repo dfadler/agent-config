@@ -1701,6 +1701,30 @@ check_node_floor() {
 }
 
 # --------------------------------------------------------------------------
+# Feature overrides (~/.claude/agent-config.json)
+#
+# Report-only. With the file present, `setup.sh --plan` is the truth about what
+# the file asks for: a failure means the file is invalid, and an unlink line
+# (opted-out for a command, superseded for a plugin) means a link the file turns
+# off is still present.
+# --------------------------------------------------------------------------
+check_feature_overrides() {
+  local file="$HOME/.claude/agent-config.json" plan stale line
+  [[ -f "$file" ]] || return 0
+  if ! plan="$("$REPO_ROOT/setup.sh" --plan 2>&1)"; then
+    echo "⚠ $file is not usable: ${plan##*$'\n'}" >&2
+    return 0
+  fi
+  stale="$(printf '%s\n' "$plan" | awk -F'\t' '$1 == "unlink" && ($2 == "opted-out" || $2 == "superseded") {print $3}')"
+  if [[ -n "$stale" ]]; then
+    echo "⚠ $file would unlink these (turned off, or stale); run ./setup.sh to apply it:" >&2
+    while IFS= read -r line; do printf '  %s\n' "$line" >&2; done <<<"$stale"
+    return 0
+  fi
+  echo "✓ $file matches what is linked"
+}
+
+# --------------------------------------------------------------------------
 # Eval-run permission
 #
 # Agents launch `claude plugin eval` runs through the terminal tool. Report
@@ -1798,6 +1822,7 @@ check_companion_plugin "aws-core@" "aws-core" "aws-core" "aws-core" \
 check_rtk
 check_playwright_cli
 check_node_floor
+check_feature_overrides
 check_eval_run_permission
 check_require_worktree_hook
 check_plugin_script_paths
