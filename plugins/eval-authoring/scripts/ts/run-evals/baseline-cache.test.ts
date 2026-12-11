@@ -235,6 +235,8 @@ describe.skipIf(stored.length === 0)("replay of stored two-arm results", () => {
     for (const d of stored.filter(isRec)) {
       for (const c of list(d["cases"]).filter(isRec)) {
         const arms = isRec(c["arms"]) ? c["arms"] : {};
+        // A with-only run has no stored without arm to splice in; only two-arm results replay.
+        if (list(arms["without"]).length === 0) continue;
         const none = { ...d, cases: [{ ...c, arms: { with: arms["with"] }, aggregates: { score: 0 } }], aggregates: {} };
         const entry: CacheEntry = { key: "k", caseName: String(c["name"]), savedAt: "x", claudeVersion: "v", without: list(arms["without"]).filter(isRec) };
         const r = spliceResult(JSON.stringify(none), entry);

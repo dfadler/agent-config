@@ -151,6 +151,12 @@ setup says so and stops if Node is missing. `./setup.sh --list-features` shows e
 with its effective state, and `--plan` shows what the entries would change. Teardown leaves the file alone. Hooks,
 skills and agents have no entry yet: they go with their plugin.
 
+**Browser choice.** `./setup.sh --browser=playwright|builtin|chrome` picks the browser
+agents use (see `claude/conventions/prefer-real-chrome.md`), writes deny rules for the
+other two browsers' MCP tools into `~/.claude/settings.json`, and saves the choice in
+`~/.claude/agent-config.browser`. Bare `./setup.sh` and `./upgrade.sh` reapply it;
+`teardown.sh` removes the deny rules.
+
 This is a separate mechanism from the per-project hook toggles described in
 `docs/hook-composition.md` — every plugin hook already ships off by
 default and stays off until a project's own `.claude/settings.json` (or a session env
