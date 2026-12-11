@@ -164,7 +164,7 @@ same as any other "Explicit permission required" action.
   before reloading; adding a public key to an existing user's
   `~/.ssh/authorized_keys`. These are Tier 2 on their own, but see the
   Tier 3 rule below on cutting off session access: a change to the auth
-  method or listening config the *current* session depends on needs a
+  method or listening config that the *next* login depends on needs a
   confirmed second access path or rollback, not just a go-ahead on the
   edit itself.
 - **Disk**: creating a new partition on confirmed-unused space; running
