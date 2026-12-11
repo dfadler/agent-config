@@ -64,11 +64,14 @@ the source did. The steps guard against both.
    the user named (points, sentences, lines or words); with no named length, count the words of the
    whole summary. While the count is over that limit, shorten the longest point, then cut the
    least important one. When no point is left to cut, shorten the lead, keeping its conclusion
-   and its condition. A point that holds a second sentence is over its share: fold it
-   into one sentence or cut it. Then read the text after the last point: a note about the
+   and its condition. Then check two things by looking: the bold lead is one
+   sentence, and, when the user named a length, the reply is counted in that unit and is at or
+   under it before sending ("one line if you can" means one line unless a must-keep fact cannot
+   fit; "two sentences" means at most two sentence-ending marks and no bullets). Then read the text after the last point: a note about the
    request, the source's age or what was left out moves into the lead or a point as a clause,
    and the rest is deleted. When the summary does not follow an instruction in the request, keep
-   one sentence of at most 20 words after the last point that says so. The reply is finished
+   one sentence of at most 20 words after the last point that says so. A length the user named
+   is met by cutting facts, and the reply never explains its own length. The reply is finished
    when its last line is the last point or that one sentence.
 
 ## Shape
@@ -77,14 +80,16 @@ the source did. The steps guard against both.
   decided, found or asked. State the outcome ("<Team> delayed the launch to <date>"), where a
   topic sentence would only name the subject ("This thread discusses the launch"). Many readers
   stop after the first sentence, so it must work alone. The bold text is that one sentence and
-  holds the whole decision, its condition included. When the source records no decision or
+  holds the whole decision, its condition included; a second bold sentence is moved into a
+  point. When the source records no decision or
   conclusion (reference material, a status dump), the lead states the main finding or what the
   document covers and adds no decision or recommendation.
 - **Points.** One point for each must-keep fact on the must-keep list, five points at most, so
   two closely tied facts (an action and its owner and date) share a point. Each point is one
-  sentence of at most 30 words, so a bullet holds one sentence. Bullets are one flat list: every
+  sentence or two. The second sentence gives only the condition, reason or consequence of the
+  first; a second fact gets its own point. Bullets are one flat list: every
   bullet starts at the left margin and carries its own fact, with no sub-bullets and no label
-  bullets such as "Actions:". Use bullets when the points are parallel items such as actions,
+  bullets (a point that starts with a label such as "Actions:" is a label bullet). Use bullets when the points are parallel items such as actions,
   findings or options. Use two or three sentences of prose
   when the points depend on each other (a cause, a condition, a sequence), because bullets drop
   the "because" and "only if" that connect them.
@@ -92,8 +97,9 @@ the source did. The steps guard against both.
   Owners and dates of follow-up actions come after it, then risks and caveats, then supporting
   facts.
 - **Length.** The facts to keep set the length, whatever the size of the source. The word budget
-  for the whole summary is 30 words for the lead plus 30 for each must-keep fact on the must-keep
-  list after the conclusion: 120 words for three facts, 180 for five. A source under about 150
+  for the whole summary is 30 words for the lead plus 40 for each must-keep fact on the must-keep
+  list after the conclusion: 150 words for three facts, 230 for five. The budget is a ceiling,
+  and a summary that says everything in fewer words is better. A source under about 150
   words gets the lead and at most one point, and the summary is at most half the source's word
   count, whatever the budget allows. A length the user names (a number of points, sentences,
   lines or words) replaces these limits, the five-point cap included. A length named in lines
@@ -112,7 +118,9 @@ the source did. The steps guard against both.
 - The decision, recommendation or request, and who must act by when.
 - Exact numbers with their units, dates, names and identifiers, copied from the source and left
   unrounded. A figure that changed keeps both ends ("3.4%, up from 2.9%"), so the reader sees
-  the direction.
+  the direction. A result keeps its figure and the reason it can or cannot be relied on. When
+  the user named a length, both go inside that length as clauses of one sentence, and other
+  facts are cut to make room.
 - Negations and conditions ("not", "only if", "except", "unless").
 - The source's certainty and scope. "May", "estimate", "in one test" and "for <group>" stay. A
   result measured on a sample stays a result about that sample, and a proposal stays a proposal.
@@ -127,6 +135,8 @@ the source did. The steps guard against both.
 
 - Greetings, scene-setting, restatements, the path the discussion took, and examples that repeat
   a point already kept.
+- A detail that would not change what the reader does or decides (for example a clock time, a
+  vote tally, a running total no decision depends on; the list is not exhaustive).
 - Qualifiers that carry no information ("it is important to note", "basically", "very"). A
   qualifier that tells the reader how sure the source is carries information and stays.
 - Words, never grammar. Write whole sentences with their articles and verbs, and spell out an

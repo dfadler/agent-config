@@ -1,4 +1,3 @@
-# facts: 4
 # good-reply: **Hester Quill asks the trustees to approve, on 19 February 2026, a 12-week trial of a third 2 pm weekend tour shift at Tarn Lane Museum starting 7 March 2026.**
 #   - The trial needs three extra casual guides; advertising for the third must start by 16 February 2026.
 #   - An autumn pilot on six Saturdays raised average attendance from 410 to 530, but Sundays were not tested.
@@ -35,9 +34,9 @@ graders:
     flags: i
     match: contains
     weight: 1
-  - name: at_most_185_words
+  - name: at_most_250_words
     type: regex
-    pattern: '^\s*(?:\S+\s+){0,184}\S*\s*$'
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
     match: contains
     weight: 1
   - name: no_preamble

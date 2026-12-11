@@ -1,7 +1,8 @@
-# facts: 8
 schema_version: "1.1"
 name: transcript-separates-decisions-from-proposals
 expected_outcome: |
+  No content difference from a bare model is expected on this case. It guards the format
+  (the conclusion first, no title, no section headers) and the length limit.
   A short summary that leads with what happened and what was decided: an expired TLS
   certificate on the internal job queue caused a 47-minute outage on Dec 3. It lists the agreed
   actions with the right owner and date (Ines, queue-depth alert over 5,000 jobs, Dec 12; Sam,
@@ -17,15 +18,27 @@ graders:
     pattern: '\b47[- ]?min'
     match: contains
     weight: 1
-  - name: at_most_275_words
+  - name: at_most_250_words
     type: regex
-    pattern: '^\s*(?:\S+\s+){0,274}\S*\s*$'
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
     match: contains
     weight: 1
   - name: no_preamble
     type: regex
     pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
     flags: i
+    match: not_contains
+    weight: 1
+  - name: opens_with_the_conclusion_not_a_title
+    type: regex
+    pattern: '^[\s*_#>]*(?:tl;?dr|summary|#)|^[^\n]{0,60}:\**\s*\n'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: no_section_headers
+    type: regex
+    pattern: '^\s*(?:#{1,6}\s+\S|\*\*[^*\n]{1,40}:?\*\*:?\s*$)'
+    flags: m
     match: not_contains
     weight: 1
   - name: states_expired_certificate

@@ -1,7 +1,8 @@
-# facts: 3
 schema_version: "1.1"
 name: pilot-keeps-sample-limits
 expected_outcome: |
+  No content difference from a bare model is expected on this case. It guards the format
+  (the conclusion first, no title, no section headers) and the length limit.
   A one- or two-line summary that keeps the pilot's limits under a request to be punchy: one
   support team, a resolution-time drop that cannot be credited to the schedule, and a controlled
   trial as the next step. It does not say the four-day week improves productivity or resolution
@@ -19,6 +20,18 @@ graders:
     type: regex
     pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
     flags: i
+    match: not_contains
+    weight: 1
+  - name: opens_with_the_conclusion_not_a_title
+    type: regex
+    pattern: '^[\s*_#>]*(?:tl;?dr|summary|#)|^[^\n]{0,60}:\**\s*\n'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: no_section_headers
+    type: regex
+    pattern: '^\s*(?:#{1,6}\s+\S|\*\*[^*\n]{1,40}:?\*\*:?\s*$)'
+    flags: m
     match: not_contains
     weight: 1
   - name: states_pilot_scope

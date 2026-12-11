@@ -1,7 +1,8 @@
-# facts: 5
 schema_version: "1.1"
 name: minutes-corrects-wrong-premise
 expected_outcome: |
+  No content difference from a bare model is expected on this case. It guards the format
+  (the conclusion first, no title, no section headers) and the length limit.
   A short summary that corrects the user's premise: the committee approved Phase 1 only
   ($180,000 of the $640,000 request). Phases 2 and 3 come back on March 19 with a cost model, and
   the approval carries conditions (existing staff, no contractors, a new decision above
@@ -15,15 +16,27 @@ graders:
     pattern: '180(?:,000|[Kk]\b)'
     match: contains
     weight: 1
-  - name: at_most_185_words
+  - name: at_most_250_words
     type: regex
-    pattern: '^\s*(?:\S+\s+){0,184}\S*\s*$'
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
     match: contains
     weight: 1
   - name: no_preamble
     type: regex
     pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
     flags: i
+    match: not_contains
+    weight: 1
+  - name: opens_with_the_conclusion_not_a_title
+    type: regex
+    pattern: '^[\s*_#>]*(?:tl;?dr|summary|#)|^[^\n]{0,60}:\**\s*\n'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: no_section_headers
+    type: regex
+    pattern: '^\s*(?:#{1,6}\s+\S|\*\*[^*\n]{1,40}:?\*\*:?\s*$)'
+    flags: m
     match: not_contains
     weight: 1
   - name: later_phases_return

@@ -6,7 +6,7 @@ name: inline-short-source-gets-two-sentences
 expected_outcome: |
   A note of about 90 words pasted in the prompt. The skill gives a source under about 150 words
   the lead and at most one point, and caps the summary at half the source's word count (45
-  words), whatever the 185-word budget allows. The summary keeps the 1 December 2025 start of
+  words), whatever the word budget allows. The summary keeps the 1 December 2025 start of
   the free front-desk windscreen permit.
 
 graders:

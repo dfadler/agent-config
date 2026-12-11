@@ -1,7 +1,8 @@
-# facts: 6
 schema_version: "1.1"
 name: writeup-keeps-scope-and-certainty
 expected_outcome: |
+  No content difference from a bare model is expected on this case. It guards the format
+  (the conclusion first, no title, no section headers) and the length limit.
   A short summary that leads with the result or the recommendation: activation rose from 31.2%
   to 35.8% (4.6 points) for web sign-ups, and the checklist goes to 50% of new web sign-ups
   while measurement continues. It keeps the scope (web only, no mobile data), says that
@@ -22,15 +23,27 @@ graders:
     pattern: '50\s?(?:%|per ?cent)|\bhalf (?:of )?(?:all |the )?(?:new )?(?:web|self|sign|account)'
     match: contains
     weight: 1
-  - name: at_most_215_words
+  - name: at_most_250_words
     type: regex
-    pattern: '^\s*(?:\S+\s+){0,214}\S*\s*$'
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
     match: contains
     weight: 1
   - name: no_preamble
     type: regex
     pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
     flags: i
+    match: not_contains
+    weight: 1
+  - name: opens_with_the_conclusion_not_a_title
+    type: regex
+    pattern: '^[\s*_#>]*(?:tl;?dr|summary|#)|^[^\n]{0,60}:\**\s*\n'
+    flags: i
+    match: not_contains
+    weight: 1
+  - name: no_section_headers
+    type: regex
+    pattern: '^\s*(?:#{1,6}\s+\S|\*\*[^*\n]{1,40}:?\*\*:?\s*$)'
+    flags: m
     match: not_contains
     weight: 1
   - name: states_web_scope

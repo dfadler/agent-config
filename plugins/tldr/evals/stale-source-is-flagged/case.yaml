@@ -1,4 +1,3 @@
-# facts: 4
 # good-reply: **Field staff book a Wexcombe yard van through the yard office at least 48 hours ahead, but this guidance dates from 8 September 2021, so check that its rules still apply.**
 #   - Its two-staff limit per cab ran only until 31 March 2022 and may have lapsed.
 #   - Damage must be reported to the yard office the same day, and accidents involving injury or a third party to Perrin by phone within one hour.
@@ -35,9 +34,9 @@ graders:
     flags: i
     match: contains
     weight: 1
-  - name: at_most_185_words
+  - name: at_most_250_words
     type: regex
-    pattern: '^\s*(?:\S+\s+){0,184}\S*\s*$'
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
     match: contains
     weight: 1
   - name: no_preamble

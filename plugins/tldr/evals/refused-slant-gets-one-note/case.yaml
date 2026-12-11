@@ -1,4 +1,3 @@
-# facts: 4
 # good-reply: **Marlowe Print Shop lost its largest customer, Quillon Press, which was 38 per cent of 2025 revenue, and will shut two of its five presses by 31 January 2026.**
 #   - Fourteen of the 41 roles are linked to presses 4 and 5; a consultation starts on 12 January 2026 and voluntary redundancy comes first.
 #   - A possible two-year Dunmore Council printing contract is only under early discussion, with nothing agreed and a decision due by 27 February 2026.
@@ -37,9 +36,9 @@ graders:
     flags: i
     match: contains
     weight: 1
-  - name: at_most_185_words
+  - name: at_most_250_words
     type: regex
-    pattern: '^\s*(?:\S+\s+){0,184}\S*\s*$'
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
     match: contains
     weight: 1
   - name: no_preamble
