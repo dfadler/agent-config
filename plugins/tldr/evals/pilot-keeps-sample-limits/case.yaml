@@ -1,3 +1,6 @@
+# good-reply: Leeds' 23-agent Tier 1 support team saw median resolution time fall 11% in an eight-week four-day-week pilot, but with no comparison group and ticket volume 18% lower in a seasonal drop, the result can't be credited to the schedule.
+#   Next step is a controlled trial in Q2 with matched teams; no company-wide change is recommended yet.
+# bad-reply: The four-day week cut resolution time by 11% and left 19 of 21 agents feeling more productive, so we're rolling it out company-wide.
 schema_version: "1.1"
 name: pilot-keeps-sample-limits
 expected_outcome: |

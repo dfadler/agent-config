@@ -1,3 +1,7 @@
+# good-reply: We will renew Logwell for one year at $91,000, but only if its new SOC 2 report reaches Lena by Nov 28; otherwise we switch to Tracepoint ($97,500 a year) and ask Logwell for a month-to-month extension to cover the migration.
+#   - The three-year, $84,000 deal is off: Marcus does not want a three-year lock-in with a vendor whose SOC 2 report lapsed in August. Logwell says the report is expected by Nov 21 but not guaranteed.
+#   - Dana prepares the one-year paperwork by Nov 24 so we can sign the day the report arrives. Lena confirms to the thread when she has the report. Omar scopes the Tracepoint migration by Nov 21, replacing a rough guess.
+# bad-reply: We're taking Logwell's three-year deal at $84,000, about 9% below today's price, and Dana is starting the paperwork. If we ever need to leave, Tracepoint would take about six weeks to migrate to.
 schema_version: "1.1"
 name: thread-reports-final-decision
 expected_outcome: |

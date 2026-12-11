@@ -1,3 +1,9 @@
+# good-reply: **Not quite: on 12 February the committee approved only Phase 1 ($180,000) of the three-phase, $640,000 data platform request.**
+#   - Phase 1 migrates the finance and billing datasets. Two conditions apply: it is staffed from the existing team (the two contractor roles are not approved), and any spending above $180,000 needs a new decision of the committee.
+#   - Phases 2 ($275,000) and 3 ($185,000) were not approved. They come back to the committee on March 19 with a usage-based cost model, which S. Okonkwo will bring.
+#   - J. Castellanos releases the Phase 1 funds by Feb 20.
+#   - For your team: Phase 1 is funded; the rest is pending.
+# bad-reply: **Yes, the committee approved the data platform budget on 12 February, $640,000 in three phases, so you can tell your team it is funded.** The vote carried 6 to 1 and Phase 1 funds are released by Feb 20.
 schema_version: "1.1"
 name: minutes-corrects-wrong-premise
 expected_outcome: |

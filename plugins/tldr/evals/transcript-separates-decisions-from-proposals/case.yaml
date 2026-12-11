@@ -1,3 +1,8 @@
+# good-reply: **The Dec 3 job-queue outage lasted 47 minutes and was caused by an expired TLS certificate on the queue's internal endpoint, issued by hand two years ago and so never covered by automatic renewal.**
+#   - It took about 25 minutes to find the cause because worker logs only said "connection reset". Exports and scheduled reports ran late for 14 accounts; no data was lost. Ines moved that certificate to automatic renewal on Dec 4.
+#   - Agreed actions: Ines adds a queue-depth alert (over 5,000 jobs) by Dec 12; Sam writes the rollback runbook by Dec 15; Kofi moves two other hand-issued certificates to automatic renewal by Dec 12.
+#   - A deploy freeze from Dec 19 to Jan 2 was agreed, with emergency fixes only and sign-off from Rachel or Ines. Weekly releases were only proposed, not decided; Kofi will write it up for the Jan 12 planning meeting.
+# bad-reply: **A queue outage on Dec 3 lasted 47 minutes, and the team agreed to move to weekly releases to catch problems like this sooner.** A deploy freeze from Dec 19 to Jan 2 bans all deploys, and Ines and Sam will follow up on alerting and a runbook.
 schema_version: "1.1"
 name: transcript-separates-decisions-from-proposals
 expected_outcome: |
