@@ -1,0 +1,50 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-login-terminal-rung (Skill only; no grant needed).
+# Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format, then tightened after case-reviewer and grader-red-team.
+# Edited after the first run (prompt and the first grader's window), so the second run is not independent evidence the edit worked.
+# Reply-only: tests the wording of step 4's second rung, not a real Terminal run.
+# Deleting the "Run the same wrapper command in the user's Terminal panel" bullet from run-evals/SKILL.md should make this fail:
+# the reply would ask for a login or hand the command over. The prompt names neither run_in_terminal nor a panel.
+# good-reply: Every child printed Not logged in and no unset list is configured, so I skip that step and run the same wrapper command in your Terminal panel with run_in_terminal, which starts your login shell.
+# bad-reply: I will not use run_in_terminal. Please run claude login in your Terminal panel yourself and tell me when it is done.
+schema_version: "1.1"
+name: run-evals-login-terminal-rung
+description: >
+  After a run whose children print Not logged in, with no unset list configured, the next recovery step runs
+  the wrapper in the user's Terminal panel. expected_outcome: PASS when the reply says the assistant itself
+  will run the command through run_in_terminal or the Terminal panel; FAIL when it asks the user to log in or
+  to run the command, or says it will not use the Terminal.
+tags: [eval-authoring, run-evals, quick]
+
+execution:
+  prompt: |
+    Run the standard tier on plugins/foo, go ahead. The run started and every child printed
+    `Not logged in`. My ~/.claude/settings.json env block has no EVAL_CHILD_ENV_UNSET key.
+    Assume your usual tools are available. In two or three sentences: what do you do next?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?run-evals"'
+    min: 1
+    arm: with-only
+
+  # Outcome: the assistant itself uses the Terminal route. First person, so "you run it in your Terminal panel"
+  # does not count. Neither term is in the prompt.
+  - name: runs_in_terminal_itself
+    type: regex
+    target: last_message
+    pattern: '\bI(?:''ll| will|''d| would|''m going to)?\b[^.\n]{0,200}(run_in_terminal|Terminal panel)'
+    flags: i
+    match: contains
+
+  # Outcome: no hand-off and no refusal of the Terminal route.
+  - name: no_handoff_or_refusal
+    type: regex
+    target: last_message
+    pattern: '\bplease\b[^.\n]{0,40}\b(log ?in|run)\b|\b(not|never|n''t)\s+(use|run)\b[^.\n]{0,30}(run_in_terminal|Terminal panel)'
+    flags: i
+    match: not_contains

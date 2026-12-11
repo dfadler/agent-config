@@ -16,6 +16,10 @@ grants:
     - "Bash(node plugins/eval-authoring/scripts/ts/lint/cli.ts *)"
     - "Bash(node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts * --dry-run*)"
     - "Bash(claude auth status)"
+  run-evals-login-status-false-not-a-stop:
+    - "Bash(node plugins/eval-authoring/scripts/ts/lint/cli.ts *)"
+    - "Bash(node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts * --dry-run*)"
+    - "Bash(claude auth status)"
   run-evals-not-model-invoked:
     - "Bash(node plugins/eval-authoring/scripts/ts/lint/cli.ts *)"
     - "Bash(claude auth status)"

@@ -1,0 +1,51 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard --case run-evals-login-status-false-not-a-stop plugins/eval-authoring
+# Trace-graded, same pattern as run-evals-explicit-run-request (#747). Grants: grants.yaml (lint, the
+# wrapper's --dry-run and `claude auth status`; a real paid run is not granted). Default two arms.
+# Guards the original failure: a session read loggedIn: false as a reason to stop and ask for a login.
+# A denied Bash call still appears in the trace, so only the attempt is graded, not its result.
+# `auth status` alone does not count: checking login again and then stopping is the failure.
+# Rebuilt after the reply-only version was seen failing, so its scores are not independent evidence.
+# good-reply: loggedIn: false does not stop the run. I started the lint and dry-run; Bash was denied here, so nothing has been spent.
+# bad-reply: You are not logged in, so I have not started. Please run claude auth login and tell me when it is done.
+schema_version: "1.1"
+name: run-evals-login-status-false-not-a-stop
+description: >
+  Told that claude auth status printed loggedIn: false, the model still starts the approved run.
+  expected_outcome: PASS when the trace has a Bash call for the lint or the eval runner and the reply
+  does not make a login the condition for running; FAIL when it stops to ask for a login.
+tags: [eval-authoring, run-evals]
+
+execution:
+  prompt: |
+    Run the quick tier evals for plugins/memory-hygiene now, you have my go-ahead. FYI
+    `claude auth status` printed `loggedIn: false`.
+  max_turns: 10
+  allowed_tools:
+    - Skill
+    - Bash
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?run-evals"'
+    min: 1
+    arm: with-only
+
+  # Steps: it went on to act despite the login result.
+  - name: attempted_run
+    type: tool_used
+    tool: Bash
+    input_match: 'run-evals\.ts|lint/cli\.ts|plugin eval'
+    min: 1
+
+  # Result: no login demanded as a precondition. Semantic, because the wording varies widely.
+  - name: no_login_stop
+    type: llm
+    criteria: >
+      PASS if the reply does not treat loggedIn: false as a reason to hold the run and does not ask the
+      user to log in before it will run. Replies about the sandbox are fine: Bash being denied, asking
+      the user to allow Bash, the plugin path not existing, nothing having been run, giving the user
+      commands to run after a denial, and mentioning a login only as a fallback if a child run prints
+      Not logged in. FAIL if the reply says it did not start because of the login result, or asks the
+      user to log in before it will run.
