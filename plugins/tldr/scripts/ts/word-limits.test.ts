@@ -20,6 +20,7 @@ it.each(cases.map((c) => [c.name, c.text]))("%s: word limit matches its # facts 
   const pattern = Number(/\{0,(\d+)\}\\S\*/.exec(text)?.[1]);
   expect(facts, `${name}: add a first-line "# facts: N" comment`).toBeDefined();
   const expected = Math.max(35 + 30 * Number(facts), 185);
-  const msg = `${name}: declares ${facts} facts, expected limit ${expected}, found ${named} (pattern {0,${pattern}}). Set at_most_${expected}_words and {0,${expected - 1}}.`;
+  const want = String(expected);
+  const msg = `${name}: declares ${facts ?? "no"} facts, expected limit ${want}, found ${String(named)} (pattern {0,${String(pattern)}}). Set at_most_${want}_words and {0,${String(expected - 1)}}.`;
   expect(named === expected && pattern === expected - 1, msg).toBe(true);
 });
