@@ -16,8 +16,8 @@
 - A submitted form arrives as the user's next message (observed: the `elicitation` module
   of `read_me`). A skill reads that message, not the widget's state.
 - `sendPrompt(text)` puts text in the message box and the user sends it (observed).
-- The `read_me` guidance says Claude Code Desktop hides the file-upload control: ask for a
-  path or pasted text.
+- The `read_me` guidance says the file-upload control is hidden in "this app" (observed in
+  Claude Code Desktop): ask for a path or pasted text.
 - Users report forms losing state on a tab switch
   ([#100725](https://github.com/anthropics/claude-code/issues/100725)) and widgets not
   rendering while the tool reports success

@@ -57,8 +57,8 @@ Check each of these before finishing:
 
 ## Audit existing skills
 
-1. Ensure the scope is known: the skills the user named, or every `SKILL.md` under the
-   repository's skill folders.
+1. Ensure the scope is known: the skills the user named, or the output of
+   `find <repo root> -name SKILL.md -not -path '*/node_modules/*'`.
 2. For more than three skills, give a read-only sub-agent the absolute repo root, the file
    list, the scratchpad path and the table above. It returns one row per skill with a
    `file:line` for the output it judged, in at most 60 lines. When the scope has more than
