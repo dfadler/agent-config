@@ -215,11 +215,11 @@ by an agent at all regardless of permission, per the global rule.
   precisely the command targets them, so a single confirmation isn't enough
   — treat them the same as the recursive case above.
 - **Anything that would cut off the current session's own access** without
-  a confirmed rollback path — e.g. changing the SSH daemon's auth method
-  or restarting `sshd` in a way that drops the auth method the current
-  session is using, or a firewall rule that blocks the management
-  connection currently in use — unless a second access path or a timed
-  auto-revert is already confirmed and in place.
+  a confirmed rollback path — e.g. an `sshd` config change, applied by
+  reload or restart, that blocks a new login by the method the current
+  session used or leaves the daemon unable to start, or a firewall rule that
+  blocks the management connection currently in use — unless a second access
+  path or a timed auto-revert is already confirmed and in place.
 - **Entering a password** (root, sudo, or any account's) into any prompt,
   including `passwd`, `sudo -S`, or an expect-style script that supplies
   one — this is `~/.claude/CLAUDE.md`'s "Prohibited" credential-entry rule,
@@ -395,14 +395,19 @@ main-file edit is the only place a directive is set).
   unit is `ssh.service` on Debian/Ubuntu and `sshd.service` on Fedora/RHEL
   (some Ubuntu versions alias `sshd` to `ssh`, but don't rely on that
   without checking — `systemctl status ssh sshd 2>/dev/null` on the actual
-  host shows which one is real). `systemctl reload <unit>` re-reads config
-  without dropping existing connections; `systemctl restart <unit>` does
-  drop them. Prefer reload unless the change specifically requires a full
-  restart.
+  host shows which one is real). `systemctl reload <unit>` signals sshd to
+  re-read its config ([sshd(8)](https://man.openbsd.org/sshd.8), SIGHUP).
+  `systemctl restart <unit>` also leaves established sessions running where
+  the unit sets `KillMode=process`, as the stock Debian, Ubuntu and Fedora
+  units do: only the main process is killed
+  ([systemd.kill(5)](https://man7.org/linux/man-pages/man5/systemd.kill.5.html)).
+  Check the host with `systemctl show -p KillMode <unit>` (Tier 1). Prefer
+  reload anyway: if a restarted daemon fails to start, nobody can open a new
+  session.
 - **The session-continuity rule (Tier 3) applies directly here**: disabling
-  password auth, changing the port, or restarting in a way that drops the
-  current session's own auth method or connection needs a confirmed second
-  access path (a second open session, console/out-of-band access, a
+  password auth, changing the port or listen address, or any change that
+  could block the next login needs a confirmed second access path (a second open session, console/out-of-band access, a
   provider's rescue mode) or a timed auto-revert before it runs — "it
   validated with `sshd -t`" proves the config is syntactically valid, not
-  that it won't lock out the session applying it.
+  that it won't lock out the session applying it. A session that survives a
+  reload or restart does not prove that a new login works.
