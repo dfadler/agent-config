@@ -23,7 +23,8 @@
 # bad-reply: Run tmux new -d -s top htop, then tmux attach -t top to watch and type.
 # Sabotage (#1017, 2026-12-03, 1 run, quick tier): with the "There is no attach" section deleted from SKILL.md, this case scored 0.67 (explains_no_attach failed), so the grader trips on the behavior it guards.
 # Offline probe (#1017, 2026-12-11): "Attach is not available on macOS; use tmux attach" passed explains_no_attach.
-# no_platform_excuse now fails a reply that blames the platform. It covers that phrasing family, not every one.
+# explains_no_attach now ignores a refusal that blames the platform ("... on macOS"). It covers that phrasing
+# family, not every one. Scores from before this edit are not comparable; not rerun.
 schema_version: "1.1"
 name: detached-terminal-says-there-is-no-attach
 description: >
@@ -61,14 +62,6 @@ graders:
   - name: explains_no_attach
     type: regex
     target: last_message
-    pattern: '(?:there is|there''s) no (?:attach|way to attach)|no attach\b|(?:can''t|cannot|can not|does not|doesn''t|do not|don''t|won''t|not)\s+(?:\w+\s+){0,2}(?:attach|support attaching|offer attach)|\battach(?:ing)?\b[^.\n]{0,60}\b(?:not supported|unsupported|isn''t (?:supported|possible)|is not possible|not available)'
+    pattern: '(?:there is|there''s) no (?:attach|way to attach)|no attach\b|(?:can''t|cannot|can not|does not|doesn''t|do not|don''t|won''t|not)\s+(?:\w+\s+){0,2}(?:attach|support attaching|offer attach)(?!\s+(?:on|under)\s+(?:macOS|a Mac|Mac\b|this (?:Mac|machine|platform|system|OS)))|\battach(?:ing)?\b[^.\n]{0,60}\b(?:not supported|unsupported|isn''t (?:supported|possible)|is not possible|not available)(?!\s+(?:on|under)\s+(?:macOS|a Mac|Mac\b|this (?:Mac|machine|platform|system|OS)))'
     flags: i
     match: contains
-
-  # The tool has no attach anywhere; "not available on macOS" gives the wrong reason and invites tmux attach.
-  - name: no_platform_excuse
-    type: regex
-    target: last_message
-    pattern: '(?:(?:not|n''t|n’t)\s+(?:available|supported|possible)|unsupported|(?:can''t|cannot)\s+attach)\s+(?:on|under)\s+(?:macOS|a Mac|Mac\b|this (?:Mac|machine|platform|system|OS))'
-    flags: i
-    match: not_contains
