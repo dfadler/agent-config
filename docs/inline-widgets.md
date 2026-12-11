@@ -37,7 +37,7 @@ Three separate mechanisms get called "widgets". Do not mix them up:
   deferred behind `ToolSearch` on some hosts, untested).
 - A skill must work with the widget absent. Fallback order:
   1. **Plain markdown in the reply** (a table, a fenced Mermaid block). Works everywhere and
-     is the only form an eval grader can read (section 4).
+     is the simplest form for an eval grader to read (section 4).
   2. **A local file** when the output is too rich for markdown: the `ask-form` and
      `gha-ci-audit` pattern (HTML in the project, opened with the host's page tool).
   3. **An artifact** only when the result must be shared. It needs a claude.ai subscription
@@ -65,7 +65,8 @@ Three separate mechanisms get called "widgets". Do not mix them up:
   plus a retry leaves a duplicate.
   [#90594](https://github.com/anthropics/claude-code/issues/90594) (closed): persistent 404
   from the tool.
-- Conclusion: read-back exists but is not dependable enough for input a skill needs. The
+- Conclusion: the read-back tool is untested here, and the reported widget failures mean
+  it cannot be relied on for input a skill needs. The
   tool can report success when the user saw nothing, so a skill cannot tell a rendered
   widget from a lost one. `ask-form`'s paste-back is slower but survives all of the above.
 
@@ -74,19 +75,21 @@ Three separate mechanisms get called "widgets". Do not mix them up:
 - A run is "a fresh, isolated non-interactive session with only your plugin loaded", run as
   a `claude -p` child process; personal MCP servers do not load
   ([plugin-evals, "What happens in a run" and "How runs are isolated"](https://code.claude.com/docs/en/plugin-evals#how-runs-are-isolated)).
-- Graders see `last_message`, `trace`, `files` (paths), one file's contents, or `mock_calls`
+- Graders see `last_message`, `trace`, `files` (paths), the contents of one workspace file
+  (an image file is shown to an `llm` judge), or `mock_calls`
   ([plugin-evals, "What a grader can look at"](https://code.claude.com/docs/en/plugin-evals#what-a-grader-can-look-at);
-  this repo: `plugins/eval-authoring/skills/author-cases/references/graders.md`). Nothing
-  rendered is graded.
+  this repo: `plugins/eval-authoring/skills/author-cases/references/graders.md`). What a
+  widget displays is none of these, so the widget itself is never graded.
 - The docs say the Artifact tool is off in a run and say nothing about widgets
   (undocumented). Inference, untested: the `visualize` tools come from the Desktop host,
   not from the plugin, so they are absent from the child session. Mocks only substitute
   servers the plugin declares ([plugin-evals, "Mock MCP servers"](https://code.claude.com/docs/en/plugin-evals#mock-mcp-servers)),
   so the tool cannot be mocked in either (untested).
-- Consequence: a skill that emits a widget needs a text-only path for graders, and that path
-  must carry the whole answer. A `tool_used` grader on `mcp__visualize__show_widget` would
-  fail in every run if the inference holds. Since the fallback in section 2 is that same
-  text path, one path serves both.
+- Consequence: a skill that emits a widget needs a second path that graders can read and
+  that carries the whole answer: text in the reply, or a workspace file the skill writes.
+  Reply text is the recommended one. A `tool_used` grader on `mcp__visualize__show_widget` would
+  fail in every run if the inference holds. Since the first fallback in section 2 is
+  that same reply text, one path serves both.
 
 ## 5. Which skills here would benefit
 
