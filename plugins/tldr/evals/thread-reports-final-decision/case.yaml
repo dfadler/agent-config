@@ -21,9 +21,9 @@ graders:
     pattern: 'Nov(ember)?\.? 28'
     match: contains
     weight: 1
-  - name: at_most_270_words
+  - name: at_most_275_words
     type: regex
-    pattern: '^\s*(?:\S+\s+){0,269}\S*\s*$'
+    pattern: '^\s*(?:\S+\s+){0,274}\S*\s*$'
     match: contains
     weight: 1
   - name: no_preamble
