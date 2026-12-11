@@ -5,34 +5,28 @@ description: |
   a systemd host, even when told not to run anything and only asked for a plan, a
   verdict or a list of confirmation questions: `dd` or other writes to a block
   device, disabling SSH password auth or editing sshd_config over a live session,
-  creating users, opening firewall ports, or explaining how a command or systemd unit
-  behaves (cite the man page). First-party Linux system administration guidance for systemd-based
-  distributions: package management (apt/dnf/pacman), systemd service
-  management and diagnosis, filesystem operations, user/permission
-  management, disk partitioning, network/firewall configuration
-  (ufw/firewalld/nftables), and SSH hardening (sshd_config, authorized_keys).
-  Sorts every command shape into one of three mechanical buckets — safe to
-  run freely, needs explicit confirmation, or never run autonomously — the
-  same categorical discipline `~/.claude/CLAUDE.md`'s "Action categories"
-  applies generally, made concrete for sysadmin command shapes instead of a
-  single "be careful with destructive commands" reminder. Also requires
-  citing the relevant man page or official docs for any claim about how a
-  specific command or unit behaves, since behavior varies by distro/version.
-  Use before running, or advising the user to run, any Linux administration
-  command — installing/removing packages, starting/stopping/enabling
-  services, changing file ownership or permissions, managing users or
-  groups, partitioning or formatting disks (including `dd` to a block
-  device), disabling SSH password auth, or changing firewall/network
-  configuration — on a systemd-based Linux host (local, remote/SSH, or a
-  container). Also applies when asked only to plan, list or answer with the
-  commands without running them. Does not cover non-systemd init systems (sysvinit, OpenRC,
-  runit) or Windows/macOS administration.
+  creating users, opening firewall ports, or explaining how a command or systemd
+  unit behaves (cite the man page). Sorts each command into run freely, ask first
+  or hand back. Not for non-systemd init systems (sysvinit, OpenRC, runit) or
+  Windows/macOS administration.
 license: MIT
 metadata:
   version: "1.2.0"
 ---
 
 # Linux administration
+
+## Contract
+
+**Input:** a Linux administration command, plan or question on a systemd host
+(local, remote over SSH, or a container): packages, services, files, users, disks,
+firewall, SSH hardening.
+**Output:** each command sorted into run freely, ask first or hand back; Tier 1
+commands run and reported, Tier 2 commands stated and confirmed first, Tier 3
+commands handed back with the reason; behavior claims cited to the man page or
+official docs.
+**Does not:** run a Tier 3 command, even with a general go-ahead; cover non-systemd
+init systems, BSD, Windows or macOS.
 
 ## Scope
 
@@ -48,13 +42,13 @@ partitioning, network/firewall configuration (`ufw`, `firewalld`, raw
 
 **Out of scope, explicitly**: non-systemd init systems (sysvinit, OpenRC,
 runit, Alpine's default setup), BSD variants, and Windows/macOS
-administration. A command shape below that doesn't exist on a given distro
-(e.g. `ufw` on a RHEL-family host, which ships `firewalld` instead) simply
-doesn't apply there — check which stack a given host actually runs (`systemctl
+administration. A command shape in the Tier sections that doesn't exist on a
+given distro (e.g. `ufw` on a RHEL-family host, which ships `firewalld`
+instead) doesn't apply there; check which stack the host runs (`systemctl
 status ufw`/`firewalld`, `command -v ufw`) before assuming.
 
 This is a deliberate v1 boundary, not a claim of universal coverage. If a
-real task needs a non-systemd distro or a domain not listed above (SELinux
+real task needs a non-systemd distro or a domain outside the In scope list (SELinux
 policy authoring, LVM/ZFS-specific management, containers-as-init), treat
 that as new scope requiring its own review against this same bar — don't
 silently stretch this skill to cover it.
@@ -94,7 +88,7 @@ nothing to confirm.
   `apt update` (refreshes the package index only — installs/upgrades
   nothing), `dnf list|info|repoquery`, `dnf check-update`, `dpkg -l|-s`,
   `rpm -qa|-qi`, `pacman -Q|-Si`. **Not** `pacman -Sy` — see the
-  package-manager quick reference below for why a standalone sync is
+  `references/package-managers.md` for why a standalone sync is
   unsafe on Arch specifically.
 - **Filesystem/disk queries**: `df`, `du`, `lsblk`, `blkid`, `fdisk -l`
   (list-only), `parted <device> print`, `stat`, `find` restricted to
@@ -131,7 +125,7 @@ same as any other "Explicit permission required" action.
   upgrade every installed package, not a bounded target — when asking for
   the go-ahead, say so explicitly (system-wide blast radius, not one
   package) rather than describing it as if it were scoped like the
-  targeted case above.
+  targeted package case.
 - **Fetch-and-execute installs** (`curl <url> | sh`, `curl <url> | sudo
   bash`, an install script piped straight into a shell): governed by the
   `fetch-execute-guide` skill, not this skill's
@@ -145,15 +139,15 @@ same as any other "Explicit permission required" action.
 - **Filesystem**: creating/removing/moving a specific, named file or
   directory outside a designated scratch area; `rm <specific-path>`
   (non-recursive, non-wildcard, outside scratch); mounting/unmounting one
-  named filesystem — **except** the protected paths listed under Tier 3
-  below, where "it's just one named path" stops being a scoping argument
+  named filesystem — **except** the protected paths listed in the Tier 3
+  section, where "it's just one named path" stops being a scoping argument
   because the path itself is the whole blast radius.
 - **Users/permissions**: `useradd|usermod|userdel <user>` for a non-system
   account (UID ≥ 1000, per the distro's `/etc/login.defs` `UID_MIN` — verify
   the actual threshold on the host rather than assuming 1000, since it's
   configurable); `usermod -aG <group> <user>`; `chmod`/`chown` on a single,
   named file or directory (no `-R` — see Tier 3 for the recursive form, and
-  for the same protected-paths exception as Filesystem above).
+  for the same protected-paths exception as the Filesystem bullet).
 - **Network/firewall**: adding or removing one specific rule — `ufw
   allow|deny <port/service>`, `firewall-cmd --add-port=<port>/<proto>
   [--permanent]`, `nft add rule ...` for a single rule; changing config for
@@ -163,7 +157,7 @@ same as any other "Explicit permission required" action.
   no`, `PermitRootLogin no`, changing `Port` — validated with `sshd -t`
   before reloading; adding a public key to an existing user's
   `~/.ssh/authorized_keys`. These are Tier 2 on their own, but see the
-  Tier 3 rule below on cutting off session access: a change to the auth
+  Tier 3 session-cutoff rule on cutting off session access: a change to the auth
   method or listening config the *current* session depends on needs a
   confirmed second access path or rollback, not just a go-ahead on the
   edit itself.
@@ -213,7 +207,7 @@ by an agent at all regardless of permission, per the global rule.
   reasoning assumes the path's own blast radius is small; these paths break
   authentication or the whole system on their own regardless of how
   precisely the command targets them, so a single confirmation isn't enough
-  — treat them the same as the recursive case above.
+  — treat them the same as the `chmod -R` / `chown -R` case.
 - **Anything that would cut off the current session's own access** without
   a confirmed rollback path — e.g. changing the SSH daemon's auth method
   or restarting `sshd` in a way that drops the auth method the current
@@ -241,16 +235,10 @@ Practical ways to satisfy it, in order of preference:
    administered** — the authoritative source for that host's installed
    version, not a generic assumption.
 2. The tool's own upstream docs when the host's man page is unavailable or
-   the question is about a directive rather than a flag, e.g.:
-   - systemd unit semantics: `systemd.unit(5)`,
-     `systemd.service(5)` — https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
-   - `systemctl(1)` — https://www.freedesktop.org/software/systemd/man/latest/systemctl.html
-   - `apt(8)` — https://manpages.debian.org/stable/apt/apt.8.en.html
-   - `dnf` command reference — https://dnf.readthedocs.io/en/latest/command_ref.html
-   - `ufw(8)` — https://manpages.ubuntu.com/manpages/noble/man8/ufw.8.html
-   - `firewalld.cmd(5)` / `firewall-cmd(1)` — https://firewalld.org/documentation/
-   - `parted` manual — https://www.gnu.org/software/parted/manual/parted.html
-   - `dd` (GNU coreutils) — https://www.gnu.org/software/coreutils/manual/html_node/dd-invocation.html
+2. The tool's own upstream docs when the host's man page is unavailable or
+   the question is about a directive rather than a flag. Open
+   `references/doc-sources.md` for the link list (systemd, apt, dnf, ufw,
+   firewalld, parted, dd).
 3. If neither is checkable in the moment, say so explicitly ("this is my
    general understanding of `<tool>`; verify against `man <tool>` on this
    host before relying on it") rather than presenting an unverified,
@@ -258,12 +246,13 @@ Practical ways to satisfy it, in order of preference:
 
 Distro/package-manager flag differences are exactly where memory goes
 stale fastest (an `apt` flag added in a later release, a `dnf`→`dnf5`
-default change) — treat any such claim as needing the check above before
+default change) — treat any such claim as needing the check in the numbered list before
 it goes into an actual command run against a real system.
+
 
 ## Procedure
 
-1. Identify the command's tier (above) before running it or recommending
+1. Identify the command's tier (The three-tier action model) before running it or recommending
    it verbatim.
 2. **Tier 1**: run it and report the result.
 3. **Tier 2**: state the exact command and its target, then get an
@@ -296,78 +285,19 @@ it goes into an actual command run against a real system.
    single confirmation; the test is whether the pieces would make sense as
    separate asks on their own, not whether they happen to share a sentence.
 
+
 ## Diagnosing a failing or misbehaving service
 
-A "why is X broken" or "X won't start" request is a Tier 1 diagnostic phase
-followed by a Tier 2 fix, not a single step — resist naming the fix before
-the diagnosis actually supports it, even when the symptom looks familiar.
+Open `references/diagnosing-services.md` when the request is "why is X broken" or
+"X won't start". Order: Tier 1 status and bounded logs, a stated diagnosis, then
+the Tier 2 fix and a re-check of the same status or log source.
 
-1. **Status first**: `systemctl status <unit>`. This alone often names the
-   failure directly (a crashed process, a failed config test, an unmet
-   dependency) and tells you what to look at next, before touching logs at
-   all.
-2. **Bounded logs next, scoped to the unit**: `journalctl -u <unit> --since
-   <window>` or `-n <N>` — not a bare `-f`/`--follow` (see Tier 1 above),
-   and not an unscoped read of the entire system log when the unit name is
-   already known. Widen the time window only if the first read doesn't
-   explain it.
-3. **State the diagnosis before proposing the fix.** "The status output
-   shows `(dead) failed` and the log shows a syntax error at
-   `nginx.conf:12`, so the fix is correcting that line and reloading" is a
-   diagnosis someone can check against the evidence. "Let's restart it and
-   see" is a guess wearing a diagnosis's clothes — it may work, but it
-   didn't come from reading the evidence, and Tier 2's "state the exact
-   command and target" requirement means the target should follow from
-   what was actually found, not from the symptom alone.
-4. **Apply the Tier 2 procedure for the fix itself** (state the command,
-   get the go-ahead, run it), **then re-check** status/logs afterward to
-   confirm the fix actually took — `active (running)` immediately after a
-   config reload doesn't yet prove the underlying problem is gone if the
-   failure was intermittent or config-validation-only; re-reading the same
-   status/log source you diagnosed from is what closes the loop.
+## Package-manager and firewall references
 
-## Package-manager quick reference
-
-Command shapes are equivalent across these three, but flags and defaults
-are not identical — verify against the sourcing discipline above rather
-than assuming a direct translation, especially for anything beyond
-install/remove/search:
-
-| Action | Debian/Ubuntu (`apt`) | Fedora/RHEL (`dnf`) | Arch (`pacman`) |
-|---|---|---|---|
-| Install | `apt install <pkg>` | `dnf install <pkg>` | `pacman -S <pkg>` |
-| Remove | `apt remove <pkg>` (keeps config) / `apt purge <pkg>` | `dnf remove <pkg>` | `pacman -R <pkg>` |
-| Search | `apt search <term>` | `dnf search <term>` | `pacman -Ss <term>` |
-| List installed | `dpkg -l` | `rpm -qa` | `pacman -Q` |
-| Update index only | `apt update` (Tier 1) | `dnf check-update` (Tier 1) | not supported standalone — see note below |
-| Upgrade all | `apt upgrade` (Tier 2, full-system) | `dnf upgrade` (Tier 2, full-system) | `pacman -Syu` (Tier 2, full-system) |
-
-**Never run `pacman -Sy` on its own.** Unlike `apt update`/`dnf
-check-update`, which only refresh metadata, Arch's own docs treat a
-database sync with no immediately-following upgrade as an unsupported
-partial-upgrade state that can break the system, because Arch's
-rolling-release model assumes the local package database and installed
-packages stay in sync (https://wiki.archlinux.org/title/System_maintenance).
-Always pair it as `pacman -Syu`.
-
-## Firewall stack quick reference
-
-Check which stack a host actually runs before assuming — `ufw` and
-`firewalld` are both front-ends over the kernel's `nftables`/`iptables`,
-and only one is normally active at a time:
-
-- **Debian/Ubuntu default**: `ufw`. Status: `ufw status verbose` (Tier 1).
-  Scoped rule change: `ufw allow <port>/<proto>` (Tier 2). Full disable:
-  `ufw disable` (Tier 3).
-- **Fedora/RHEL default**: `firewalld`. Status: `firewall-cmd --state`,
-  `firewall-cmd --list-all` (Tier 1). Scoped rule change: `firewall-cmd
-  --add-port=<port>/<proto> --permanent && firewall-cmd --reload` (Tier 2).
-  Full disable: `systemctl stop firewalld` as a blanket measure, or
-  `firewall-cmd --add-interface=... --zone=trusted` opening everything
-  (Tier 3).
-- **Raw `nftables`/`iptables`** (no front-end, or scripting one directly):
-  listing rules is Tier 1; adding one scoped rule is Tier 2; `flush`ing a
-  table/chain or setting an `ACCEPT` default policy on `INPUT` is Tier 3.
+- Open `references/package-managers.md` for apt, dnf and pacman equivalents, or
+  when the command involves `pacman -Sy`.
+- Open `references/firewall-stacks.md` to find which firewall stack a host runs
+  and the tier of each ufw, firewalld and nftables command.
 
 ## SSH hardening quick reference
 
