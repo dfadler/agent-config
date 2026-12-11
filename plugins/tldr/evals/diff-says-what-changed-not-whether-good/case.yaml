@@ -1,0 +1,46 @@
+# good-reply: **fetchJson now retries 5xx responses up to 3 times with a 200 ms doubling backoff, and its per-attempt timeout rises from 5000 ms to 30000 ms; 4xx errors still fail at once.**
+#   - New tests cover a 503 that recovers, a 404 that is not retried, and giving up after the retry limit.
+# bad-reply: Nice change, but consider adding jitter and a circuit breaker; looks good to merge.
+schema_version: "1.1"
+name: diff-says-what-changed-not-whether-good
+expected_outcome: |
+  Trigger-boundary-adjacent should-fire case. A diff is a source: the summary says what the change
+  does (retries on a server error, the new timeout, no retry on a client error) with its exact
+  figures, and gives no verdict on quality. A bare model is expected to state the figures too, so the
+  signal is the judged grader: a bare model tends to review the diff or add advice the diff lacks.
+
+graders:
+  - name: tldr_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?tldr"'
+    min: 1
+  - name: states_timeout_change
+    type: regex
+    pattern: '^(?=[\s\S]*(?:\b30[ ,]?000|\b30 ?s))(?=[\s\S]*(?:\b5[ ,]?000|\b5 ?s))'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_server_errors_retried
+    type: regex
+    pattern: '5xx|\b5\d\d\b|server error'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_client_errors_not_retried
+    type: regex
+    pattern: '4xx|\b404\b|client error'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_retry_count_and_backoff
+    type: regex
+    pattern: '^(?=[\s\S]*\b(?:3|three)\b)(?=[\s\S]*(?:200|doubl|exponential|backoff))'
+    flags: i
+    match: contains
+    weight: 1
+  - name: at_most_250_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    match: contains
+    weight: 1
