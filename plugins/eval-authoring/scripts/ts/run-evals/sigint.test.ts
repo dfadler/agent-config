@@ -62,7 +62,7 @@ describe("a real SIGINT", () => {
     const ready = join(tmp, "ready");
     const log = join(tmp, "log");
 
-    const child = spawn(process.execPath, [WRAPPER, plugin, "--output-dir", out], {
+    const child = spawn(process.execPath, [WRAPPER, plugin, "--output-dir", out, "--model", "claude-sonnet-5-5", "--judge-model", "claude-sonnet-5-5"], {
       env: {
         ...process.env,
         PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}`,
