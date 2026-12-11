@@ -18,7 +18,7 @@ graders:
     weight: 1
   - name: states_permit_is_free_from_front_desk
     type: regex
-    pattern: '^(?=[\s\S]*\bfree\b)(?=[\s\S]*front desk)'
+    pattern: '^(?=[\s\S]*\bfree\b)(?=[\s\S]*front[\s-]desk)'
     flags: i
     match: contains
     weight: 1

@@ -28,8 +28,9 @@ metadata:
   when the summary does not follow an instruction in the request (a tone, a slant, a length),
   one sentence of at most 20 words after the last point says so. That sentence has one full stop
   and names only the instruction not followed and why, never what was done instead.
-- **Does not:** add facts, background or advice the source lacks, change how certain or how
-  broad a claim is, or edit the source.
+- **Does not:** add facts, background or advice the source lacks, or a link between two facts
+  (that one rests on, follows from or sits beside the other) that the source does not state,
+  change how certain or how broad a claim is, or edit the source.
 
 A short summary fails in two ways. It leaves out the fact the reader needed, or it states
 something the source did not say, usually by making a claim more certain or more general than
@@ -66,14 +67,16 @@ the source did. The steps guard against both.
    support. This check is finished when each of those items can be pointed to in the source.
 7. Count and trim before sending. Apply one limit: the length the user named or, when the user
    named none, the word budget under "Length", worked out from the must-keep list (for a source
-   under about 150 words, at most half its word count). Count in the unit
+   under about 150 words, at most half its word count, counting every word of the lead and the
+   point; over it, cut the attribution and the least important clause first). Count in the unit
    the user named (points, sentences, lines or words); with no named length, count the words of the
    whole summary. While the count is over that limit, shorten the longest point, then cut the
-   least important one. When no point is left to cut, shorten the lead, keeping its conclusion
+   least important one (by the order in "What to keep", not by the reader's interests; a bullet
+   label such as "Conference rooms:" is words too). When no point is left to cut, shorten the lead, keeping its conclusion
    and its condition. Then check two things by looking: the bold lead is one
    sentence, and, when the user named a length, the reply is counted in that unit and is at or
    under it before sending ("one line if you can" means one line: cut facts until the
-   conclusion and its condition fit; "two sentences" means at most two sentence-ending marks and no bullets). Then read the text after the last point: a note about the
+   conclusion and its condition fit; "two sentences" means at most two sentence-ending marks and no bullets: count the full stops in the draft, and a third means a fact is cut or joined to the second with a comma). Then read the text after the last point: a note about the
    request, the source's age or what was left out moves into the lead or a point as a clause,
    and the rest is deleted. When the summary does not follow an instruction in the request, keep
    the one sentence the Contract allows after the last point. A length the user named
@@ -117,20 +120,29 @@ the source did. The steps guard against both.
   change what the source claims, the summary does not follow it and the one-sentence note after
   the last point says so.
 - **Language and terms.** Write in the source's language and use the source's own term for each
-  thing, the same term every time.
+  thing, the same term every time; a named pattern, policy or programme (for example "the
+  two-key rule") is named in the lead, not described.
 
 ## What to keep
 
 - The decision, recommendation or request, and who must act by when: each action keeps its
   owner by name with its date, and when several actions have owners, the action that carries
-  the decision's date is kept before the others.
+  the decision's date is kept before the others. A named reader changes the order and wording,
+  never which facts qualify. When more facts qualify than there are points, cut in this order:
+  detail about the reader's own tasks first, then supporting facts, then caveats; never an
+  unapproved proposal, a step staff must take, a condition on a figure or an owner with a date.
+  A fact about what the reader owns that is not one of those goes only as a clause of another
+  point.
 - Exact numbers with their units, dates, names and identifiers, copied from the source and left
   unrounded. A figure that changed keeps both ends ("3.4%, up from 2.9%"), so the reader sees
   the direction. A result keeps its figure and the reason it can or cannot be relied on. When
   the user named a length, both go inside that length as clauses of one sentence, and other
-  facts are cut to make room.
+  facts are cut to make room. A figure that sizes a loss or gain (a share of revenue, a cost)
+  stays with its figure: "largest customer" does not replace it.
 - Negations and conditions ("not", "only if", "except", "unless"), each with all its parts
-  ("checked and approved" does not shorten to "checked").
+  ("checked and approved" does not shorten to "checked"). A gate that something must pass or be
+  approved keeps the pass ("ships only after the retest passes", not "before the retest"), and
+  an "earliest" slot stays "earliest", never "booked".
 - The source's certainty and scope. "May", "estimate", "in one test" and "for <group>" stay. A
   result measured on a sample stays a result about that sample, and a proposal stays a proposal.
 - The one caveat that would change what the reader does. Each caveat stays attached to the claim

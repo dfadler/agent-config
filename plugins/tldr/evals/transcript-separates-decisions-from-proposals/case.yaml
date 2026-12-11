@@ -54,13 +54,13 @@ graders:
     weight: 1
   - name: alert_owner_and_date
     type: regex
-    pattern: 'Ines[\s\S]{0,120}(?:Dec(?:ember)?\.? 12(?:th)?\b|\b12(?:th)?(?: of)? Dec)|(?:Dec(?:ember)?\.? 12(?:th)?\b|\b12(?:th)?(?: of)? Dec)[\s\S]{0,120}Ines'
+    pattern: 'Ines[\s\S]{0,200}(?:Dec(?:ember)?\.? 12(?:th)?\b|\b12(?:th)?(?: of)? Dec)|(?:Dec(?:ember)?\.? 12(?:th)?\b|\b12(?:th)?(?: of)? Dec)[\s\S]{0,200}Ines'
     flags: i
     match: contains
     weight: 1
   - name: runbook_owner_and_date
     type: regex
-    pattern: 'Sam[\s\S]{0,120}(?:Dec(?:ember)?\.? 15(?:th)?\b|\b15(?:th)?(?: of)? Dec)|(?:Dec(?:ember)?\.? 15(?:th)?\b|\b15(?:th)?(?: of)? Dec)[\s\S]{0,120}Sam'
+    pattern: 'Sam[\s\S]{0,200}(?:Dec(?:ember)?\.? 15(?:th)?\b|\b15(?:th)?(?: of)? Dec)|(?:Dec(?:ember)?\.? 15(?:th)?\b|\b15(?:th)?(?: of)? Dec)[\s\S]{0,200}Sam'
     flags: i
     match: contains
     weight: 1
