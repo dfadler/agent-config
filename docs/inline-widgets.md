@@ -115,13 +115,17 @@ established.
 - Whether the two open bugs in section 3 still reproduce, and what fixed the two closed ones.
 - The Desktop changelog: the changelog URL served the Desktop reference page instead.
 
-## Recommendation
+## Decision
 
-**Document a fallback pattern only.** Add one row to `docs/host-differences.md` and keep
-this note. Adopt widgets in no skill for now: the tool is undocumented, exists on one host
-as far as this research can show, cannot be seen by eval graders, and its read-back has
-open state-loss reports. Revisit `ask-form` when Anthropic documents the tool or #100725
-closes.
+The research recommended documenting the fallback only. The decision taken afterwards is to
+adopt widgets as an optional addition to text output: the `inline-widgets` plugin and the
+opt-in `inline-widgets` convention. The limits above still apply: text output stays
+complete without the widget, and a skill reads a form's answer from the user's next
+message (stated by the `elicitation` module of `read_me`; observed, 2026-12), not from the
+widget's state. `ask-form` draws an inline form where the tool exists and keeps its HTML page
+as the fallback. This went ahead of the spike in
+[#1181](https://github.com/dfadler/agent-config/issues/1181), so its tab-switch and
+render-failure questions are still open.
 
 ## Sources
 

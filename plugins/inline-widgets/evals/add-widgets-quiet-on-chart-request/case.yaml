@@ -1,0 +1,21 @@
+schema_version: "1.1"
+name: add-widgets-quiet-on-chart-request
+description: >
+  Asking for a chart in an ordinary reply must not fire add-widgets. A trigger-boundary
+  negative: counted by `run-evals --trigger-boundary`, plugin arm only, so no delta.
+tags: [add-widgets, trigger-boundary, "pair:add-widgets-fires-on-authoring"]
+
+execution:
+  prompt: |
+    Chart these signups for me so I can compare quarters: Q1 410, Q2 520, Q3 480, Q4 690.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_not_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?add-widgets"'
+    min: 0
+    max: 0

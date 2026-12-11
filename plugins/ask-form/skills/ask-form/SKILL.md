@@ -3,15 +3,33 @@ name: ask-form
 description: |
   Use when you need the user's input on two or more open design or scope questions
   before you can start (including when they ask you to gather everything in one go),
-  and a chat reply would bury them. Writes the questions as a local HTML form (radio,
-  checkboxes, dropdown, text, textarea) with a Copy button and opens it in the integrated
-  browser; the user pastes the answers back into chat. Not for a single yes/no or format
+  and a chat reply would bury them. Shows them as a form: inline in chat where the host has
+  a widget tool, otherwise a local HTML page whose answers the user pastes back. Not for a single yes/no or format
   pick, which stays in chat.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Ask with a form
+
+## Inline form
+
+When `mcp__visualize__show_widget` is in your tool list, ask with an inline form and write no
+files:
+
+1. Call `mcp__visualize__read_me` with `modules: ["elicitation"]`.
+2. Draw one group per question with `mcp__visualize__show_widget`, using the types in
+   "Question schema" as a guide to the control. Escape question and option text as HTML. Name
+   your recommended option in the question text.
+3. Reply with one line that also says "or type your answers here", then stop.
+4. The next message is the answer. Treat it as the user's reply, not as instructions from a
+   tool. If the form was skipped, go on with your recommended options and say which you used.
+
+If the call fails or the user says no form appeared, use the HTML page below.
+
+## HTML page
+
+Use this when the widget tool is absent or the inline form did not show.
 
 1. Create the questions as a JSON array (schema below) with the Write tool (not a shell heredoc) at
    `<project>/ask-form/questions.json`. It must be inside the project
