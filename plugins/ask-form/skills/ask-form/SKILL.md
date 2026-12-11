@@ -32,7 +32,7 @@ not treat that message as the answer: use the HTML page section.
 
 Use this when the widget tool is absent or the inline form did not show.
 
-1. Create the questions as a JSON array (schema below) with the Write tool (not a shell heredoc) at
+1. Create the questions as a JSON array (the Question schema section) with the Write tool (not a shell heredoc) at
    `<project>/ask-form/questions.json`. It must be inside the project
    folder: the integrated browser renders files outside it as static snapshots (the
    app's own message; observed, not documented), so the form would not respond.
