@@ -10,6 +10,7 @@ import { assess, type Assessment } from "../discrimination.ts";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { readGrantsFile, readSuite } from "../parser/index.ts";
+import { isAlias, resolveModelIds } from "./model-id.ts";
 import {
   CACHE_DIR,
   cacheKey,
@@ -111,8 +112,9 @@ ${Object.values(TIERS).map((t) => `                         ${t.name}: ${t.descr
                        (the CLI's -j, 1 to 8). Default: the CLI's, 1.
                        The wrapper runs cases one after another, so this is
                        the only concurrency. All runs share your rate limit
-  --model <id>         pin the model (default: pinned in the wrapper)
-  --judge-model <id>   pin the judge model (default: pinned in the wrapper)
+  --model <id>         model (default: the "sonnet" alias, resolved once per run to the id the CLI
+                       maps it to and recorded as that id; a full claude-... id pins it)
+  --judge-model <id>   judge model (default and resolution as --model)
   --eval-dir <dir>     eval directory relative to the plugin
   --case <name-or-glob> run only the cases whose name matches (* and ?
                        are wildcards); the other cases are not planned, so the
@@ -503,6 +505,11 @@ export interface RunSummary {
   readonly ceilingUsd: number;
   /** How the ceiling was derived (cases x per-case, the floor, flat, or the override). */
   readonly ceilingBasis: string;
+  /** What was asked for (an alias such as `sonnet`, or a pinned id) and the ids the run used and was scored under. */
+  readonly models: {
+    readonly requested: { readonly model: string; readonly judgeModel: string };
+    readonly resolved: { readonly model: string; readonly judgeModel: string };
+  };
   readonly spentUsd: number;
   readonly invocations: readonly InvocationSummary[];
   /** Cases never launched (budget spent, or an earlier invocation stopped the run). */
@@ -929,7 +936,7 @@ const run = async (
   );
   if (!resolved.ok) return fail(io, EXIT_CONFIG, resolved.message);
   const { notes: configNotes, autoApproveUsd, ...configured } = resolved.settings;
-  const options = { ...parsed.options, ...configured };
+  let options = { ...parsed.options, ...configured };
   const grants = readGrantsFile(join(suite.evalDir, "grants.yaml"));
   const changed =
     options.changed === undefined
@@ -1071,6 +1078,22 @@ const run = async (
   const ceiling = ceilingFor(options.tier, total, options.maxCostUsd);
   const ceilingUsd = ceiling.usd;
   const shareUsd = round4(ceilingUsd / total);
+  // An alias becomes its id here, once, so the CLI, the cache key, the summary and the baseline all carry the
+  // id that scored the run. --dry-run skips the probe (a paid call) and shows the alias, so its cache lookup
+  // below is for the alias and will not hit an entry stored under an id.
+  const requestedModels = {
+    model: options.model ?? DEFAULT_MODEL,
+    judgeModel: options.judgeModel ?? DEFAULT_JUDGE_MODEL,
+  };
+  if (!options.dryRun) {
+    const ids = await resolveModelIds(io, [requestedModels.model, requestedModels.judgeModel]);
+    if (!ids.ok) return fail(io, EXIT_DEPENDENCY, ids.message);
+    options = {
+      ...options,
+      model: ids.ids.get(requestedModels.model),
+      judgeModel: ids.ids.get(requestedModels.judgeModel),
+    };
+  }
   // Free (one `claude --version`, file reads): also done under --dry-run so the plan shows what would be reused.
   const cacheUses = await planCache(io, options, suite, target, invocations);
 
@@ -1099,6 +1122,9 @@ const run = async (
       }
     });
     for (const note of configNotes) io.out(`config: ${note}\n`);
+    for (const m of new Set([requestedModels.model, requestedModels.judgeModel])) {
+      if (isAlias(m)) io.out(`model: \`${m}\` is an alias, resolved to a model id when the run starts (one probe, about $0.03); baseline cache lookups above are for the alias, not that id\n`);
+    }
     io.out(
       `ceiling: $${String(ceilingUsd)} for the whole run (${ceiling.basis}); a result with no costUsd is charged $${String(shareUsd)} (ceiling / ${String(total)} cases)\n`,
     );
@@ -1261,6 +1287,7 @@ const run = async (
     plugin: basename(target),
     ceilingUsd,
     ceilingBasis: ceiling.basis,
+    models: { requested: requestedModels, resolved: { model: options.model ?? DEFAULT_MODEL, judgeModel: options.judgeModel ?? DEFAULT_JUDGE_MODEL } },
     spentUsd: progress.spentUsd,
     invocations: done,
     unstarted,
@@ -1282,6 +1309,8 @@ const run = async (
     tier: options.tier.name,
     model: options.model ?? DEFAULT_MODEL,
     judgeModel: options.judgeModel ?? DEFAULT_JUDGE_MODEL,
+    requestedModel: requestedModels.model,
+    requestedJudgeModel: requestedModels.judgeModel,
     spentUsd: progress.spentUsd,
     ceilingUsd,
     exit,
