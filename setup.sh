@@ -3,7 +3,7 @@
 # claude/ -> ~/.claude/). Safe to re-run: fixes symlinks that already point
 # here, and reports (without touching) anything else already at the target.
 #
-# Usage: ./setup.sh [--install-deps] [--fix] [--skip=<feature,...>] [--include=<feature,...>] [--list-features] [--no-companions] [--plan]
+# Usage: ./setup.sh [--install-deps] [--fix] [--browser=<name>] [--skip=<feature,...>] [--include=<feature,...>] [--list-features] [--no-companions] [--plan]
 #
 # Structure: scripts/setup-plan-lib.sh decides what to do and prints it as plan
 # lines (pure: reads state, writes nothing); the applier below executes them.
@@ -22,7 +22,7 @@ LIST_FEATURES=0
 
 usage() {
   cat <<'USAGE'
-Usage: ./setup.sh [--install-deps] [--skip=<feature,...>] [--include=<feature,...>] [--list-features] [--plan]
+Usage: ./setup.sh [--install-deps] [--fix] [--browser=<name>] [--skip=<feature,...>] [--include=<feature,...>] [--list-features] [--no-companions] [--plan]
 
 Symlinks this repo's config into ~/.claude, then checks that the runtime
 dependencies the linked skills need are importable by the interpreter that

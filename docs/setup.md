@@ -138,6 +138,12 @@ that also names other plugins enables only what it names), and the choice is sav
 `--skip=read-guard` removes it. `teardown.sh --plugins` deletes the file. The list lives
 in `OPT_IN_PLUGINS` in `setup.sh`.
 
+**Browser choice.** `./setup.sh --browser=playwright|builtin|chrome` picks the browser
+agents use (see `claude/conventions/prefer-real-chrome.md`), writes deny rules for the
+other two browsers' MCP tools into `~/.claude/settings.json`, and saves the choice in
+`~/.claude/agent-config.browser`. Bare `./setup.sh` and `./upgrade.sh` reapply it;
+`teardown.sh` removes the deny rules.
+
 This is a separate mechanism from the per-project hook toggles described in
 `docs/hook-composition.md` — every plugin hook already ships off by
 default and stays off until a project's own `.claude/settings.json` (or a session env
