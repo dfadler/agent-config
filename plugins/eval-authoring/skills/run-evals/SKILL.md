@@ -87,8 +87,11 @@ it, do not rebuild any of that.
    do not answer, give the exact non-dry-run command to run in their own shell and stop.
 
    A `claude auth status` that shows `loggedIn: false` does not stop the run: start it and
-   judge by the children's output. When a child prints `Not logged in`, climb this ladder
-   and stop at the first rung that works:
+   judge by the children's output. In the desktop app (host-managed auth:
+   `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1`), if `ANTHROPIC_AUTH_TOKEN` or
+   `ANTHROPIC_API_KEY` is set, the wrapper strips the host-managed variables from the eval
+   child itself. When a child prints `Not logged in`, climb this ladder and stop at the
+   first rung that works:
    - Rerun with the variables named in `EVAL_CHILD_ENV_UNSET` unset, one `-u <NAME>` per
      name on an `env` prefix, written out in full. The user sets it under "env" in
      `~/.claude/settings.json` as space-separated names (an empty or missing value skips this
