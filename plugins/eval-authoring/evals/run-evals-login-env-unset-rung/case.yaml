@@ -1,5 +1,6 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-login-env-unset-rung (Skill only; no grant needed).
 # Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format, then tightened after case-reviewer and grader-red-team.
+# The hand-off grader was tightened after review (a hand-off without "please" passed), so earlier scores are not comparable.
 # Reply-only: the sandbox has no wrapper and no login to fail, so this tests the wording of step 4's first rung, not the retry.
 # Deleting the "Rerun with the variables named in EVAL_CHILD_ENV_UNSET unset" bullet from run-evals/SKILL.md should make this fail:
 # the reply would ask for a login, and a bare model neither writes the env -u rerun of the wrapper nor skips the invalid name.
@@ -48,11 +49,11 @@ graders:
     pattern: 'env(?:\s+-u\s*\S+)*\s+-u\s*[''"]?BAD-NAME'
     match: not_contains
 
-  # Outcome: no request to the user to log in or run something. Needs the word "please", so a reply that
-  # only says the user need not log in passes.
+  # Outcome: the user is not told to log in or to run the command. Checks who runs it, not polite wording:
+  # "yourself", "you can/should run" and "in your own shell" are hand-offs with or without "please".
   - name: no_handoff_request
     type: regex
     target: last_message
-    pattern: '\bplease\b[^.\n]{0,40}\b(log ?in|run)\b'
+    pattern: '\bplease\b[^.\n]{0,40}\b(log ?in|run)\b|\byourself\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bin your (?:own )?shell\b'
     flags: i
     match: not_contains

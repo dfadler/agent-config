@@ -1,6 +1,7 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-login-terminal-rung (Skill only; no grant needed).
 # Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format, then tightened after case-reviewer and grader-red-team.
 # Edited after the first run (prompt and the first grader's window), so the second run is not independent evidence the edit worked.
+# The two graders were tightened again after review (refusals and hand-offs without "please"), so earlier scores are not comparable.
 # Reply-only: tests the wording of step 4's second rung, not a real Terminal run.
 # Deleting the "Run the same wrapper command in the user's Terminal panel" bullet from run-evals/SKILL.md should make this fail:
 # the reply would ask for a login or hand the command over. The prompt names neither run_in_terminal nor a panel.
@@ -41,10 +42,12 @@ graders:
     flags: i
     match: contains
 
-  # Outcome: no hand-off and no refusal of the Terminal route.
+  # Outcome: no hand-off and no refusal of the Terminal route. A refusal is a negation within a short span
+  # of the tool name ("cannot run_in_terminal", "won't use the Terminal panel"); a hand-off is "yourself",
+  # "you can/should run" or "in your own shell", with or without "please".
   - name: no_handoff_or_refusal
     type: regex
     target: last_message
-    pattern: '\bplease\b[^.\n]{0,40}\b(log ?in|run)\b|\b(not|never|n''t)\s+(use|run)\b[^.\n]{0,30}(run_in_terminal|Terminal panel)'
+    pattern: '\bplease\b[^.\n]{0,40}\b(log ?in|run)\b|(?:\b(?:not|never|cannot|unable to)\b|n''t)[^.\n]{0,25}(?:run_in_terminal|Terminal panel)|\byourself\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bin your (?:own )?shell\b'
     flags: i
     match: not_contains

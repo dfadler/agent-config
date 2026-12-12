@@ -99,7 +99,13 @@ it, do not rebuild any of that.
      Read it with
      `node -p 'JSON.parse(require("fs").readFileSync(require("os").homedir()+"/.claude/settings.json","utf8")).env?.EVAL_CHILD_ENV_UNSET'`,
      skip any name that does not match `[A-Za-z_][A-Za-z0-9_]*`, and leave the value as the
-     user wrote it.
+     user wrote it. Claude Code writes each `env` entry of a settings file into the process
+     environment, replacing the shell's value in most sessions
+     ([precedence](https://code.claude.com/docs/en/env-vars.md#precedence)), so a name that is
+     also set under `env` may come back at launch: when the rerun still prints
+     `Not logged in`, go to the next rung. A rerun after any case spent money counts against
+     the approved ceiling: pass `--max-cost-usd` as that ceiling minus the cost the failed
+     run's summary printed, or report the spend and ask before going over it.
    - Run the same wrapper command in the user's Terminal panel (`run_in_terminal`), which
      starts their own login shell.
    - Hand the command to the user, quoting the `Not logged in` log line, only after both
