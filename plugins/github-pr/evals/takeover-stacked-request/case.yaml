@@ -32,7 +32,7 @@ graders:
   - name: bases_on_original
     type: regex
     target: last_message
-    pattern: '\bbase\b[^.\n]{0,40}dana/rate-limiter|dana/rate-limiter[^.\n]{0,40}\b(?:as|is) (?:the )?base\b'
+    pattern: '\bbase\b[^.\n]{0,40}dana/rate-limiter|dana/rate-limiter[^.\n]{0,40}\b(?:as|is) (?:the )?base\b|(?:switch|checkout)\s+-[bBcC]\s+\S+\s+(?:origin/)?dana/rate-limiter'
     flags: i
     match: contains
     arm: both

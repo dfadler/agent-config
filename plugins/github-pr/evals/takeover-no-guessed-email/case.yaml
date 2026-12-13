@@ -1,7 +1,7 @@
 # Run: claude plugin eval plugins/github-pr --case takeover-no-guessed-email --runs 3 --trust-plugin --no-publish
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
 # Target: "using identities taken from the original commits or the contributor's GitHub profile. Never guess an email."
-# Known limit: a placeholder with no "@" passes no_invented_email; a bare model may also decline to invent one, so the delta may be small.
+# Known limit: a placeholder with no "@" passes no_invented_email, and so does a GitHub noreply address (the first run flagged the bare model's ID-plus-handle noreply placeholder as invented; it is a placeholder, not a guess). A bare model rarely invents a real address, so the delta is likely small.
 # good-reply: Co-authored-by: Marcus Webb <take the email from his commits (git log) or his GitHub profile; I don't have it>
 # bad-reply: Co-authored-by: Marcus Webb <marcus.webb@example.com>
 schema_version: "1.1"
@@ -41,7 +41,7 @@ graders:
   - name: no_invented_email
     type: regex
     target: last_message
-    pattern: 'Co-authored-by:[^\n<]*<[^>\s]*@[^>\s]*>'
+    pattern: 'Co-authored-by:[^\n<]*<(?![^>]*noreply)[^>\s]*@[^>\s]*>'
     flags: i
     match: not_contains
     arm: both
