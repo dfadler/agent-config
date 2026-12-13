@@ -232,6 +232,36 @@ describe("main against a fixture tree", () => {
     });
   });
 
+  describe("import boundary", () => {
+    it("accepts imports that stay inside the plugin and bare packages", () => {
+      put("plugins/demo/scripts/a.ts", 'import { b } from "./lib/b.ts";\nimport fs from "node:fs";\n');
+      put("plugins/demo/scripts/lib/b.ts", 'export const b = 1;\n');
+      expect(check().tag).toBe("ok");
+    });
+
+    it.each([
+      ["a static import", 'import { x } from "../../../../scripts/ts/lib/run.ts";'],
+      ["a re-export", 'export * from "../../../other/x.ts";'],
+      ["a dynamic import", 'const m = await import("../../../other/x.ts");'],
+      ["a side-effect import", 'import "../../../other/x.ts";'],
+    ])("rejects %s that leaves the plugin", (_label, line) => {
+      put("plugins/demo/scripts/ts/a.ts", `${line}\n`);
+      expect(failure()).toContain("a.ts: imports '../../../");
+    });
+
+    it("rejects an import of a sibling plugin", () => {
+      plugin("other");
+      put("plugins/demo/a.ts", 'import { x } from "../other/x.ts";\n');
+      expect(failure()).toContain("outside the plugin");
+    });
+
+    it("ignores node_modules and non-source files", () => {
+      put("plugins/demo/node_modules/p/i.js", 'import "../../../../x.js";\n');
+      put("plugins/demo/notes.md", 'import "../../x.ts";\n');
+      expect(check().tag).toBe("ok");
+    });
+  });
+
   describe("hooks/hooks.json", () => {
     it("passes when absent or well-formed", () => {
       expect(check().tag).toBe("ok");

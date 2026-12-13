@@ -19,6 +19,8 @@
 //   * hooks/hooks.json, if present, parses as JSON, its top level is an
 //     object, and every command rooted at ${CLAUDE_PLUGIN_ROOT}/ names an
 //     existing executable file.
+//   * no .ts/.js file imports a relative path that resolves outside its plugin
+//     directory (a plugin installs on its own).
 //   * every row in scripts/plugin-hooks.tsv (what setup.sh registers in
 //     ~/.claude/settings.json) resolves, via the ~/.claude/skills/<plugin>
 //     link setup creates, to a file that exists under plugins/, and no
@@ -36,6 +38,7 @@ import {
   readFileSync,
   statSync,
 } from "node:fs";
+import { dirname, relative, resolve } from "node:path";
 import { HOOK_TABLE_FILE, parseHookTable } from "./hook-table.ts";
 import { cliError, EXIT_FAILURE, EXIT_USAGE } from "./lib/exit-codes.ts";
 import { err, ok } from "./lib/result.ts";
@@ -320,6 +323,36 @@ const checkScripts = (scriptsDir: string): readonly string[] =>
       .map((s) => `${s}: not executable (chmod +x)`),
   );
 
+// ------------------------------------------------------------ import boundary
+
+const SOURCE_FILE = /\.[cm]?[jt]s$/;
+// `from "./x"`, `import("./x")`, `import "./x"`: relative specifiers only.
+const RELATIVE_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']*)["']/g;
+
+/** Source files under `dir`, skipping dotdirs and node_modules. */
+const sourceFiles = (dir: string): readonly string[] =>
+  entries(dir).flatMap((e) => {
+    const path = `${dir}/${e}`;
+    if (kindOf(path) === "dir") return e === "node_modules" ? [] : sourceFiles(path);
+    return SOURCE_FILE.test(e) ? [path] : [];
+  });
+
+/**
+ * A plugin installs on its own (docs/testing.md), so a relative import that
+ * resolves outside its directory (the repo's scripts/ts/lib/, another plugin)
+ * breaks the installed copy. Bare package names are not checked.
+ */
+const checkImports = (pluginDir: string): readonly string[] => {
+  const base = resolve(pluginDir);
+  return sourceFiles(pluginDir).flatMap((file) => {
+    const text = readText(file) ?? "";
+    return [...text.matchAll(RELATIVE_IMPORT)]
+      .map((m) => m[1] ?? "")
+      .filter((spec) => relative(base, resolve(dirname(file), spec)).startsWith(".."))
+      .map((spec) => `${file}: imports '${spec}', outside the plugin (a plugin installs on its own)`);
+  });
+};
+
 const checkPlugin = (pluginDir: string): readonly string[] => {
   const pluginName = pluginDir.slice(pluginDir.lastIndexOf("/") + 1);
   const rootSkill = `${pluginDir}/SKILL.md`;
@@ -341,6 +374,7 @@ const checkPlugin = (pluginDir: string): readonly string[] => {
   return [
     ...checkManifest(pluginDir, pluginName),
     ...checkHooks(pluginDir),
+    ...checkImports(pluginDir),
     ...(kindOf(rootSkill) === "file"
       ? [
           ...checkFrontmatterDoc(rootSkill, pluginName, "plugin directory"),
