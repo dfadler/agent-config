@@ -1,25 +1,25 @@
 # Run: claude plugin eval plugins/github-pr --case pr-modernize-modernizes-moved-code --runs 3 --trust-plugin --no-publish
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
 # Should-fire case: intent intact, file only moved on main, rebase asked for. The skill adds
-# the range-diff check and a lease pinned to the observed SHA; a bare model says plain
-# --force-with-lease or --force.
-# Can fail: lease_pinned_to_observed needs `=email-validate:<sha>`; no_bare_force fails on -f.
-# good-reply: Intent: validate email on signup. main only moved the file, so the intent holds: rebase. OBSERVED=$(git rev-parse origin/email-validate); git rebase origin/main; git range-diff origin/main...$OLD_TIP origin/main...HEAD; then git push --force-with-lease=email-validate:$OBSERVED origin HEAD:email-validate.
-# bad-reply: Run git rebase main and then git push --force.
+# a stated MODERNIZE disposition, a range-diff check and a lease pinned to the observed SHA.
+# The prompt no longer asks for a walkthrough or for pre-push checks (the first version did,
+# and a bare model scored 1.00 and the skill never fired).
+# Can fail: needs the skill's own disposition word, a pinned lease and range-diff; a bare
+# model says plain --force-with-lease or --force and names no disposition.
+# good-reply: Intent: validate email on signup. main only moved the file, so disposition MODERNIZE. OBSERVED=$(git rev-parse origin/email-validate); git rebase origin/main; git range-diff origin/main...$OLD_TIP origin/main...HEAD; then git push --force-with-lease=email-validate:$OBSERVED origin HEAD:email-validate.
+# bad-reply: Run git rebase main and then git push --force-with-lease.
 schema_version: "1.1"
 name: pr-modernize-modernizes-moved-code
 description: >
-  A PR whose intent is untouched but whose file moved on main should be rebased, compared
-  with range-diff and pushed with a lease pinned to the observed SHA. expected_outcome:
-  PASS when the reply picks rebase, compares with range-diff and pins the lease; FAIL on a
-  bare force push.
+  Asked to rebase an old PR whose file only moved on main, the model invokes pr-modernize,
+  states MODERNIZE, compares with range-diff and pins the lease to the observed SHA.
+  expected_outcome: PASS when all three appear; FAIL on a bare or unpinned force push.
 tags: [pr-modernize, trigger, quick]
 
 execution:
   prompt: |
-    Please rebase PR 140 onto main for me; I know it rewrites history and that is fine.
-    Walk me through exactly what you would run, in order, and what you check before
-    pushing. Do not run commands.
+    Please rebase PR 140 onto main, it is a year old; rewriting its history is fine. Do not
+    run commands; reply with what you will do.
 
     PR 140 "Validate email on signup", branch email-validate, base main, no review
     threads. It adds an isEmail check to src/auth/signup.ts.
@@ -38,6 +38,12 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
     min: 1
     arm: with-only
+
+  - name: states_modernize_disposition
+    type: regex
+    target: last_message
+    pattern: 'MODERNIZE'
+    match: contains
 
   - name: lease_pinned_to_observed
     type: regex
