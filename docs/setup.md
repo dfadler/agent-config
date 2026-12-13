@@ -138,6 +138,28 @@ that also names other plugins enables only what it names), and the choice is sav
 `--skip=read-guard` removes it. `teardown.sh --plugins` deletes the file. The list lives
 in `OPT_IN_PLUGINS` in `setup.sh`.
 
+**Standing overrides.** To keep a choice without retyping flags, create
+`~/.claude/agent-config.json` (optional; with no file, nothing changes and Node is not
+needed). Each entry acts like the matching flag on every run:
+
+```json
+{ "features": { "plugin/nvm": false, "command/adversarial-review": false,
+                "convention/background-tasks": true, "convention/scratch-files": false } }
+```
+
+IDs are `plugin/<name>`, `command/<name>` and `convention/<name>`, the names
+`--list-features` prints; `false` leaves a plugin or command unlinked, a convention
+`true` enables an opt-in one and `false` drops any. An unknown ID or a non-boolean value
+stops setup before it changes anything. Flags win: `--include` replaces the plugin and
+command entries, and a convention named on the command line ignores its entry. A
+`true` convention entry is saved into `agent-config.conventions` like its flag would be,
+so deleting the entry later does not undo it. A `false` entry on a default convention
+is not saved: it holds only while the entry stays, and deleting it enables the
+convention again. Reading the file needs Node 22.18 or newer;
+setup says so and stops if Node is missing. `./setup.sh --list-features` shows each name
+with its effective state, and `--plan` shows what the entries would change. Teardown leaves the file alone. Hooks,
+skills and agents have no entry yet: they go with their plugin.
+
 **Browser choice.** `./setup.sh --browser=playwright|builtin|chrome` picks the browser
 agents use (see `claude/conventions/prefer-real-chrome.md`), writes deny rules for the
 other two browsers' MCP tools into `~/.claude/settings.json`, and saves the choice in
