@@ -18,7 +18,7 @@ automatically, with no per-project copy to keep in sync.
     each independently `@include`-able. `DEFAULT_ENABLED` controls which ones a fresh
     machine gets; everything else is opt-in via `./setup.sh --include=<name>`.
   - `commands/` — slash commands, symlinked individually into `~/.claude/commands/`.
-- `plugins/` — one directory per plugin. Each plugin's directory name matches its
+- `plugins/` — one directory per plugin (the list below is not exhaustive; `ls plugins/` has all). Each plugin's directory name matches its
   manifest `name`, which is what makes skills resolve as `<plugin-name>:<skill>`.
   - `accessibility-skills/` — WCAG 2.2 code review for web markup and CSS, graded
     with an evidence-basis/severity system.
@@ -48,6 +48,8 @@ automatically, with no per-project copy to keep in sync.
   - `nvm/` — running commands under nvm from an agent shell: `nvm use` not
     persisting between calls, `nvm` undefined in non-interactive shells, `PATH`
     shadowing, safe fixes.
+  - `storybook/` — writing and running Storybook stories: CSF shape, play
+    functions, dev/build commands, verifying a story renders.
   - `pnpm/` — pnpm projects: `packageManager` pin, where settings go in pnpm 11,
     lockfile drift and conflicts, blocked build scripts, supply-chain settings.
   - `pii-cleanup/` — user-invoked skill that finds personal data (a real home-directory
@@ -123,9 +125,17 @@ combines with `--skip` and `--include`):
 ./setup.sh --plan
 ```
 
-`--skip` and `--include` cannot be combined. Neither flag is remembered across runs —
-re-running plain `./setup.sh` relinks anything a previous `--skip` or `--include` left
-out. See [`docs/setup.md`](docs/setup.md) for the full details including subset
+Pick the browser agents should use (`--browser=playwright|builtin|chrome`); this denies
+the other two browsers' MCP tools and is remembered in `~/.claude/agent-config.browser`:
+
+```bash
+./setup.sh --browser=playwright
+```
+
+`--skip` and `--include` cannot be combined. For commands and plugins neither flag is
+remembered across runs — re-running plain `./setup.sh` relinks anything a previous
+`--skip` or `--include` left out. Convention `--include` choices are the exception and
+are remembered (see `docs/setup.md`). See [`docs/setup.md`](docs/setup.md) for the full details including subset
 installs and the optional `pyte` dependency.
 
 ### Optional: install the `pyte` runtime dependency

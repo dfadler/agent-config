@@ -11,12 +11,9 @@ Plugin scripts and hooks are TypeScript (`node script.ts`, current Node per `.nv
 the bootstrap bash that runs before Node exists (`setup.sh`, `doctor.sh`, `check-companions.sh`)
 and `detached-terminal`'s Python PTY holder; see [`contributing.md`](contributing.md#checks).
 
-This repo currently ships many plugins under `plugins/`:
-`accessibility-skills`, `detached-terminal`, `eval-authoring`,
-`fetch-execute-guide`, `gh-attach-image`, `gh-untrusted`, `gha-ci-audit`, `nodejs`, `nvm`, `pii-cleanup`, `playwright`, `pnpm`, `screen-capture`, `second-brain`,
-`typescript-gotchas`, `vite`, `vitest`, and `worktree-core`. Seven single-skill plugins (`accessibility-skills`,
-`detached-terminal`, `fetch-execute-guide`, `gh-attach-image`, `gh-untrusted`, `pii-cleanup`, `typescript-gotchas`) keep
-`SKILL.md` at the plugin root and load under a bare name.
+This repo ships many plugins under `plugins/` (`ls plugins/` lists them all). Plugins
+that have a `SKILL.md` at the plugin root (`ls plugins/*/SKILL.md`) are single-skill
+plugins and load under a bare name; the other plugins that ship skills keep them under `skills/<name>/`.
 Each gets its own `~/.claude/skills/<name>` link and loads under its own namespace.
 The sections below use `github-pr` as the concrete example; the mechanics
 apply identically to every plugin in the list.
