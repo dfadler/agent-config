@@ -39,6 +39,7 @@ import {
   statSync,
 } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
+import ts from "typescript";
 import { HOOK_TABLE_FILE, parseHookTable } from "./hook-table.ts";
 import { cliError, EXIT_FAILURE, EXIT_USAGE } from "./lib/exit-codes.ts";
 import { err, ok } from "./lib/result.ts";
@@ -326,8 +327,13 @@ const checkScripts = (scriptsDir: string): readonly string[] =>
 // ------------------------------------------------------------ import boundary
 
 const SOURCE_FILE = /\.[cm]?[jt]s$/;
-// `from "./x"`, `import("./x")`, `import "./x"`: relative specifiers only.
-const RELATIVE_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']*)["']/g;
+
+/** Relative module specifiers `text` imports; comments and string contents are ignored. */
+const relativeImports = (text: string): readonly string[] =>
+  ts
+    .preProcessFile(text, true, true)
+    .importedFiles.map((f) => f.fileName)
+    .filter((spec) => spec.startsWith("./") || spec.startsWith("../"));
 
 /** Source files under `dir`, skipping dotdirs and node_modules. */
 const sourceFiles = (dir: string): readonly string[] =>
@@ -346,8 +352,7 @@ const checkImports = (pluginDir: string): readonly string[] => {
   const base = resolve(pluginDir);
   return sourceFiles(pluginDir).flatMap((file) => {
     const text = readText(file) ?? "";
-    return [...text.matchAll(RELATIVE_IMPORT)]
-      .map((m) => m[1] ?? "")
+    return relativeImports(text)
       .filter((spec) => relative(base, resolve(dirname(file), spec)).startsWith(".."))
       .map((spec) => `${file}: imports '${spec}', outside the plugin (a plugin installs on its own)`);
   });

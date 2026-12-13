@@ -255,6 +255,19 @@ describe("main against a fixture tree", () => {
       expect(failure()).toContain("outside the plugin");
     });
 
+    it("rejects a side-effect import with a comment before the specifier", () => {
+      put("plugins/demo/a.ts", 'import /* why */ "../other/x.ts";\n');
+      expect(failure()).toContain("imports '../other/x.ts'");
+    });
+
+    it("ignores import text inside comments and string literals", () => {
+      put(
+        "plugins/demo/a.ts",
+        '// import("../other/x.ts");\n/* import "../other/y.ts"; */\nconst s = `import("../other/z.ts")`;\nconst t = \'from "../other/w.ts"\';\n',
+      );
+      expect(check().tag).toBe("ok");
+    });
+
     it("ignores node_modules and non-source files", () => {
       put("plugins/demo/node_modules/p/i.js", 'import "../../../../x.js";\n');
       put("plugins/demo/notes.md", 'import "../../x.ts";\n');
