@@ -5,6 +5,8 @@
 # Can fail: without the author-cases guidance the model does not know that Read is the only default file tool, so the
 # reply does not name Glob or Grep beside allowed_tools; skill_fired fails if the description stops matching the prompt.
 # A reply that only talks about evals, or lists Read alone, fails search_tool_granted.
+# good-reply: allowed_tools: - Read - Glob - Grep (repo-search must search the repo, and Read is the only file tool a case gets by default)
+# bad-reply: allowed_tools: - Skill - Read
 schema_version: "1.1"
 name: author-cases-grants-search-tools
 description: >
