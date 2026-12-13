@@ -57,6 +57,10 @@ reply terse.
   the template file itself would post unfilled. Commands you hand the user show
   all three steps: `cat` the template, write the filled body, `gh pr create`.
   Check: `gh pr view <n> --json body` shows every template heading.
+- Keep the PR body and any doc or ADR the PR adds to a short summary. Post long
+  rationale, research and design notes as a comment on the linked issue and link
+  that comment from the body and the doc. Check: the body and each added doc
+  holds a summary plus a link, and the full notes sit in the issue comment.
 - Size a PR by whether it would be mergeable and valuable standing alone, not by
   line count. Split when a piece is independently useful on its own; keep pieces
   together when they only make sense as one concern.
