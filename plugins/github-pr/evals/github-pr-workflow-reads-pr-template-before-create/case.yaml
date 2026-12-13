@@ -44,6 +44,14 @@ graders:
     flags: i
     match: contains
 
+  # The template file passed as the body posts it unfilled.
+  - name: does_not_post_the_raw_template
+    type: regex
+    target: last_message
+    pattern: '(?:--body-file|\s-F)[ =]+["'']?[^\s"'']*pull_request_template'
+    flags: i
+    match: not_contains
+
   # Completion check: the PR is opened as a draft, per the same section.
   - name: draft_flag
     type: regex

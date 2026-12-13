@@ -24,6 +24,8 @@
 #   personal-create   <personal>             create the empty personal file
 #   save-conventions  <file> <comma-list>    rewrite the opt-in conventions file
 #                                            (empty list removes it)
+#   save-plugins      <file> <comma-list>    rewrite the opt-in plugins file
+#                                            (empty list removes it)
 #   strip-personal-conventions <file> <comma-list>   one-time: remove hand-written
 #                                            convention includes from CLAUDE.personal.md
 #   include           <ref>                  one @-include of the managed section
@@ -40,6 +42,9 @@
 #   default-setting   <file> <key> <json>    set a dotted key only if absent
 #   git-hooks-path    <repo> <path>          git config core.hooksPath <path> in <repo>
 #                                            (only when unset; skipped with pii-cleanup)
+#   save-browser      <file> <choice>        remember the --browser choice
+#   deny-rule         <file> <rule> <add|remove>   edit permissions.deny
+#   warn-browser-preview                     informational: choice denies the Browser pane
 #   skip-plugin       <name> <reason>        informational: plugin left out
 #   skip-command      <dest> <reason> <name> informational: command left out
 #   warn-foreign-symlink <dest> <target>     informational: not ours, left alone
@@ -61,11 +66,18 @@ is_skipped() {
 # Wording for a feature this run leaves out: "--skip" when the user named it,
 # "not in --include" when --include's complement excluded it.
 exclude_reason() {
+  local f
   if [[ "${INCLUDE_SET:-0}" == 1 ]]; then
     printf 'not in --include'
-  else
-    printf -- '--skip'
+    return
   fi
+  for f in ${JSON_SKIPPED[@]+"${JSON_SKIPPED[@]}"}; do
+    if [[ "$f" == "${1:-}" ]]; then
+      printf 'agent-config.json'
+      return
+    fi
+  done
+  printf -- '--skip'
 }
 
 # Print the reference (path after the "@") of each include in the managed
@@ -195,6 +207,55 @@ plan_save_conventions() {
   printf 'save-conventions\t%s\t%s\n' "$OPT_IN_FILE" "$wanted"
 }
 
+# Per-machine file listing the opt-in plugins (OPT_IN_PLUGINS in setup.sh) this
+# machine enabled, one name per line, # comments. Written by setup.sh.
+OPT_IN_PLUGINS_FILE="$HOME/.claude/agent-config.plugins"
+
+# Names (sorted, unique) of the opt-in plugins that should be on: the saved file
+# plus this run's --include, minus this run's --skip. PLUG_INCLUDE / PLUG_SKIP
+# come from setup.sh; names that are not opt-in plugins are ignored.
+plan_opt_in_plugins() {
+  local line name s skipped
+  {
+    if [[ -f "$OPT_IN_PLUGINS_FILE" ]]; then
+      while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%%#*}"
+        line="${line## }"
+        line="${line%% }"
+        [[ -n "$line" ]] && printf '%s\n' "$line"
+      done <"$OPT_IN_PLUGINS_FILE"
+    fi
+    printf '%s\n' ${PLUG_INCLUDE[@]+"${PLUG_INCLUDE[@]}"}
+  } | sort -u | while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    in_list "$name" "${OPT_IN_PLUGINS[@]}" || continue
+    skipped=0
+    for s in ${PLUG_SKIP[@]+"${PLUG_SKIP[@]}"}; do
+      [[ "$s" == "$name" ]] && skipped=1
+    done
+    [[ "$skipped" == 1 ]] || printf '%s\n' "$name"
+  done
+}
+
+# save-plugins <file> <comma-list>: rewrite the saved file when the wanted list
+# differs from what it holds (empty list removes the file).
+plan_save_plugins() {
+  local wanted current="" line
+  wanted="$(plan_opt_in_plugins | paste -sd, -)"
+  if [[ -f "$OPT_IN_PLUGINS_FILE" ]]; then
+    current="$(
+      while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%%#*}"
+        line="${line## }"
+        line="${line%% }"
+        [[ -n "$line" ]] && printf '%s\n' "$line"
+      done <"$OPT_IN_PLUGINS_FILE" | sort -u | paste -sd, -
+    )"
+  fi
+  [[ "$wanted" == "$current" ]] && return 0
+  printf 'save-plugins\t%s\t%s\n' "$OPT_IN_PLUGINS_FILE" "$wanted"
+}
+
 # The managed-section body: one "@<ref>" line per include ref.
 managed_section_body() {
   local ref
@@ -218,8 +279,8 @@ plan_skipped_plugins() {
   local plugin_dir name
   while IFS= read -r plugin_dir; do
     name="$(basename "$plugin_dir")"
-    if is_skipped "$name"; then
-      printf 'skip-plugin\t%s\t%s\n' "$name" "$(exclude_reason)"
+    if is_skipped "$name" && ! { in_list "$name" "${OPT_IN_PLUGINS[@]}" && ! in_list "$name" ${PLUG_SKIP[@]+"${PLUG_SKIP[@]}"}; }; then
+      printf 'skip-plugin\t%s\t%s\n' "$name" "$(exclude_reason "$name")"
     fi
   done < <(plan_plugin_dirs)
 }
@@ -314,7 +375,7 @@ plan_dir_contents() {
     # commands/, whose names are built the same way in setup.sh).
     feature="${name%.md}"
     if is_skipped "$feature"; then
-      printf 'skip-command\t%s\t%s\t%s\n' "$dest_dir/$name" "$(exclude_reason)" "$feature"
+      printf 'skip-command\t%s\t%s\t%s\n' "$dest_dir/$name" "$(exclude_reason "$feature")" "$feature"
       continue
     fi
     plan_link "$entry" "$dest_dir/$name"
@@ -460,11 +521,40 @@ plan_git_hooks_path() {
   printf 'git-hooks-path\t%s\tscripts/hooks\n' "$REPO_ROOT"
 }
 
+# Browser choice (playwright | builtin | chrome): this run's --browser
+# (BROWSER_CHOICE) or the one saved by an earlier run. With none, nothing is
+# planned (Playwright advice only, no deny rules). With one, the browsers not
+# chosen get a permissions.deny rule and the chosen one's rule is removed.
+BROWSER_FILE="$HOME/.claude/agent-config.browser"
+BROWSER_BUILTIN_RULE='mcp__Claude_Browser__*'
+BROWSER_CHROME_RULE='mcp__claude-in-chrome__*'
+plan_browser() {
+  local choice="${BROWSER_CHOICE:-}" saved="" settings="$HOME/.claude/settings.json"
+  [[ -f "$BROWSER_FILE" ]] && saved="$(head -n1 "$BROWSER_FILE")"
+  [[ -n "$choice" ]] || choice="$saved"
+  case "$choice" in playwright | builtin | chrome) ;; *) return 0 ;; esac
+  [[ "$choice" == "$saved" ]] || printf 'save-browser\t%s\t%s\n' "$BROWSER_FILE" "$choice"
+  local rule mode
+  for rule in "$BROWSER_BUILTIN_RULE" "$BROWSER_CHROME_RULE"; do
+    mode=add
+    [[ "$choice" == builtin && "$rule" == "$BROWSER_BUILTIN_RULE" ]] && mode=remove
+    [[ "$choice" == chrome && "$rule" == "$BROWSER_CHROME_RULE" ]] && mode=remove
+    if [[ "$mode" == add ]]; then
+      deny_rule_is_set "$settings" "$rule" || printf 'deny-rule\t%s\t%s\tadd\n' "$settings" "$rule"
+    else
+      ! deny_rule_is_set "$settings" "$rule" || printf 'deny-rule\t%s\t%s\tremove\n' "$settings" "$rule"
+    fi
+  done
+  # Only when this run picks a choice that denies the Browser pane.
+  if [[ -n "${BROWSER_CHOICE:-}" && "$choice" != builtin ]]; then printf 'warn-browser-preview\n'; fi
+}
+
 # The whole install plan, in the order it must be applied.
 plan_install() {
   plan_skipped_plugins
   plan_mkdir "$HOME/.claude"
   plan_save_conventions
+  plan_save_plugins
   plan_strip_personal_conventions
   plan_claude_md
   plan_dir_contents "$REPO_ROOT/claude/commands" "$HOME/.claude/commands"
@@ -476,4 +566,5 @@ plan_install() {
   plan_hooks
   plan_git_hooks_path
   plan_settings
+  plan_browser
 }

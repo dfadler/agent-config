@@ -61,6 +61,10 @@ blind-case-writer agent, second bullet), then stop.
    (a session where the plugin misbehaved or was missed) when one exists; invented
    prompts come second. With no failing transcript to hand, use the
    [mine-cases](../mine-cases/SKILL.md) skill (past sessions, merged PR history).
+   **Trigger fit.** For each should-fire prompt, quote the phrase in the skill's `description`
+   that it matches (a file kind, a task verb). A prompt that matches no phrase tests the
+   prompt, not the skill: the skill never fires and both arms score 0.00. Rewrite the prompt
+   to name an artifact the description lists, before any paid run.
 2. **Generate or start blank.** `claude plugin eval init` proposes prompts and graders,
    trials them and writes the files, but it is interactive and needs a logged-in shell:
    ask the user to run it, then review what it wrote. `claude plugin eval init --bare
@@ -105,7 +109,7 @@ blind-case-writer agent, second bullet), then stop.
    ([docs](https://code.claude.com/docs/en/plugin-evals#compare-against-a-no-plugin-baseline)).
    `arm: both` is for "must not fire" checks (`min: 0`, `max: 0`) that stay in the two-arm
    run as `smoke` guards; a trigger-boundary negative omits it.
-   The prompt must carry its inputs inline: the workspace is empty and a case has no
+   The prompt must carry its inputs inline: each run starts in an empty workspace ([docs](https://code.claude.com/docs/en/plugin-evals#write-a-case-manually)), and a case has no
    `Write` grant by default, so a check that the reply names a file or line number is
    cheap for a no-plugin baseline to pass.
    A trace-level `tool_used` or `tool_order` grader is required beside any `llm` grader
@@ -158,6 +162,7 @@ blind-case-writer agent, second bullet), then stop.
    recorded per case. Faking a CLI or MCP server: [fixtures and
    mocks](references/fixtures-and-mocks.md). Testing a plugin's agents:
    [agents](references/agents.md).
+   `Read` is the only file tool a case gets by default. A skill that must search a repo needs a fixture workspace (`scaffold_script` or `add_dirs`) holding the files, and `Glob` or `Grep` in `allowed_tools`; pasting the files into the prompt only tests a skill that reads them ([grant tools](https://code.claude.com/docs/en/plugin-evals#grant-tools)).
 7. **Check the baseline.** Before trusting a new case, run it once without the plugin. That
    run is paid: the CLI has no without-only mode, so it is a two-arm run
    (`run-evals.ts --case <name>`), both arms charged, and the wrapper stores the without
@@ -198,13 +203,16 @@ blind-case-writer agent, second bullet), then stop.
    no grader on it).
 8. **Lint.** `node ${CLAUDE_SKILL_DIR}/../../scripts/ts/lint/cli.ts <plugin-path>` (a current Node,
    see `.nvmrc`). Fix every error. Fix each warning or write down why it is intended.
-9. **Review and hand off.** Ask the [case-reviewer agent](../../agents/case-reviewer.md)
-   for the judgment pass, if available (invocation recipe in the agent file), and optionally the
-   [grader-red-team agent](../../agents/grader-red-team.md) to try wrong replies on the free
+9. **Review and hand off.** Run the [case-reviewer agent](../../agents/case-reviewer.md)
+   for the judgment pass (invocation recipe in the agent file) before the first paid run of
+   a new or rewritten case; state in chat that it ran, or why it could not. Run the
+   [grader-red-team agent](../../agents/grader-red-team.md) too when a grader is a `regex`
+   on a rule id or phrase, to try wrong replies on the free
    graders. Then use the
-   [run-evals](../run-evals/SKILL.md) skill (a paid run, so only on the user's ask): check
-   `claude auth status`; if you are logged in and the user asked for a run, run it; otherwise hand them the run command (a
-   hand-off is correct only when that check fails or nobody asked for a run). A PR that adds
+   [run-evals](../run-evals/SKILL.md) skill (a paid run, so only on the user's ask): if
+   the user asked for a run, run it (the skill's login ladder covers a shell that reports
+   logged out); otherwise hand them the run command (a hand-off is correct only when
+   nobody asked for a run, or after that ladder fails). A PR that adds
    or changes cases, or changes a skill or agent that has cases, carries an
    "Eval results" section (the run-evals summary, with the before score from the newest
    `evals/results/` run next to the after score, and a delta claimed only for a plugin with
