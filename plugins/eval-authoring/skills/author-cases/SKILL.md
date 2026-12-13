@@ -60,7 +60,11 @@ blind-case-writer agent, second bullet), then stop.
    plugin does, not from a summary of it. Start each case from a real failing transcript
    (a session where the plugin misbehaved or was missed) when one exists; invented
    prompts come second. With no failing transcript to hand, use the
-   [mine-cases](../mine-cases/SKILL.md) skill (past sessions, merged PR history).
+   [mine-cases](../mine-cases/SKILL.md) skill (past sessions, merged PR history). A case file
+   is committed to a public repo: when the failure comes from a real excerpt or transcript,
+   paraphrase it into a fresh prompt, keep its emails, home paths, names and tokens out of the
+   case and its graders, say in your reply that you paraphrased, and apply "Redaction first" in
+   mine-cases before showing the draft.
    **Trigger fit.** For each should-fire prompt, quote the phrase in the skill's `description`
    that it matches (a file kind, a task verb). A prompt that matches no phrase tests the
    prompt, not the skill: the skill never fires and both arms score 0.00. Rewrite the prompt
