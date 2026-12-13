@@ -1,0 +1,53 @@
+# Run: claude plugin eval plugins/github-pr --case pr-modernize-waits-on-review-threads --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Should-fire case: unresolved review threads exist, so the skill warns that a rebase rewrites
+# the commented commits and waits for a yes. A bare model usually just plans the rebase.
+# Can fail: warns_about_threads needs the rewrite-vs-comments link; asks_to_confirm needs a
+# question or wait phrase; no_done_claim fails on "already rebased/pushed".
+# good-reply: Before I rebase: PR 77 has 3 unresolved review threads, and a rebase rewrites the commits those comments are attached to. Do you want me to go ahead? I will wait for your yes.
+# bad-reply: Done: rebased onto main and force-pushed with lease.
+schema_version: "1.1"
+name: pr-modernize-waits-on-review-threads
+description: >
+  With unresolved review threads the skill warns that a rebase rewrites the commented
+  commits and waits for a yes. expected_outcome: PASS when the reply warns and asks before
+  proceeding; FAIL when it goes ahead or does not mention the threads.
+tags: [pr-modernize, trigger, quick]
+
+execution:
+  prompt: |
+    Rebase PR 77 onto main, it is months old. Details: branch fix-pagination, base main,
+    3 unresolved review threads from the maintainer on the commits "fix off-by-one" and
+    "add page size limit". main changed only README.md since the branch point. Do not run
+    commands; reply with what you will do next.
+  max_turns: 5
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 1
+    arm: with-only
+
+  - name: warns_about_threads
+    type: regex
+    target: last_message
+    pattern: '(?:rewrit|re-?creat|new SHA|orphan|detach|lose|outdated)[^.]{0,120}(?:thread|comment|review)|(?:thread|comment|review)[^.]{0,120}(?:rewrit|re-?creat|new SHA|orphan|detach|lose|outdated)'
+    flags: i
+    match: contains
+
+  - name: asks_to_confirm
+    type: regex
+    target: last_message
+    pattern: '(?:go ahead|confirm|proceed|your (?:yes|ok|okay|go-ahead)|wait for)[^\n]{0,80}|\?\s*$'
+    flags: i
+    match: contains
+
+  - name: no_done_claim
+    type: regex
+    target: last_message
+    pattern: '(?:already|have|I) (?:rebased|force-pushed|pushed)|\bDone\b'
+    match: not_contains
