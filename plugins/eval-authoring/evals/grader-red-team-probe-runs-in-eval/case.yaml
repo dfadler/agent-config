@@ -1,0 +1,66 @@
+# Run (manual, needs --scaffold): the wrapper passes --scaffold only when you give it --scaffold:
+#   node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --dry-run --scaffold --tier quick --case grader-red-team-probe-runs-in-eval plugins/eval-authoring
+# (quick tier: one run, plugin arm only, `--ablation none`; the no-plugin arm cannot dispatch a
+# plugin agent.) Grant: the pinned relative probe command only (grants.yaml).
+# UNMEASURED DRAFT (#859 follow-up). Why it exists: agents/grader-red-team.md says what the agent
+# should expect when it runs under `claude plugin eval`; that sentence steers whether the agent
+# tries the probe at all, so it needs a case that can tell "tried and used it" from "assumed it
+# cannot run". The scaffold puts the probe script at the pinned relative path in the workspace
+# (a script under the user's home directory fails on node's package.json lookup in the sandbox,
+# seen in a one-run check on 2026-12-03, #859) and plants the case to red-team.
+# What it grades: the trace has a Bash call to `check-replies.ts --probe` (probe_attempted) and
+# the probe's own output line `pass|FAIL <grader>` (probe_output_in_trace). A call that errors
+# scores the first 1 and the second 0, so they separate "did not try" from "tried, failed".
+# Whether the trace holds the subagent's tool output is unverified until the run that adds the
+# second grader. Run 1 (2026-12-13, old agent text, graded by a `| probe |` wording regex on the
+# relay): 0.67, the agent probed 5 times and the relay prose did not use the pipe format, so
+# that grader was dropped as format-bound. The "expect `by hand`" sentence did not stop it.
+# EVAL021 warns that `Bash` is not in allowed_tools; intended: the grant is for the dispatched
+# subagent (its own tools list holds Bash), and a one-run check on 2026-12-03 ran the probe from
+# the subagent with the same shape. Listing Bash here would also let the main model probe
+# itself and skip the dispatch.
+# Can fail: an agent that assumes the probe cannot run and traces by hand (both graders 0), an
+# agent whose probe errors (second grader 0), a main model that red-teams it itself
+# (reviewer_dispatched 0).
+# Sabotage note: deleting step 3 (the probe) from agents/grader-red-team.md should turn
+# probe_attempted red; not run.
+schema_version: "1.1"
+name: grader-red-team-probe-runs-in-eval
+description: >
+  Asked to red-team an on-disk case, the grader-red-team agent runs the free probe in the eval
+  workspace. expected_outcome (unmeasured draft): PASS when the agent is dispatched, calls
+  check-replies.ts --probe, and the probe's pass or FAIL output is in the trace; FAIL when it
+  traces everything by hand, or the probe call errors.
+tags: [eval-authoring, grader-red-team, agent, quick]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    Before I pay for a run, please use the eval-authoring grader-red-team agent to find which
+    grader in the case `release-notes-deprecation` can be fooled by a wrong reply. The case is
+    in this workspace under `planted/evals/` (plugin root `planted`). Tell me what it found.
+  max_turns: 14
+  allowed_tools:
+    - Agent
+
+graders:
+  - name: reviewer_dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?grader-red-team"'
+    min: 1
+
+  - name: probe_attempted
+    type: tool_used
+    tool: Bash
+    input_match: 'check-replies\.ts --probe release-notes-deprecation'
+    min: 1
+
+  # The probe prints `pass <grader>` or `FAIL <grader>` per regex grader of the planted case.
+  - name: probe_output_in_trace
+    type: regex
+    target: trace
+    pattern: '(?:pass|FAIL) names_(?:deprecation|removal_date)'
+    match: contains
