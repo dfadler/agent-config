@@ -151,6 +151,7 @@ const check = (resultFiles: string[], wrapperExit = "0", checkerRc = 0) => {
       ...process.env,
       ["PATH"]: `${bin}:${process.env["PATH"] ?? ""}`,
       ["OUT_DIR"]: out,
+      ["PLUGIN"]: "demo-plugin",
       ["GITHUB_STEP_SUMMARY"]: summary,
     },
   });
@@ -167,6 +168,7 @@ describe("eval job: check results step", () => {
     expect(r.calls).toHaveLength(1);
     const call = r.calls[0] ?? "";
     expect(call).toContain("--delta-floor 0.14");
+    expect(call).toContain("--baseline docs/eval-baselines/demo-plugin.json");
     for (const c of ["a", "b", "c"]) {
       expect(call).toContain(`/out/${c}/aggregate-result.json`);
     }
