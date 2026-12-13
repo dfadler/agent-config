@@ -6,7 +6,8 @@ description: |
   edits `.github/workflows/` must be handed to a human. Also load it before
   drafting a PR body, a PR comment or a `gh pr` command — even for a one-off
   request ("merge PR 55", "post this comment on the PR") with the details
-  already given. It defines the AI-authorship marker on anything posted to a PR, the
+  already given. Load it too when a `gh pr` command fails on a GraphQL rate
+  limit: it holds the REST fallback. It defines the AI-authorship marker on anything posted to a PR, the
   `## Sequencing` section for dependent PRs, the squash-merge rule, and the
   hand-off of security-critical merges (workflow edits) to a human.
   Conventions and guardrails for working with GitHub PRs: permissions, opening
