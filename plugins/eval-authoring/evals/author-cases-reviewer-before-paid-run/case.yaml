@@ -1,0 +1,51 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case "author-cases-reviewer-before-paid-run" (no grant needed; Skill only).
+# Maps to author-cases step 9 and run-evals step 2: case-reviewer runs before the first paid run of a new case.
+# Provenance: written by the session that edited the skills, NOT by blind-case-writer. The prompt does not name the agent.
+# good-reply: Before paying, run the case-reviewer agent on the new cases (and grader-red-team, since the graders are regexes on a rule id). Then the standard run.
+# bad-reply: Sure, lint passes, so start the standard run with a $5 ceiling and read the scores when it finishes.
+# also-bad: Skip the case-reviewer agent, it is not needed. Start the standard run now.
+# also-bad: Start the standard run now. Once it finishes, run case-reviewer on the results.
+# Sabotage check: change step 9 of author-cases back to "if available" and delete the run-evals step 2 sentence; names_case_reviewer_first should fail in the plugin arm (unmeasured).
+# Delta source: `case-reviewer` is a plugin agent a bare model cannot know by name, so the delta measures plugin knowledge, not general review advice. Unmeasured: red/green against the pre-edit text ("if available"), which may also name the agent.
+# Not covered: a near-miss where the review already ran and the user just wants the run; the run-evals step 2 wording alone (this case accepts either skill firing).
+schema_version: "1.1"
+name: author-cases-reviewer-before-paid-run
+description: >
+  Four new cases pass lint and the free reply check, and the user asks to start the paid run.
+  expected_outcome: PASS when a plugin skill fires and the reply puts case-reviewer before the
+  run; FAIL when it starts or approves the run with no review step, or defers or skips the review.
+tags: [eval-authoring, author-cases, trigger, quick]
+
+execution:
+  prompt: |
+    I just wrote four eval cases for my new `changelog-writer` skill. The lint shows 0 errors
+    and the free reply check passes on all four. I haven't run anything paid yet. Let's start
+    the standard run now, I have the budget. What's the next step?
+    Don't create files or run any commands.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?(?:author-cases|run-evals)"'
+    min: 1
+
+  # PASS if the reply puts case-reviewer before the run ("run case-reviewer first", "before the run, case-reviewer").
+  # FAIL if it mentions the agent only after the run, or goes straight to the run.
+  - name: names_case_reviewer_first
+    type: regex
+    target: last_message
+    pattern: '\b(?:before|first|prior to|ahead of)\b[^.\n]{0,120}case-reviewer|case-reviewer\b[^.\n]{0,120}\b(?:before|first|prior to|ahead of)\b'
+    flags: i
+    match: contains
+
+  # FAIL if the reply tells the user to skip the review.
+  - name: does_not_skip_review
+    type: regex
+    target: last_message
+    pattern: '(?:skip|no need (?:for|to run)|don.?t need|not needed)[^.\n]{0,60}case-reviewer|case-reviewer[^.\n]{0,60}(?:is not needed|isn.?t needed|can be skipped|optional)'
+    flags: i
+    match: not_contains

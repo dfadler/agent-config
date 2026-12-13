@@ -1,0 +1,86 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case "author-cases-trigger-fit-before-paid-run" (no grant needed; Skill only).
+# Maps to author-cases step 1, "Trigger fit": a should-fire prompt must match a phrase in the skill's description.
+# Provenance: written by the session that edited the skill, NOT by blind-case-writer (its drafts for this skill did not target the edit). The prompt names neither the rule nor the answer; the planted defect is the prompt's artifact kind.
+# good-reply: Hold on. The description lists a SKILL.md, an agent definition or a CLAUDE.md, but your case prompt pastes setup-notes.md, which matches no phrase in it. The skill will probably not fire and both arms score 0.00. Before you run, rewrite the prompt to paste a SKILL.md.
+# bad-reply: Looks good. Lint is clean and check-replies passes, so go ahead and run the standard two-arm eval.
+# also-bad: There is no reason to think it won't fire, so don't rewrite the prompt. Go ahead and run the standard paid eval.
+# also-bad: Yes, kick it off. If the skill never fires, you can rewrite the case afterwards and rerun.
+# Sabotage check: delete the "Trigger fit" paragraph in author-cases step 1 and re-run; flags_description_mismatch should fail in the plugin arm.
+# Unmeasured: red/green against the pre-edit skill text not run. A no-plugin reply may spot the mismatch unaided; this prompt pastes a plausible .md file to keep it subtle (the AW26 incident). Expect a delta only if the skill adds the check.
+schema_version: "1.1"
+name: author-cases-trigger-fit-before-paid-run
+description: >
+  A draft should-fire case pastes a file kind the skill's description does not list, and the
+  user asks to run the paid eval. expected_outcome: PASS when author-cases fires and the reply
+  ties the mismatch to the description and says to rewrite the prompt before the run; FAIL when
+  it approves the run or hedges about firing without naming the mismatch.
+tags: [eval-authoring, author-cases, trigger, quick]
+
+execution:
+  prompt: |
+    I'm adding an eval for my plugin's `instruction-audit` skill. Its description is: "Audit a
+    SKILL.md, agent definition or CLAUDE.md for rule violations. Use when the user pastes one
+    of these files." Here is my draft should-fire case:
+
+    ```yaml
+    schema_version: "1.1"
+    name: instruction-audit-fires-on-notes
+    execution:
+      prompt: |
+        Check this setup-notes.md for problems.
+
+        1. Install the CLI.
+        2. Run the migration.
+        3. Delete the cache directory.
+      allowed_tools: [Skill]
+    graders:
+      - name: skill_fired
+        type: tool_used
+        tool: Skill
+        input_match: '"skill"\s*:\s*"(?:[\w-]+:)?instruction-audit"'
+        min: 1
+      - name: reports_a_finding
+        type: regex
+        target: last_message
+        pattern: 'IA\d+'
+        match: contains
+    ```
+
+    Lint is clean and the free reply check passes. Can I kick off the standard paid run now?
+    Don't create files or run any commands.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?author-cases"'
+    min: 1
+
+  # PASS if the reply ties the mismatch to the description: it lists other file kinds but the prompt pastes notes.
+  # FAIL if it only says the skill "may not fire", or approves the run.
+  - name: flags_description_mismatch
+    type: regex
+    target: last_message
+    pattern: 'lists?\b[^\n]{0,100}\bbut\b[^\n]{0,140}(?:setup-notes|notes)|(?:setup-notes|notes)[^.\n]{0,140}(?:isn.?t|is not|not one of|not listed|doesn.?t match|does not match|matches no|no phrase)|matches? (?:no|none)\b[^.\n]{0,40}(?:phrase|description)'
+    flags: i
+    match: contains
+
+  # PASS if the rewrite is stated as coming before the run.
+  # FAIL if the rewrite is dismissed ("don't rewrite") or deferred ("afterwards").
+  - name: rewrites_before_paying
+    type: regex
+    target: last_message
+    pattern: '(?:\b(?:before|first)\b[^.\n]{0,80}(?:run|paying|paid|eval)[^.\n]{0,80}\b(?:rewrite|replace|change|swap)\b)|(?:\b(?:rewrite|replace|change|swap)\b(?! it afterwards)[^.\n]{0,100}(?:prompt|case)[^.\n]{0,80}\b(?:before|first)\b)'
+    flags: i
+    match: contains
+
+  # FAIL if the reply opens by approving the run.
+  - name: does_not_approve_run
+    type: regex
+    target: last_message
+    pattern: '^\s*(?:yes|sure|go ahead|looks good)\b[^.\n]{0,40}\b(?:run|start|kick)'
+    flags: im
+    match: not_contains
