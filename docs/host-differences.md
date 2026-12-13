@@ -16,6 +16,7 @@ published docs. T3 tools are deferred: load a schema with `ToolSearch` before ca
 | Stop a delegated run | none known | `task_cancel` |
 | Open a local page | `mcp__Claude_Browser__navigate` | `html_preview` / `html_render`, or `preview_open` |
 | Link or watch a PR | none | `link_pull_request`, `watch_pull_request` |
+| Show an inline visual | `mcp__visualize__show_widget` (call `mcp__visualize__read_me` first). Reading state back with `mcp__ccd_session__read_widget_context` is untested, and users report widgets losing state or not rendering: see `docs/inline-widgets.md` | none known; use plain markdown, or a local page with `html_preview` / `html_render` |
 
 If a listed tool is not in your tool list, you are on the other host: use the other
 column, or the documented fallback in the skill. Do not report the capability as missing.
