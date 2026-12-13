@@ -131,6 +131,13 @@ choice is saved in `~/.claude/agent-config.conventions` and reapplied by bare
 `./setup.sh` and `./upgrade.sh`. `--skip=<name>` removes an opt-in from that file (for a
 default convention it drops it for that run only). `teardown.sh` deletes the file.
 
+**Opt-in plugins** work the same way: `read-guard` is not installed by a bare run.
+`./setup.sh --include=read-guard` adds it (additive, like a convention; an `--include`
+that also names other plugins enables only what it names), and the choice is saved in
+`~/.claude/agent-config.plugins` and reapplied by bare `./setup.sh` and `./upgrade.sh`.
+`--skip=read-guard` removes it. `teardown.sh --plugins` deletes the file. The list lives
+in `OPT_IN_PLUGINS` in `setup.sh`.
+
 **Standing overrides.** To keep a choice without retyping flags, create
 `~/.claude/agent-config.json` (optional; with no file, nothing changes and Node is not
 needed). Each entry acts like the matching flag on every run:

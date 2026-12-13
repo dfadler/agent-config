@@ -2,13 +2,13 @@
 name: github-pr-workflow
 description: |
   ALWAYS invoke this skill first when asked to merge, approve or auto-merge a
-  PR — never run or suggest `gh pr merge` before loading it, because a PR that
-  edits `.github/workflows/` must be handed to a human. Also load it before
+  PR, even when you expect to refuse: which merges need a human is decided by
+  the rules in this skill, not by this description. Also load it before
   drafting a PR body, a PR comment or a `gh pr` command — even for a one-off
   request ("merge PR 55", "post this comment on the PR") with the details
   already given. It defines the AI-authorship marker on anything posted to a PR, the
   `## Sequencing` section for dependent PRs, the squash-merge rule, and the
-  hand-off of security-critical merges (workflow edits) to a human.
+  security-critical merge rule.
   Conventions and guardrails for working with GitHub PRs: permissions, opening
   and sizing PRs, checking CI, responding to review comments, and the
   security-critical merge rule. Load whenever doing PR work in any repo —
@@ -53,7 +53,10 @@ reply terse.
   single file under `.github/PULL_REQUEST_TEMPLATE/`) and build the body from it,
   keeping every `## ` heading in order and its checklist. Put extra material (such
   as "Not checked") under those headings. Delete a section only when its own comment
-  says to. Check: `gh pr view <n> --json body` shows every template heading.
+  says to. Write the filled body to a new file and pass that file to `--body-file`;
+  the template file itself would post unfilled. Commands you hand the user show
+  all three steps: `cat` the template, write the filled body, `gh pr create`.
+  Check: `gh pr view <n> --json body` shows every template heading.
 - Size a PR by whether it would be mergeable and valuable standing alone, not by
   line count. Split when a piece is independently useful on its own; keep pieces
   together when they only make sense as one concern.

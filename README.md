@@ -22,11 +22,13 @@ automatically, with no per-project copy to keep in sync.
   manifest `name`, which is what makes skills resolve as `<plugin-name>:<skill>`.
   - `accessibility-skills/` — WCAG 2.2 code review for web markup and CSS, graded
     with an evidence-basis/severity system.
-  - `ask-form/` — ask several questions at once as a local HTML form (radio,
-    checkboxes, dropdown, text, textarea); a Copy button returns the answers as one
-    block to paste into chat.
+  - `ask-form/` — ask several questions at once as a form: inline in chat where the
+    host has a widget tool, otherwise a local HTML page whose Copy button returns the
+    answers as one block to paste into chat.
   - `detached-terminal/` — run and drive an interactive terminal (TUI, REPL,
     alternate-screen app) on a headless PTY without stealing focus. Requires `pyte`.
+  - `inline-widgets/` — add or audit inline-widget output in skills, with a text
+    fallback. The opt-in `inline-widgets` convention covers widget use in chat.
   - `docker/` — Dockerfile and Compose rules cited to docs.docker.com, a read-only
     diagnosis order for failing builds and containers, which `docker` commands need a
     go-ahead or must be handed back (prune, `down -v`).

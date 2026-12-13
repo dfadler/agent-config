@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "ask-form",
-  "version": "1.0.0",
-  "description": "Ask the user several questions at once in a local HTML form (single choice, multi choice, list, text, textarea) and get the answers back as one pasted block.",
+  "version": "1.1.0",
+  "description": "Ask the user several questions at once in a form (single choice, multi choice, list, text, textarea): inline in chat where the host has a widget tool, otherwise a local HTML page.",
   "author": {
     "name": "Dustin Fadler",
     "url": "https://github.com/dfadler"

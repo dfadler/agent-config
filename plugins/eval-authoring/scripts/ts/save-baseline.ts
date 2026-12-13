@@ -28,7 +28,8 @@ and per-case with/without scores. Reads results only; runs nothing, costs nothin
   --plugin NAME The plugin measured; needed when the result lists several loaded
                 plugins and there is no run-evals-summary.json to name it.
 
-Refuses a run that is partial, errored, silent-zero or implausible: such numbers
+Refuses a run that is partial, errored, silent-zero or implausible, or whose model
+or judge model is not a full claude- id (a bare alias drifts): such numbers
 are not a baseline. Exit 0 written, 1 refused, 2 usage.
 `;
 
@@ -127,6 +128,11 @@ export const buildBaseline = (
   });
   reasons.push(...everyRunZeroReasons(docs.flatMap((d) => (d === undefined ? [] : [d]))));
   const first = metas[0];
+  // A hand-run `--model sonnet` records the bare alias, which drifts silently.
+  const aliases = new Set(metas.flatMap((m) => [m.model, m.judgeModel]).filter((id) => !id?.startsWith("claude-")));
+  if (aliases.size > 0) {
+    reasons.push(`model or judge model is not a full claude- id (${[...aliases].join(", ")}); rerun with run-evals.ts, which resolves the alias`);
+  }
   if (first !== undefined && metas.some((m) => !sameMeta(first, m))) {
     reasons.push("results disagree on plugin, version, model or judge model");
   }
