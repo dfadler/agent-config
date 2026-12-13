@@ -17,9 +17,10 @@ for worktree-core, second-brain, gha-ci-audit and the mattpocock skills.
 
 ## Summary
 
-- **Adopt nothing wholesale.** About 14 small ports, 3 worth a design call, the rest ignore.
-- **`unslop` is already ported.** `plugins/unslop` ([#1055](https://github.com/dfadler/agent-config/pull/1055)) keeps the upstream rule ids and adds a contract, a
-  check-only mode and five eval cases.
+- **Adopt nothing wholesale.** 15 small ports (table below); the rest ignore.
+- **`unslop` is already ported.** `plugins/unslop` ([#1055](https://github.com/dfadler/agent-config/pull/1055)) keeps the upstream rule ids and adds a contract and a
+  check-only mode. [#1149](https://github.com/dfadler/agent-config/pull/1149) (merged
+  2026-12-13) added rules U34 to U39 from `humanizer` and brought it to 13 eval cases.
 - **Install vs port: port the pieces we want.** pstack installs in Claude Code
   (`/plugin marketplace add cursor/plugins`) and ships an adapter, so installing is
   possible. It would add about 60 skills for a handful that fill a gap (see the last section).
@@ -31,10 +32,10 @@ for worktree-core, second-brain, gha-ci-audit and the mattpocock skills.
 
 | # | Port | From | Into | Gain |
 | --- | --- | --- | --- | --- |
-| 1 | Docs and PR-text standard | `technical-writing` | new skill, `unslop` keeps slop patterns, `github-pr-workflow` keeps PR structure | Fills the one real writing gap: `agent-writing` excludes docs prose |
+| 1 | Docs and PR-text standard | `technical-writing` | new skill, `unslop` keeps slop patterns, `github-pr-workflow` keeps PR structure | Fills the one real writing gap: `agent-writing` excludes docs prose. Narrower now: `github-pr-workflow` has a short-PR-body rule (#1164), so scope it to docs prose and sentence style |
 | 2 | Typed modeling rules (discriminated unions, brands via guard, `never` exhaustiveness, `satisfies`) | `typescript-best-practices` | `typescript-conventions` | We cover `as` and `!` only; needs eval cases |
 | 3 | Run-twice and write-temp-then-rename | `principle-make-operations-idempotent` | `shell-script-hygiene` | Install and hook scripts are common here |
-| 4 | Evidence check before reporting a number | `principle-explain-the-number`, `benchmark-checklist` | `diagnose-scores` or `run-evals` PR-line section | Standard check before an eval or Stryker number lands in a PR |
+| 4 | Evidence check before reporting a number | `principle-explain-the-number`, `benchmark-checklist` | `diagnose-scores` or `run-evals` PR-line section | Standard check before an eval or Stryker number lands in a PR. Partly covered since #1169 and `run-evals` (a cached baseline counts as one earlier sample); not re-diffed |
 | 5 | Proof-by-run filter, "no findings is valid" | `interrogate` | `adversarial-reviewer` | Fewer false positives. Needs a call: the reviewer is read-only today |
 | 6 | Blast-radius of a diff, with a confidence ladder | `blast-radius` | small skill or reviewer mode | Impact analysis is a distinct job from review; no Cursor dependency |
 | 7 | "Missing evidence is a gap, not a pass; respawn once" | `swarm` | `fan-out` Merge and Failures | `fan-out` only retries failed children |
@@ -62,9 +63,9 @@ for worktree-core, second-brain, gha-ci-audit and the mattpocock skills.
 | `poteto-help` | `steering-mechanisms.md` | "Close calls" list is a good help-skill model | All about pstack | Ignore |
 | `ketchup`, `ketchup-video` | desktop `wrap_up` | Decision list with pick, risk, evidence | Needs renderers and per-user setup | Ignore |
 
-Also found: `humanizer` (outside the repo, `~/.agents/skills/`, 29 KB) overlaps
-`plugins/unslop` heavily and is not managed here. Owner call: leave it or fold its rules
-into `unslop` by id.
+Also found: `humanizer` (outside the repo, `~/.agents/skills/`, 29 KB) overlapped
+`plugins/unslop` heavily. Resolved in #1149: `unslop` absorbed its patterns, the repo does
+not recommend it, and `./doctor.sh` reports a leftover copy without deleting it.
 
 ## Principles (24)
 
@@ -138,7 +139,7 @@ the two root-cause points in #15 are new. Keep `ponytail`.
 - **A host adapter doc** (`docs/harness/claude-code.md`) mapping Cursor names to Claude
   Code ones. `docs/host-differences.md` is our narrower version. Useful only if we ship a
   skill for two hosts.
-- **Stable rule ids cited across skills.** We already do this (`AW01-AW24`, `U3-U33`).
+- **Stable rule ids cited across skills.** We already do this (`AW01-AW26`, `U3-U39`).
 - **No evals seen** in pstack. This repo has more here.
 
 ## Install or port?
@@ -165,3 +166,7 @@ Remaining reasons to port instead of install:
 ## Follow-ups
 
 None filed. The ranked table is the candidate list; the owner picks which become issues.
+
+Length: this doc is about 170 lines, over the short-doc rule from #1164 (summary plus a
+link, full notes in an issue comment on #907). Moving the per-skill tables to that
+comment is not done; it needs the owner's go-ahead to post.
