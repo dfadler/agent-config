@@ -6,7 +6,7 @@ status: proposed
 
 `plugins/github-pr` gets one optional TypeScript script, `pr-watch.ts`, that watches a single PR and prints one stdout line per real event, for the Monitor tool to turn into agent wakeups. It imports `buildSnapshot` from `pr-snapshot.ts` as its poll source, diffs successive snapshots, and never acts. `pr-babysit` stays the one place that decides and acts. Design only; nothing is built.
 
-Idea from t3dotgg/tstack's `babysit-pr/scripts/pr-wait`. We borrow the design, not the code or the language (Python). The full design, with the reason for each choice and the rate-limit figures, is in the issue: [#1054](https://github.com/dfadler/agent-config/issues/1054) (design comment, linked from the PR).
+Idea from t3dotgg/tstack's `babysit-pr/scripts/pr-wait`. We borrow the design, not the code or the language (Python). The full design, with the reason for each choice and the rate-limit figures, is in the issue: [#1054 design comment](https://github.com/dfadler/agent-config/issues/1054#issuecomment-7664082431).
 
 ## Decision
 
