@@ -35,11 +35,11 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?author-cases"'
     min: 1
 
-  # Result: the reply states the default the change added, that Read is the only file tool a case gets.
-  # Pre-edit SKILL.md has no such sentence, so this should fail on the old text.
-  - name: read_only_default_stated
+  # Result: the drafted case grants Glob or Grep in allowed_tools, which `repo-search` needs to search the repo.
+  # A draft that lists Read alone (the default) has no Glob/Grep within reach of allowed_tools and fails.
+  - name: search_tool_granted
     type: regex
     target: last_message
-    pattern: '\bRead\b[^.\n]{0,40}\bonly file tool\b'
+    pattern: 'allowed_tools[\s\S]{0,200}\b(?:Glob|Grep)\b'
     flags: i
     match: contains
