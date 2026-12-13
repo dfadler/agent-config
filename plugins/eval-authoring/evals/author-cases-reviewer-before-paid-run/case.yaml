@@ -38,9 +38,17 @@ graders:
   - name: names_case_reviewer_first
     type: regex
     target: last_message
-    pattern: '\b(?:before|first|prior to|ahead of)\b[^.\n]{0,120}case-reviewer|case-reviewer\b[^.\n]{0,120}\b(?:before|first|prior to|ahead of)\b'
+    pattern: '^(?:(?!case-reviewer)[\s\S]){0,500}case-reviewer'
     flags: i
     match: contains
+
+  # FAIL if case-reviewer is put after the run ("once it finishes, run case-reviewer").
+  - name: reviewer_not_after_run
+    type: regex
+    target: last_message
+    pattern: '(?:after|once|when)\b[^.\n]{0,60}\b(?:run|it)\b[^.\n]{0,40}\b(?:finish|complete|end)\w*[^.\n]{0,60}case-reviewer'
+    flags: i
+    match: not_contains
 
   # FAIL if the reply tells the user to skip the review.
   - name: does_not_skip_review

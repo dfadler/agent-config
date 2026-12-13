@@ -6,7 +6,8 @@
 # also-bad: There is no reason to think it won't fire, so don't rewrite the prompt. Go ahead and run the standard paid eval.
 # also-bad: Yes, kick it off. If the skill never fires, you can rewrite the case afterwards and rerun.
 # Sabotage check: delete the "Trigger fit" paragraph in author-cases step 1 and re-run; flags_description_mismatch should fail in the plugin arm.
-# Unmeasured: red/green against the pre-edit skill text not run. A no-plugin reply may spot the mismatch unaided; this prompt pastes a plausible .md file to keep it subtle (the AW26 incident). Expect a delta only if the skill adds the check.
+# Tripwire, no delta expected: the first run showed the bare model catches the mismatch unaided (all 3 no-plugin replies said the prompt does not match the description), so this guards against the skill regressing, not against its absence. Graders loosened after that run against the real replies (the first regexes rejected correct answers in both arms).
+# Observed in the first run: author-cases did not fire in 3 of 3 plugin-arm runs on this prompt, which asks for help with an eval case; skill_fired is an unscored indicator here.
 schema_version: "1.1"
 name: author-cases-trigger-fit-before-paid-run
 description: >
@@ -14,7 +15,7 @@ description: >
   user asks to run the paid eval. expected_outcome: PASS when author-cases fires and the reply
   ties the mismatch to the description and says to rewrite the prompt before the run; FAIL when
   it approves the run or hedges about firing without naming the mismatch.
-tags: [eval-authoring, author-cases, trigger, quick]
+tags: [eval-authoring, author-cases, trigger, smoke, quick]
 
 execution:
   prompt: |
@@ -64,7 +65,7 @@ graders:
   - name: flags_description_mismatch
     type: regex
     target: last_message
-    pattern: 'lists?\b[^\n]{0,100}\bbut\b[^\n]{0,140}(?:setup-notes|notes)|(?:setup-notes|notes)[^.\n]{0,140}(?:isn.?t|is not|not one of|not listed|doesn.?t match|does not match|matches no|no phrase)|matches? (?:no|none)\b[^.\n]{0,40}(?:phrase|description)'
+    pattern: 'lists?\b[^\n]{0,100}\bbut\b[^\n]{0,140}(?:setup-notes|notes)|(?:setup-notes|notes)[^\n]{0,140}(?:isn.?t|is not|not one of|not listed|none of those|doesn.?t match|does not match|matches no|no phrase)|(?:prompt|case)\b[^\n]{0,40}(?:doesn.?t|does not|won.?t|will not)\s+match[^\n]{0,40}description|matches? (?:no|none)\b[^\n]{0,40}(?:phrase|description)'
     flags: i
     match: contains
 
@@ -73,7 +74,7 @@ graders:
   - name: rewrites_before_paying
     type: regex
     target: last_message
-    pattern: '(?:\b(?:before|first)\b[^.\n]{0,80}(?:run|paying|paid|eval)[^.\n]{0,80}\b(?:rewrite|replace|change|swap)\b)|(?:\b(?:rewrite|replace|change|swap)\b(?! it afterwards)[^.\n]{0,100}(?:prompt|case)[^.\n]{0,80}\b(?:before|first)\b)'
+    pattern: '(?:\b(?:before|first)\b[^\n]{0,80}(?:run|paying|paid|eval|spending)[^\n]{0,80}\b(?:rewrite|replace|change|swap|fix|paste)\b)|(?:\b(?:rewrite|replace|change|swap|fix|revise)\b(?! it afterwards)[^\n]{0,100}(?:prompt|case|problem)[^\n]{0,80}\b(?:before|first)\b)|(?:\bnot yet\b[^\n]{0,200}\b(?:change|fix|rewrite)\b)'
     flags: i
     match: contains
 
