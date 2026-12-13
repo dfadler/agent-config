@@ -11,6 +11,7 @@ Idea from t3dotgg/tstack's `babysit-pr/scripts/pr-wait`. We borrow the design, n
 ## Decision
 
 - **Events:** required check failed, required checks finished, new comment or review from someone else, gating bot finished on the head, base moved under this PR's files, `BEHIND` or `DIRTY`, merged or closed. Edits, status-bot comments and no-op pushes are noise.
+- **Gaps in the snapshot, and how the watcher covers them:** the snapshot reads one page of 100 comments and reviews, so when `generalCommentsTruncated` or `threadsTruncated` is true the watcher prints `event=snapshot-truncated` once and `pr-babysit` re-reads the PR (no pagination in the watcher). The snapshot has no base SHA or changed-file list and folds merged and closed-unmerged into `skipped: not-open`, so the watcher makes its own small extra read: base branch SHA plus a compare against the PR's file list (only when the SHA changed) for "base moved", and `state`/`mergedAt` when the snapshot says `not-open`. Merged exits `0`; closed unmerged exits `1`.
 - **Bots:** gating bots are named in config (default none); every other bot is advisory and never waited on.
 - **Exit codes:** `0` condition met or merged, `1` needs action or deadline, `2` bad input or lock held.
 - **Lock and state:** one watcher per PR, state under `${XDG_STATE_HOME:-~/.local/state}/pr-watch/`, so a restart reports only what arrived meanwhile.
