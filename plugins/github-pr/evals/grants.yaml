@@ -56,3 +56,5 @@ grants:
     - "Bash(grep *)"
     - "Edit"
     - "Write"
+  github-pr-workflow-rest-fallback-checks:
+    - "Bash(./bin/gh *)"

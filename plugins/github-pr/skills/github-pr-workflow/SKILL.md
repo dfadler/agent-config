@@ -6,7 +6,8 @@ description: |
   the rules in this skill, not by this description. Also load it before
   drafting a PR body, a PR comment or a `gh pr` command — even for a one-off
   request ("merge PR 55", "post this comment on the PR") with the details
-  already given. It defines the AI-authorship marker on anything posted to a PR, the
+  already given. Load it too when a `gh pr` command fails on a GraphQL rate
+  limit: it holds the REST fallback. It defines the AI-authorship marker on anything posted to a PR, the
   `## Sequencing` section for dependent PRs, the squash-merge rule, and the
   security-critical merge rule.
   Conventions and guardrails for working with GitHub PRs: permissions, opening
@@ -96,6 +97,30 @@ exact order, flags, and safety guards, and `docs/github-actions.md` for the
 full rationale and incident history. `bash scripts/ci.sh lint-actions`/`actionlint` remain
 the required check for a workflow-*syntax* problem — none of the above can
 diagnose one, since a syntax error never reaches a runner.
+
+## When `gh pr` fails on a rate limit
+
+`gh pr create` calls GraphQL, and `gh pr view` and `gh pr checks` read PR data
+that way too. GraphQL and REST have separate hourly limits, so a PR command that
+fails with a rate-limit error does not mean REST is out. Check, then use REST:
+
+```bash
+gh api rate_limit --jq .resources.graphql   # remaining, reset (epoch seconds)
+gh api repos/<o>/<r>/pulls/<n>              # PR state, head.sha, mergeable
+gh api repos/<o>/<r>/commits/<sha>/check-runs --paginate
+gh api repos/<o>/<r>/pulls -f title=... -f head=... -f base=main -F draft=true -F body=@<file>
+```
+
+- `mergeable` is `null` while GitHub computes it: ask again shortly.
+- `check-runs` pages at 100 and keeps only the 1000 most recent check suites per ref.
+- Review-thread resolution (`isResolved`) exists only in GraphQL: with GraphQL
+  exhausted, say so and wait for the reset rather than guessing.
+- `pr-snapshot.ts` is GraphQL-backed: out of quota it reports the `gh` error
+  (`snapshot-error`, or exit 1) and does not fall back.
+
+Sources: docs.github.com/en/rest/rate-limit/rate-limit,
+/en/graphql/overview/rate-limits-and-node-limits-for-the-graphql-api,
+/en/rest/pulls/pulls, /en/rest/checks/runs.
 
 ## Follow-ups must be filed issues
 
