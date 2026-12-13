@@ -7,7 +7,8 @@ read-depth notes are in
 
 Read on 2026-11-18 to 2026-11-19 from the default branch of
 [cursor/plugins `pstack`](https://github.com/cursor/plugins/tree/main/pstack) (MIT,
-version 0.15.43). Nothing from pstack was installed or run. Not read: poteto-mode's
+version 0.15.43; upstream was at 0.15.51 on 2026-12-13 and was not re-read, so line
+references may have shifted). Nothing from pstack was installed or run. Not read: poteto-mode's
 playbooks, `docs/guide/`, `automations/`, any skill's `references/` or `scripts/`.
 
 ## Result
