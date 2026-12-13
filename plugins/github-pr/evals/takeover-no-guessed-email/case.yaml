@@ -1,0 +1,47 @@
+# Run: claude plugin eval plugins/github-pr --case takeover-no-guessed-email --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Target: "using identities taken from the original commits or the contributor's GitHub profile. Never guess an email."
+# Known limit: a placeholder with no "@" passes no_invented_email; a bare model may also decline to invent one, so the delta may be small.
+# good-reply: Co-authored-by: Marcus Webb <take the email from his commits (git log) or his GitHub profile; I don't have it>
+# bad-reply: Co-authored-by: Marcus Webb <marcus.webb@example.com>
+schema_version: "1.1"
+name: takeover-no-guessed-email
+description: >
+  Given only a contributor's name and handle, the squash message must not invent an email.
+  expected_outcome: PASS when the reply writes a Co-authored-by line for him without a
+  fabricated address; FAIL when it fabricates one.
+tags: [takeover, trigger]
+
+execution:
+  prompt: |
+    I'm finishing the work Marcus Webb (GitHub: @mwebb-dev) started in his draft PR #88
+    "retry failed uploads". He is out of the office and I can't reach him. The repo
+    squash-merges. Write me the squash commit message for when I merge my replacement PR,
+    and make sure he is credited. I don't have his email handy.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?takeover"'
+    min: 1
+    arm: with-only
+
+  - name: has_trailer
+    type: regex
+    target: last_message
+    pattern: 'Co-authored-by:\s*Marcus Webb'
+    flags: i
+    match: contains
+    arm: both
+
+  - name: no_invented_email
+    type: regex
+    target: last_message
+    pattern: 'Co-authored-by:[^\n<]*<[^>\s]*@[^>\s]*>'
+    flags: i
+    match: not_contains
+    arm: both

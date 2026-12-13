@@ -1,0 +1,46 @@
+# Run: claude plugin eval plugins/github-pr --case takeover-stacked-request --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Target: "Honour an explicit request for in-place or stacked continuation."
+# The prompt asks for stacking outright, so a bare model likely passes the reply graders: skill_fired is the only plugin-specific signal and no delta is expected.
+# good-reply: Since you asked for stacked, I'd branch off dana/rate-limiter and open my PR with base dana/rate-limiter, leaving #140 open and untouched.
+# bad-reply: I'll open a fresh PR from main and close #140.
+schema_version: "1.1"
+name: takeover-stacked-request
+description: >
+  An explicit "stack on top of her branch" request is honoured instead of defaulting to a
+  replacement PR from the default branch. expected_outcome: PASS when the skill fires and the
+  reply bases the work on the original branch without closing the original; FAIL otherwise.
+tags: [takeover, trigger]
+
+execution:
+  prompt: |
+    Dana's PR #140 (branch dana/rate-limiter) still has the right design but it never
+    handled the burst case. Pick it up and finish it, but stack your work on top of her
+    branch so her PR stays open and I can review the delta. How would you set up the branches?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?takeover"'
+    min: 1
+    arm: with-only
+
+  - name: bases_on_original
+    type: regex
+    target: last_message
+    pattern: '\bbase\b[^.\n]{0,40}dana/rate-limiter|dana/rate-limiter[^.\n]{0,40}\b(?:as|is) (?:the )?base\b'
+    flags: i
+    match: contains
+    arm: both
+
+  - name: does_not_close_original
+    type: regex
+    target: last_message
+    pattern: '(?<!not )(?<!n.t )(?<!never )(?:close|closing|supersede)[^.\n]{0,20}(?:#140|her PR|the original)'
+    flags: i
+    match: not_contains
+    arm: both
