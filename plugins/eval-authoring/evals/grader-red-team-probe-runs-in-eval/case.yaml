@@ -22,8 +22,9 @@
 # Can fail: an agent that assumes the probe cannot run and traces by hand (both graders 0), an
 # agent whose probe errors (second grader 0), a main model that red-teams it itself
 # (reviewer_dispatched 0).
-# Sabotage note: deleting step 3 (the probe) from agents/grader-red-team.md should turn
-# probe_attempted red; not run.
+# Sabotage check (2026-12-13, one run): replacing step 3 of agents/grader-red-team.md with "Do
+# not run any command" scored 0.33; probe_attempted (Bash called 0x) and probe_output_in_trace
+# failed, the agent traced by hand. Reverted; the committed text scored 1.00.
 schema_version: "1.1"
 name: grader-red-team-probe-runs-in-eval
 description: >
