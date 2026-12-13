@@ -60,7 +60,11 @@ blind-case-writer agent, second bullet), then stop.
    plugin does, not from a summary of it. Start each case from a real failing transcript
    (a session where the plugin misbehaved or was missed) when one exists; invented
    prompts come second. With no failing transcript to hand, use the
-   [mine-cases](../mine-cases/SKILL.md) skill (past sessions, merged PR history).
+   [mine-cases](../mine-cases/SKILL.md) skill (past sessions, merged PR history). A case file
+   is committed to a public repo: when the failure comes from a real excerpt or transcript,
+   paraphrase it into a fresh prompt, keep its emails, home paths, names and tokens out of the
+   case and its graders, say in your reply that you paraphrased, and apply "Redaction first" in
+   mine-cases before showing the draft.
 2. **Generate or start blank.** `claude plugin eval init` proposes prompts and graders,
    trials them and writes the files, but it is interactive and needs a logged-in shell:
    ask the user to run it, then review what it wrote. `claude plugin eval init --bare
