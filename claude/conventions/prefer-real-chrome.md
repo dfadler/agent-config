@@ -18,6 +18,11 @@ Playwright launches a clean browser profile. It does not carry the user's
 logins or extensions, so for a logged-in site either ask the user to supply a
 `storageState` file or ask them to do the step themselves.
 
+Exception: performance traces and heap analysis, which Playwright does not cover.
+Upstream's `chrome-devtools-mcp` plugin offers them, but it is optional, untested
+with the Easy CLI gateway, and a pinned `npx` fetch that needs a yes per run. See
+`docs/chrome-devtools-mcp-research.md` before installing.
+
 Do not use the desktop app's built-in Browser pane (`mcp__Claude_Browser__*`)
 for these tasks either.
 
