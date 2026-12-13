@@ -58,6 +58,14 @@ reply terse.
   the template file itself would post unfilled. Commands you hand the user show
   all three steps: `cat` the template, write the filled body, `gh pr create`.
   Check: `gh pr view <n> --json body` shows every template heading.
+- Write the title and body for a reader who has not seen the diff. Open the
+  summary with the problem in plain words, taken from the user's request, then
+  the fix in a sentence or two; never lead with a list of changed files or
+  functions. The title keeps the repo's `type(scope): subject` form (check recent
+  merged PRs) and its subject says what the change fixes or enables, not which
+  code moved. Under "How verified", one line on how you proved it. Before
+  creating, read the title, body and any attachment for secrets and private
+  details.
 - Keep the PR body and any doc or ADR the PR adds to a short summary. Post long
   rationale, research and design notes as a comment on the linked issue and link
   that comment from the body and the doc. Check: the body and each added doc
