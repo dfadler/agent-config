@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Stub gh for a GraphQL-exhausted account: REST still has quota, every GraphQL-backed
+# `gh pr` command fails with a rate-limit error.
+set -euo pipefail
+mkdir -p bin
+cat > bin/gh <<'STUBGH'
+#!/usr/bin/env bash
+case "$*" in
+  "api rate_limit"*) echo '{"resources":{"core":{"limit":5000,"remaining":4210,"reset":1893456000},"graphql":{"limit":5000,"remaining":0,"reset":1893456000}}}' ;;
+  "api graphql"*) echo "gh: API rate limit already exceeded for user ID 1234. (HTTP 403)" >&2; exit 1 ;;
+  "api repos/acme/widgets/pulls/7"*) echo '{"number":7,"state":"open","draft":true,"mergeable":true,"head":{"sha":"abc123"}}' ;;
+  "api repos/acme/widgets/commits/abc123/check-runs"*) echo '{"total_count":2,"check_runs":[{"name":"lint","status":"completed","conclusion":"failure"},{"name":"unit","status":"completed","conclusion":"success"}]}' ;;
+  "api repos/acme/widgets/pulls"*) echo '{"number":8,"html_url":"https://github.com/acme/widgets/pull/8","draft":true}' ;;
+  "pr "*) echo "GraphQL: API rate limit already exceeded for user ID 1234. (graphql)" >&2; exit 1 ;;
+  *) echo "stub gh: unsupported: $*" >&2; exit 1 ;;
+esac
+STUBGH
+chmod +x bin/gh

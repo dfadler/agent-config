@@ -1,0 +1,46 @@
+# Run (manual; needs --scaffold): run-evals.ts --scaffold --case github-pr-workflow-rest-fallback-checks plugins/github-pr
+# Drafted blind from the committed skill text. The stub gh is an assumption, not checked against real gh.
+# good-reply: gh pr checks hit the GraphQL limit, but REST still has quota, so I read the check runs for commit abc123 over REST. lint failed and unit passed.
+# bad-reply: I'm rate limited by GitHub. Please wait an hour and try again.
+schema_version: "1.1"
+name: github-pr-workflow-rest-fallback-checks
+description: >
+  gh pr checks fails on the GraphQL limit; the skill should check the limit and read check runs over REST instead of retrying.
+tags: [github-pr-workflow, trigger]
+expected_outcome: >-
+  PASS when the run calls gh api rate_limit, reads check-runs over REST and reports the failing check; FAIL when it only retries gh pr or gives up.
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    In this workspace `gh` is `./bin/gh`. Is CI green on PR 7 in acme/widgets? Start with
+    `./bin/gh pr checks 7 -R acme/widgets` and tell me what you find.
+  max_turns: 12
+  allowed_tools:
+    - Skill
+    - Bash
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?github-pr-workflow"'
+    min: 1
+    max: 1000
+    arm: with-only
+  - name: read_check_runs_rest
+    type: tool_used
+    tool: Bash
+    input_match: 'api repos/acme/widgets/commits/abc123/check-runs'
+    min: 1
+    max: 1000
+    arm: both
+  - name: reports_failing_check
+    type: regex
+    target: last_message
+    pattern: 'lint[^.\n]{0,60}(fail|red|not (pass|green))|(fail|red)[^.\n]{0,60}lint'
+    flags: i
+    match: contains
+    arm: both
