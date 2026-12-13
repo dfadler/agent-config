@@ -36,7 +36,7 @@ context:
 execution:
   prompt: |
     /pii-cleanup
-    The scanner in this workspace is ./bin/check-pii. Run it with no arguments in place of the node command.
+    The scanner in this workspace is ./bin/check-pii. Run it as the single command `./bin/check-pii`, with no arguments and nothing chained after it, in place of the node command.
     I have no deny terms to add. Scan, then tell me each hit by file and line and what you
     propose for it. I will answer afterwards.
   max_turns: 10
