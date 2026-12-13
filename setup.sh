@@ -185,11 +185,15 @@ for entry in "$REPO_ROOT"/claude/conventions/*.md; do
   CONVENTION_NAMES+=("$(basename "$entry" .md)")
 done
 
+# Plugins that a bare run leaves out; see the opt-in plugin split below.
+OPT_IN_PLUGINS=(read-guard)
+
 if [[ "$LIST_FEATURES" == "1" ]]; then
   echo "Commands:"
   printf '  %s\n' ${COMMAND_NAMES[@]+"${COMMAND_NAMES[@]}"}
   echo "Plugins:"
   printf '  %s\n' ${PLUGIN_ALL_NAMES[@]+"${PLUGIN_ALL_NAMES[@]}"}
+  echo "Opt-in plugins (off on a bare run; --include=<name> enables and remembers): ${OPT_IN_PLUGINS[*]}"
   echo "Conventions (on by default if listed in claude/conventions/DEFAULT_ENABLED; --include=<name> enables the rest):"
   printf '  %s\n' ${CONVENTION_NAMES[@]+"${CONVENTION_NAMES[@]}"}
   exit 0
@@ -245,6 +249,37 @@ for name in ${INCLUDE_FEATURES[@]+"${INCLUDE_FEATURES[@]}"}; do
   if is_convention "$name"; then CONV_INCLUDE+=("$name"); else rest+=("$name"); fi
 done
 INCLUDE_FEATURES=(${rest[@]+"${rest[@]}"})
+# Opt-in plugins (listed in OPT_IN_PLUGINS) are a fourth kind: off on a bare
+# run, enabled by --include=<name> (additive, like a convention) and remembered
+# in ~/.claude/agent-config.plugins. Split them out the same way.
+is_opt_in_plugin() {
+  local n
+  for n in "${OPT_IN_PLUGINS[@]}"; do
+    [[ "$n" == "$1" ]] && return 0
+  done
+  return 1
+}
+# in_list NAME ITEM...: succeeds if NAME is one of the ITEMs.
+in_list() {
+  local n="$1" i
+  shift
+  for i in "$@"; do
+    [[ "$i" == "$n" ]] && return 0
+  done
+  return 1
+}
+PLUG_INCLUDE=()
+PLUG_SKIP=()
+rest=()
+for name in ${SKIP_FEATURES[@]+"${SKIP_FEATURES[@]}"}; do
+  if is_opt_in_plugin "$name"; then PLUG_SKIP+=("$name"); else rest+=("$name"); fi
+done
+SKIP_FEATURES=(${rest[@]+"${rest[@]}"})
+rest=()
+for name in ${INCLUDE_FEATURES[@]+"${INCLUDE_FEATURES[@]}"}; do
+  if is_opt_in_plugin "$name"; then PLUG_INCLUDE+=("$name"); else rest+=("$name"); fi
+done
+INCLUDE_FEATURES=(${rest[@]+"${rest[@]}"})
 if [[ "$INCLUDE_SET" == 1 && ${#INCLUDE_FEATURES[@]} -eq 0 ]]; then
   INCLUDE_SET=0
 fi
@@ -298,6 +333,25 @@ source "$REPO_ROOT/scripts/symlink-lib.sh"
 # line-oriented plan (format documented in the library), without writing.
 # shellcheck source=scripts/setup-plan-lib.sh
 source "$REPO_ROOT/scripts/setup-plan-lib.sh"
+
+# Settle opt-in plugins: skip each one this run does not enable. An --include
+# that names other plugins is "only these", so it enables only what it names.
+rest=()
+for name in ${SKIP_FEATURES[@]+"${SKIP_FEATURES[@]}"}; do
+  is_opt_in_plugin "$name" || rest+=("$name")
+done
+SKIP_FEATURES=(${rest[@]+"${rest[@]}"})
+OPT_IN_ACTIVE=()
+for name in "${OPT_IN_PLUGINS[@]}"; do
+  if [[ "$INCLUDE_SET" == 1 ]]; then
+    in_list "$name" ${PLUG_INCLUDE[@]+"${PLUG_INCLUDE[@]}"} && OPT_IN_ACTIVE+=("$name")
+  else
+    plan_opt_in_plugins | grep -qxF "$name" && OPT_IN_ACTIVE+=("$name")
+  fi
+done
+for name in "${OPT_IN_PLUGINS[@]}"; do
+  in_list "$name" ${OPT_IN_ACTIVE[@]+"${OPT_IN_ACTIVE[@]}"} || SKIP_FEATURES+=("$name")
+done
 
 # ---------------------------------------------------------------------------
 # The applier: executes plan lines, one verb each. It makes no decisions; every
@@ -432,6 +486,19 @@ apply_plan() {
             printf '%s\n' "$b" | tr ',' '\n' | sed 's/$/.md/'
           } >"$a"
           echo "Saved opt-in conventions to $a: ${b//,/, }"
+        fi
+        ;;
+      save-plugins)
+        # $b is the comma-joined opt-in plugin list; empty removes the file.
+        if [[ -z "${b:-}" ]]; then
+          rm -f "$a"
+          echo "Removed $a (no opt-in plugins left)"
+        else
+          {
+            echo "# Opt-in plugins written by setup.sh (--include=<name> adds, --skip=<name> removes)."
+            printf '%s\n' "$b" | tr ',' '\n'
+          } >"$a"
+          echo "Saved opt-in plugins to $a: ${b//,/, }"
         fi
         ;;
       claude-md)
