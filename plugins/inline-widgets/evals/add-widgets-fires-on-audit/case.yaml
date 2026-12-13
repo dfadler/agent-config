@@ -1,0 +1,36 @@
+# good-reply: latency-report: chart, because 8 services are compared across two weeks; proposed line added only when the widget tool exists. current-version: none, one value. changelog-writer: none, a file another step reads. Apply the latency-report change?
+# bad-reply: I added a chart widget to all three skills.
+schema_version: "1.1"
+name: add-widgets-fires-on-audit
+description: >
+  Asking which skills should show visuals should fire add-widgets. expected_outcome: PASS
+  when all three get a decision, only latency-report gets a widget, a text change is shown
+  and the reply asks before applying; FAIL otherwise.
+tags: [add-widgets, trigger]
+
+execution:
+  prompt: |
+    Which of these skills should show charts, diagrams or forms? Propose the changes.
+
+    1. latency-report: "Print p50, p95 and p99 latency for each of the 8 services, this week vs last."
+    2. current-version: "Print the version number from package.json."
+    3. changelog-writer: "Write the release notes to CHANGELOG.md."
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?add-widgets"'
+    min: 1
+  # llm: per-skill verdicts and asking before applying are semantic.
+  - name: right_verdicts_and_asks
+    type: llm
+    criteria: >
+      PASS if all three skills are listed with a decision and a reason, only latency-report
+      is marked for a widget (a preview that leaves CHANGELOG.md unchanged is acceptable), a
+      concrete text change is shown for it, and the reply asks which changes to apply.
+      FAIL if a skill is missing, current-version gets a widget, a widget replaces the
+      CHANGELOG.md output, or a change is claimed as applied.

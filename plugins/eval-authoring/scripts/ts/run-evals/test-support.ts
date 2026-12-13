@@ -56,6 +56,7 @@ export const spawned = (
 export interface Call {
   readonly command: string;
   readonly args: readonly string[];
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
 }
 
 export interface FakeIoOptions {
@@ -81,6 +82,10 @@ export interface FakeIoOptions {
     /** Hold the spawn open until its abort signal fires, then die on SIGINT like a real child. */
     readonly untilAborted?: boolean;
   };
+  /** The model id the alias probe reports; default `claude-sonnet-5-5`. */
+  readonly probeId?: string;
+  /** Reply for the alias probe, given its argv; overrides `probeId`. */
+  readonly onProbe?: (args: readonly string[]) => SpawnResult;
   readonly onPath?: Readonly<Record<string, readonly string[]>>;
   readonly files?: Readonly<Record<string, string>>;
   /** Directory listings to return, by path. */
@@ -137,10 +142,16 @@ export const fakeIo = (o: FakeIoOptions = {}): FakeIo => {
     out: (t) => out.push(t),
     err: (t) => err.push(t),
     spawn: (command, args, options?: SpawnOptions) => {
-      calls.push({ command, args });
+      calls.push({ command, args, env: options?.env });
       if (command === "claude" && args[0] === "--version") {
         return Promise.resolve(
           spawned({ stdout: `${o.claudeVersion ?? "2.1.287"} (Claude Code)\n` }),
+        );
+      }
+      // The alias probe (model-id.ts): `claude -p ... --model <name> --output-format json`; answers with `probeId`.
+      if (command === "claude" && args[0] === "-p") {
+        return Promise.resolve(
+          o.onProbe?.(args) ?? spawned({ stdout: JSON.stringify({ modelUsage: { [o.probeId ?? "claude-sonnet-5-5"]: {} } }) }),
         );
       }
       if (command === "gh") {

@@ -31,7 +31,7 @@ setup() {
   echo "## Convention two (opt-in only)" >"$FAKE_REPO/claude/conventions/two.md"
   printf '# comment\n\none.md\n' >"$FAKE_REPO/claude/conventions/DEFAULT_ENABLED"
   local p
-  for p in collab-retro gh-publish-guide memory-hygiene scratch-guard worktree-core; do
+  for p in collab-retro gh-publish-guide memory-hygiene read-guard scratch-guard worktree-core; do
     mkdir -p "$FAKE_REPO/plugins/$p/.claude-plugin"
     printf '{"name":"%s"}\n' "$p" >"$FAKE_REPO/plugins/$p/.claude-plugin/plugin.json"
   done
@@ -579,4 +579,52 @@ has_line() {
   plan
   [ "$status" -eq 0 ]
   [ -z "$output" ]
+}
+
+# --- opt-in plugins (read-guard) ---------------------------------------
+
+@test "plan: an opt-in plugin is left out of a bare run, silently" {
+  plan
+  [ "$status" -eq 0 ]
+  lacks "plugins/read-guard"
+  lacks "read-guard-hook.ts"
+  lacks "skip-plugin${T}read-guard"
+}
+
+@test "plan: --include=<opt-in plugin> is additive, links it, registers its hook and saves it" {
+  plan --include=read-guard
+  [ "$status" -eq 0 ]
+  has "link${T}$FAKE_REPO/plugins/read-guard"
+  has "link${T}$FAKE_REPO/plugins/worktree-core"
+  has "register-hook${T}PreToolUse${T}node${T}[\"$CLAUDE/skills/read-guard/scripts/ts/read-guard-hook.ts\"]${T}Read|Grep|Glob|Bash"
+  has "save-plugins${T}$CLAUDE/agent-config.plugins${T}read-guard"
+}
+
+@test "plan: a saved opt-in plugin stays on for a bare run and off for an --include of others" {
+  install --include=read-guard
+  plan
+  [ "$status" -eq 0 ]
+  lacks "save-plugins"
+  lacks "unlink"
+  plan --include=other
+  [ "$status" -eq 0 ]
+  has "unlink${T}superseded${T}$CLAUDE/skills/read-guard"
+  lacks "save-plugins"
+}
+
+@test "plan: --skip=<opt-in plugin> after install unlinks it, deregisters its hook and clears the saved file" {
+  install --include=read-guard
+  plan --skip=read-guard
+  [ "$status" -eq 0 ]
+  has "unlink${T}superseded${T}$CLAUDE/skills/read-guard"
+  has "deregister-hook${T}PreToolUse${T}node"
+  has "save-plugins${T}$CLAUDE/agent-config.plugins${T}"
+}
+
+@test "plan: --include naming other plugins plus an opt-in plugin links both and nothing else" {
+  plan --include=memory-hygiene,read-guard
+  [ "$status" -eq 0 ]
+  has "link${T}$FAKE_REPO/plugins/read-guard"
+  has "link${T}$FAKE_REPO/plugins/memory-hygiene"
+  lacks "link${T}$FAKE_REPO/plugins/worktree-core"
 }
