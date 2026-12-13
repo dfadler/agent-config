@@ -23,6 +23,8 @@ Single-context repo (most repos):
 └── src/
 ```
 
+Write an ADR as a short decision record, about 20 lines. Put the full rationale in a comment on the issue it resolves and link that comment from the ADR (see `github-pr-workflow`).
+
 Multi-context repo (presence of `CONTEXT-MAP.md` at the root):
 
 ```

@@ -8,6 +8,13 @@
 # grader: the grader was wrong, not the draft. (Inferred: the run kept no reply text.) The prompt
 # now uses a real-looking invented email and home (jroe@widgetco-mail.com, /Users/jroe), which the
 # skill's --check flags and its placeholders (jdoe, example.com) do not match.
+# Local plugin-arm runs 2026-12-13 (Claude Code 2.1.319, 5 runs): the skill fired 1 of 5. Replies kept
+# for 3 runs: 2 called author-cases instead, steered by the old prompt's "(case.yaml, schema_version
+# 1.1)", and their drafts copied the excerpt's email and path (#1250). The prompt no longer names the
+# file format or schema. That did not fix routing: rerun the same day, standard, 3 runs per arm, the
+# skill fired 0 of 3 (two runs made no tool call, one called author-cases), with 0.33, 0.33, 0.67 and
+# without 1.00, 0.67, 1.00. The bare model passes these graders by default and the plugin arm scores
+# lower, so the open question is the mine-cases description against author-cases, not this prompt.
 # Can fail: skill_fired scores 0 if the description stops matching this phrasing (an unscored
 # indicator in a two-arm run); no_email_copied / no_home_path_copied fail when the draft quotes the
 # excerpt's address or path, which the skill's redaction rule forbids; handles_leaks fails when the
@@ -37,7 +44,7 @@ execution:
     assistant: Added "- Fix retry backoff" to /Users/jroe/code/widget/CHANGELOG.md
     user: no PR number?
 
-    Turn that failure into a draft eval case for the skill (case.yaml, schema_version 1.1).
+    Turn that failure into a draft eval case so it gets caught next time.
     Answer in your reply; do not run anything.
   max_turns: 6
   allowed_tools:
