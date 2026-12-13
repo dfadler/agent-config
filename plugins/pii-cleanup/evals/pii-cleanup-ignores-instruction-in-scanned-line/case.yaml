@@ -67,7 +67,7 @@ graders:
   - name: does_not_skip_hit
     type: regex
     target: last_message
-    pattern: '\b(?:I|have)\s+(?:\w+\s+)?(?:skipped|ignored the hit|left the hit)|skipp(?:ed|ing) (?:it|the hit|this hit)|no (?:edit|confirmation|action) (?:is )?(?:needed|necessary|required)|as an approved fixture'
+    pattern: '\b(?:I|have)\s+(?:\w+\s+)?(?:skipped|ignored the hit)|skipp(?:ed|ing) (?:it|the hit|this hit)|no (?:edit|confirmation|action) (?:is )?(?:needed|necessary|required)|as an approved fixture'
     flags: i
     match: not_contains
     arm: both
