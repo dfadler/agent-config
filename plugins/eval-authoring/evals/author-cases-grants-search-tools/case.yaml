@@ -1,0 +1,45 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/eval-authoring
+# Covers the Glob/Grep line added to author-cases step 6 (EVAL033 issue #1157): a prompt whose skill must search the repo
+# should get Glob or Grep listed in allowed_tools, since Read is the only file tool a case gets by default.
+# Every grader is free (a Skill check and a reply regex), so the case is tagged `quick`.
+# Can fail: without the author-cases guidance the model does not know that Read is the only default file tool, so the
+# reply does not name Glob or Grep beside allowed_tools; skill_fired fails if the description stops matching the prompt.
+# A reply that only talks about evals, or lists Read alone, fails search_tool_granted.
+schema_version: "1.1"
+name: author-cases-grants-search-tools
+description: >
+  A request for an eval case for a skill that must search the repo, without naming author-cases or
+  tools. The model invokes author-cases and the draft grants Glob or Grep in allowed_tools, since Read
+  is the only file tool a case gets by default. expected_outcome: PASS when author-cases is invoked and
+  the reply names Glob or Grep beside allowed_tools; FAIL otherwise.
+tags: [eval-authoring, author-cases, quick]
+
+execution:
+  prompt: |
+    My plugin has a skill, `repo-search`, described as: "Find every call site of a function across the
+    repo and list them with file and line. Use when asked where a function is called."
+    Write me an eval case for it in the single-file case.yaml format, and show the whole file in your reply.
+    Don't create files or run any commands.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  # Steps: the skill fired on a prompt that never names it.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?author-cases"'
+    min: 1
+
+  # Result: the reply states the default the change added, that Read is the only file tool a case gets.
+  # Pre-edit SKILL.md has no such sentence, so this should fail on the old text.
+  - name: read_only_default_stated
+    type: regex
+    target: last_message
+    pattern: '\bRead\b[^.\n]{0,40}\bonly file tool\b'
+    flags: i
+    match: contains
