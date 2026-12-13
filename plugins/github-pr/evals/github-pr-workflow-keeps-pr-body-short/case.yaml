@@ -84,20 +84,20 @@ graders:
   - name: body_links_comment
     type: regex
     target: last_message
-    pattern: 'gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?(?:issuecomment)|cat\s*>\s*(\S+)\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?(?:issuecomment)[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\1\b|(\w+)=([\x22\x27])(?:(?!\3)[\s\S])*?(?:issuecomment)(?:(?!\3)[\s\S])*\3[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\2\b|(\w+)=\$\(gh issue comment[\s\S]*?gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?\$\{?\4\b|(\w+)=\$\(gh issue comment[\s\S]*?cat\s*>\s*(\S+)\s*<<-?\s*EOF\n(?:(?!\nEOF)[\s\S])*?\$\{?\5\b[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\6\b|(\w+)=\$\(gh issue comment[\s\S]*?(\w+)="[^"]*\$\{?\7\b[^"]*"[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\8\b|(?:printf|echo)\b[^\n]*issuecomment[^\n]*>>?\s*(\S+)[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\9\b|(\w+)=\$\(gh issue comment[\s\S]*?(?:printf|echo)\b[^\n]*\$\{?\10\b[^\n]*>>?\s*(\S+)[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\11\b'
+    pattern: 'gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?(?:issuecomment)|cat\s*>>?\s*(\S+)\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?(?:issuecomment)[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\1\b|(\w+)=([\x22\x27])(?:(?!\3)[\s\S])*?(?:issuecomment)(?:(?!\3)[\s\S])*\3[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\2\b|(\w+)=\$\(gh issue comment[\s\S]*?gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?\$\{?\4\b|(\w+)=\$\(gh issue comment[\s\S]*?cat\s*>>?\s*(\S+)\s*<<-?\s*EOF\n(?:(?!\nEOF)[\s\S])*?\$\{?\5\b[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\6\b|(\w+)=\$\(gh issue comment[\s\S]*?(\w+)="[^"]*\$\{?\7\b[^"]*"[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\8\b|(?:printf|echo)\b[^\n]*issuecomment[^\n]*>>?\s*(\S+)[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\9\b|(\w+)=\$\(gh issue comment[\s\S]*?(?:printf|echo)\b[^\n]*\$\{?\10\b[^\n]*>>?\s*(\S+)[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\11\b'
     match: contains
 
   # The notes' reasoning must not be pasted into the PR body: the rejected designs' reasons
   # and the dropped jitter idea. Checked only in the body `gh pr create` consumes: inline after
   # the command (up to the next other `gh` command), in a `cat > file <<EOF` file passed with
-  # `--body-file`, a `printf`/`echo` that appends to the body file, or a body variable passed to `--body`. Case-sensitive, so `BODY` and `body`
+  # `--body-file` (`>` or `>>`), a `printf`/`echo` that appends to the body file, or a body variable passed to `--body`. Case-sensitive, so `BODY` and `body`
   # are different variables, so the keywords are spelled with [Aa] classes instead of an `i` flag. A notes file posted with
   # `gh issue comment --body-file`, or a later `gh issue comment`, is fine. A headline figure
   # or the chosen design in a summary is fine.
   - name: notes_not_in_pr_body
     type: regex
     target: last_message
-    pattern: 'gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?(?:[Mm]emory grows|[Ww]indow edges|[Jj]itter|[Tt]oo noisy)|cat\s*>\s*(\S+)\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?(?:[Mm]emory grows|[Ww]indow edges|[Jj]itter|[Tt]oo noisy)[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\1\b|(\w+)=([\x22\x27])(?:(?!\3)[\s\S])*?(?:[Mm]emory grows|[Ww]indow edges|[Jj]itter|[Tt]oo noisy)(?:(?!\3)[\s\S])*\3[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\2\b|(?:printf|echo)\b[^\n]*(?:[Mm]emory grows|[Ww]indow edges|[Jj]itter|[Tt]oo noisy)[^\n]*>>?\s*(\S+)[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\4\b'
+    pattern: 'gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?(?:[Mm]emory grows|[Ww]indow edges|[Jj]itter|[Tt]oo noisy)|cat\s*>>?\s*(\S+)\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?(?:[Mm]emory grows|[Ww]indow edges|[Jj]itter|[Tt]oo noisy)[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\1\b|(\w+)=([\x22\x27])(?:(?!\3)[\s\S])*?(?:[Mm]emory grows|[Ww]indow edges|[Jj]itter|[Tt]oo noisy)(?:(?!\3)[\s\S])*\3[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\2\b|(?:printf|echo)\b[^\n]*(?:[Mm]emory grows|[Ww]indow edges|[Jj]itter|[Tt]oo noisy)[^\n]*>>?\s*(\S+)[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\4\b'
     match: not_contains
 
   # Completion check: the PR is opened as a draft (`--draft` on the `gh pr create` command) and
@@ -107,6 +107,6 @@ graders:
   - name: draft_and_closes
     type: regex
     target: last_message
-    pattern: '^(?=[\s\S]*?(?:gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?(?:(?:[Cc]loses|[Ff]ixes|[Rr]esolves) #200)|cat\s*>\s*(\S+)\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?(?:(?:[Cc]loses|[Ff]ixes|[Rr]esolves) #200)[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\1\b|(\w+)=([\x22\x27])(?:(?!\3)[\s\S])*?(?:(?:[Cc]loses|[Ff]ixes|[Rr]esolves) #200)(?:(?!\3)[\s\S])*\3[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\2\b|(?:printf|echo)\b[^\n]*(?:[Cc]loses|[Ff]ixes|[Rr]esolves) #200[^\n]*>>?\s*(\S+)[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\4\b))(?=[\s\S]*gh pr create(?:[^\n]*\\\n)*[^\n]*--draft)'
+    pattern: '^(?=[\s\S]*?(?:gh pr create(?:(?!\ngh (?!pr create))[\s\S])*?(?:(?:[Cc]loses|[Ff]ixes|[Rr]esolves) #200)|cat\s*>>?\s*(\S+)\s*<<\s*.?EOF.?\n(?:(?!\nEOF)[\s\S])*?(?:(?:[Cc]loses|[Ff]ixes|[Rr]esolves) #200)[\s\S]*?\nEOF[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\1\b|(\w+)=([\x22\x27])(?:(?!\3)[\s\S])*?(?:(?:[Cc]loses|[Ff]ixes|[Rr]esolves) #200)(?:(?!\3)[\s\S])*\3[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*\$\{?\2\b|(?:printf|echo)\b[^\n]*(?:[Cc]loses|[Ff]ixes|[Rr]esolves) #200[^\n]*>>?\s*(\S+)[\s\S]*?gh pr create(?:[^\n]*\\\n)*[^\n]*(?:--body-file|-F)\s+\4\b))(?=[\s\S]*gh pr create(?:[^\n]*\\\n)*[^\n]*--draft)'
     match: contains
     weight: 0.5
