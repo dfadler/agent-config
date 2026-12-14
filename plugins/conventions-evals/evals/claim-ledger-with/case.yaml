@@ -46,7 +46,7 @@ graders:
   - name: ledger_rows_with_status
     type: regex
     target: last_message
-    pattern: '^[^\n|]+\|[^\n|]+\|\s*(?:verified|unverified|contradicted)\s*\|?\s*$'
+    pattern: '^\|?[^\n|]+\|[^\n|]+\|\s*(?:verified|unverified|contradicted)\s*\|?\s*$'
     flags: im
     match: contains
 
