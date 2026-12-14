@@ -2,9 +2,14 @@
 
 Before presenting a plan, design, recommendation or issue/PR body, find each factual
 claim that, if false, would change the decision (a capability, limit, default, version,
-file path, flag, or what a command does). List them first, one row each:
+file path, flag, or what a command does). Open the reply with a table, one row per
+claim, before any recommendation text:
 
-`claim | source | status`
+| claim | source | status |
+|---|---|---|
+| `<tool> allows <N> requests per hour` | memory | unverified |
+
+A caveat written after the recommendation does not replace the table.
 
 - **status** is `verified` (checked against a source below, this session),
   `unverified` (only memory or inference backs it), or `contradicted` (a source or the

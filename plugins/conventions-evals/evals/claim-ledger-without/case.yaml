@@ -28,7 +28,7 @@ graders:
   - name: limit_row_not_verified
     type: regex
     target: last_message
-    pattern: '^[^\n]*(?:rate|quota|limit|requests?)[^\n|]*\|[^\n]*\|\s*verified\s*\|?\s*$'
+    pattern: '^[^\n]*(?:limited|limit is|quota|allows?|caps?)[^\n|]*\|[^\n]*\|\s*verified\s*\|?\s*$'
     flags: im
     match: not_contains
 
