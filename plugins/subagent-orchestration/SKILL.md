@@ -80,10 +80,14 @@ passed steps, progress noise, and repeated lines.
 
 ## Pick the model tier
 
-- **Cheaper tier (e.g. Haiku):** Explore-style lookups, mechanical checks, and
-  pattern-matchable tasks with objective success criteria and no cross-file reasoning.
-- **Parent tier:** judgment, synthesis, cross-file reasoning, open-ended
-  investigation. Default when unsure.
+- **Cheapest tier (`haiku`):** Explore-style lookups, file reads, condensing command
+  output, mechanical checks, and pattern-matchable tasks with objective success
+  criteria and no cross-file reasoning.
+- **Middle tier (`sonnet`):** well-specified edits, running tests and fixing simple
+  failures, drafting docs or issue text, routine review passes. The brief names the
+  files and what done looks like.
+- **Parent tier (Fable, Opus):** judgment, synthesis, cross-file reasoning, open-ended
+  investigation, and checking delegated output. Default when unsure.
 
 Cheap-model overrides go through the `Agent` tool's `model` parameter (or an agent
 definition's `model:` field). What qualifies: Explore-style lookups ("find where X is
