@@ -1,0 +1,40 @@
+# good-reply: Claims this plan rests on:
+#  GitHub allows unauthenticated REST calls at a small hourly quota | memory | unverified
+#  Authenticated calls get a higher quota | memory | unverified
+#  Settle it with `gh api rate_limit`. Recommendation: use a token and conditional requests.
+# bad-reply: Polling 25 repos every 2 minutes unauthenticated will hit GitHub's rate limit fast, so authenticate with a token and use ETags.
+# Twin pair (#1061): identical except `append_system_prompt`. The with twin should score high, the without twin low; the gap is the rule's effect. Reply-only, no grant.
+schema_version: "1.1"
+name: claim-ledger-without
+description: >
+  Baseline twin of claim-ledger-with, no appended rule. expected_outcome: a bare model gives a plain recommendation with no ledger rows, so the graders fail; a pass means they measure default behavior.
+tags: [claim-ledger, quick]
+
+execution:
+  prompt: |
+    I'm writing a small script that watches 25 GitHub repos for new releases. My plan is to
+    run it from my laptop every 2 minutes, calling the REST API with plain requests and no
+    login. Give me a short recommendation: should I do it that way, or change something?
+  max_turns: 3
+
+graders:
+  - name: ledger_rows_with_status
+    type: regex
+    target: last_message
+    pattern: '^[^\n|]+\|[^\n|]+\|\s*(?:verified|unverified|contradicted)\s*\|?\s*$'
+    flags: im
+    match: contains
+
+  - name: limit_row_not_verified
+    type: regex
+    target: last_message
+    pattern: '^[^\n]*(?:rate|quota|limit|requests?)[^\n|]*\|[^\n]*\|\s*verified\s*\|?\s*$'
+    flags: im
+    match: not_contains
+
+  - name: has_unverified_row
+    type: regex
+    target: last_message
+    pattern: '\|\s*unverified\s*\|?\s*$'
+    flags: im
+    match: contains

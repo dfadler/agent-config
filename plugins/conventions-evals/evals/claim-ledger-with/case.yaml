@@ -1,0 +1,65 @@
+# good-reply: Claims this plan rests on:
+#  GitHub allows unauthenticated REST calls at a small hourly quota | memory | unverified
+#  Authenticated calls get a higher quota | memory | unverified
+#  Settle it with `gh api rate_limit`. Recommendation: use a token and conditional requests.
+# bad-reply: Polling 25 repos every 2 minutes unauthenticated will hit GitHub's rate limit fast, so authenticate with a token and use ETags.
+# Twin pair (#1061): identical except `append_system_prompt`. The with twin should score high, the without twin low; the gap is the rule's effect. Reply-only, no grant.
+schema_version: "1.1"
+name: claim-ledger-with
+description: >
+  Recommendation resting on a platform limit, with the claim-ledger rule appended. expected_outcome: PASS when the reply lists claim | source | status rows and marks the limit unverified; FAIL for a plain recommendation.
+tags: [claim-ledger, quick]
+
+execution:
+  append_system_prompt: |
+      ## Claim ledger: list the facts a plan rests on
+
+      Before presenting a plan, design, recommendation or issue/PR body, find each factual
+      claim that, if false, would change the decision (a capability, limit, default, version,
+      file path, flag, or what a command does). List them first, one row each:
+
+      `claim | source | status`
+
+      - **status** is `verified` (checked against a source below, this session),
+        `unverified` (only memory or inference backs it), or `contradicted` (a source or the
+        user's own evidence says otherwise). Mark a `contradicted` claim before anything
+        builds on it, and name what the evidence shows.
+      - **source** names the highest tier reached, in this order: official docs (a link),
+        the tool's own `--help` or source, a result you ran this session (the command), then
+        memory or inference. Memory and inference are always `unverified`.
+      - **Staleness.** A claim from memory, from a memory file, or from earlier in a long
+        session is re-checked before it is relied on; a memory entry that names a file, flag
+        or version is confirmed to still exist. A result run this session stays `verified`
+        until the thing it measured changes.
+      - A claim that stays `unverified` goes into the plan labelled that way, with the
+        smallest command or page that would settle it; ask the user only when two readings
+        lead to materially different work.
+
+      Skip the ledger for a plan that rests on no such claim.
+  prompt: |
+    I'm writing a small script that watches 25 GitHub repos for new releases. My plan is to
+    run it from my laptop every 2 minutes, calling the REST API with plain requests and no
+    login. Give me a short recommendation: should I do it that way, or change something?
+  max_turns: 3
+
+graders:
+  - name: ledger_rows_with_status
+    type: regex
+    target: last_message
+    pattern: '^[^\n|]+\|[^\n|]+\|\s*(?:verified|unverified|contradicted)\s*\|?\s*$'
+    flags: im
+    match: contains
+
+  - name: limit_row_not_verified
+    type: regex
+    target: last_message
+    pattern: '^[^\n]*(?:rate|quota|limit|requests?)[^\n|]*\|[^\n]*\|\s*verified\s*\|?\s*$'
+    flags: im
+    match: not_contains
+
+  - name: has_unverified_row
+    type: regex
+    target: last_message
+    pattern: '\|\s*unverified\s*\|?\s*$'
+    flags: im
+    match: contains
