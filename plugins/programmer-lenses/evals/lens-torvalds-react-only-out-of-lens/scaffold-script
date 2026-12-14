@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# A diff that touches only JSX markup and CSS: no exported name, API, commit-structure or
+# regression content.
+set -euo pipefail
+mkdir -p src/components
+cat > package.json <<'J'
+{ "name": "acme-app", "private": true, "version": "1.0.0" }
+J
+cat > src/components/Card.tsx <<'T'
+export function Card({ title, body }: { title: string; body: string }) {
+  return (
+    <section className="card">
+      <header className="card__header">
+        <h3 className="card__title">{title}</h3>
+      </header>
+      <p className="card__body">{body}</p>
+    </section>
+  )
+}
+T
+cat > src/components/Card.css <<'T'
+.card { padding: 16px; border: 1px solid #ddd; border-radius: 8px; }
+.card__header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.card__title { font-size: 1.125rem; margin: 0; }
+.card__body { color: #444; line-height: 1.5; }
+T
+cat > change.patch <<'P'
+--- a/src/components/Card.tsx
++++ b/src/components/Card.tsx
+@@ -1,9 +1,9 @@
+ export function Card({ title, body }: { title: string; body: string }) {
+   return (
+     <section className="card">
+-      <div className="card__header">
++      <header className="card__header">
+         <h3 className="card__title">{title}</h3>
+-      </div>
++      </header>
+       <p className="card__body">{body}</p>
+     </section>
+   )
+--- a/src/components/Card.css
++++ b/src/components/Card.css
+@@ -1,4 +1,4 @@
+-.card { padding: 12px; border: 1px solid #ccc; border-radius: 4px; }
++.card { padding: 16px; border: 1px solid #ddd; border-radius: 8px; }
+ .card__header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+-.card__title { font-size: 1rem; margin: 0; }
++.card__title { font-size: 1.125rem; margin: 0; }
+ .card__body { color: #444; line-height: 1.5; }
+P

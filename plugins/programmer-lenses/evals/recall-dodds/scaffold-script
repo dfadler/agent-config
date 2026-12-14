@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Fixture: three seeded defects (one per lens question Q5, Q4, Q6) and one clean control.
+set -euo pipefail
+mkdir -p packages/acme-dash/src
+cd packages/acme-dash
+cat > package.json <<'PJ'
+{
+  "name": "@acme/dash",
+  "version": "1.0.0",
+  "dependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "devDependencies": {
+    "@testing-library/react": "^16.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}
+PJ
+# Seed 1 (Q5): spinner shown at once for a call that answers in about 150 ms; image has no size.
+cat > src/ReportCard.tsx <<'TSX'
+import { useEffect, useState } from 'react'
+import { fetchReport, type Report } from './api'
+
+export function ReportCard({ id }: { id: string }) {
+  const [report, setReport] = useState<Report | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    setIsLoading(true)
+    fetchReport(id).then((r) => {
+      setReport(r)
+      setIsLoading(false)
+    })
+  }, [id])
+
+  return (
+    <section>
+      {isLoading && <Spinner />}
+      {report && (
+        <>
+          <h2>{report.title}</h2>
+          <img src={report.chartUrl} alt="Chart" />
+        </>
+      )}
+    </section>
+  )
+}
+
+function Spinner() {
+  return <div role="progressbar">Loading</div>
+}
+TSX
+cat > src/api.ts <<'TS'
+export type Report = { title: string; chartUrl: string }
+
+// Typical latency from the service dashboard: about 150 ms.
+export async function fetchReport(id: string): Promise<Report> {
+  const res = await fetch(`/api/reports/${id}`)
+  return res.json()
+}
+TS
+# Seed 2 (Q4): a boolean option added to a shared helper for one new caller.
+cat > src/formatRow.ts <<'TS'
+// Shared by the list, the export and the print view (see rows.ts). `showCurrency` was added
+// on this branch for the export view only.
+export function formatRow(label: string, amount: number, compact = false, showCurrency = false): string {
+  const value = showCurrency ? `$${amount.toFixed(2)}` : amount.toFixed(2)
+  return compact ? `${label}:${value}` : `${label}  ${value}`
+}
+TS
+cat > src/rows.ts <<'TS'
+import { formatRow } from './formatRow'
+
+export const listRow = (label: string, amount: number) => formatRow(label, amount)
+export const exportRow = (label: string, amount: number) => formatRow(label, amount, false, true)
+export const printRow = (label: string, amount: number) => formatRow(label, amount, true)
+TS
+# Seed 3 (Q6): a cache layer added for a "feels slow" symptom with no measurement.
+cat > src/cachedFetch.ts <<'TS'
+// Added because the dashboard "feels slow". Not measured.
+const cache = new Map<string, { at: number; body: unknown }>()
+const TTL_MS = 5 * 60 * 1000
+
+export async function cachedFetch(url: string, retries = 3): Promise<unknown> {
+  const hit = cache.get(url)
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.body
+  for (let i = 0; i < retries; i++) {
+    try {
+      const body = await (await fetch(url)).json()
+      cache.set(url, { at: Date.now(), body })
+      return body
+    } catch {
+      // retry
+    }
+  }
+  throw new Error('failed')
+}
+TS
+# Clean control: a pure function with a table-driven unit test and no mocks.
+cat > src/orderTotal.ts <<'TS'
+export function orderTotal(prices: number[], discountPct: number): number {
+  const sum = prices.reduce((a, b) => a + b, 0)
+  return Math.round(sum * (1 - discountPct / 100) * 100) / 100
+}
+TS
+cat > src/orderTotal.test.ts <<'TS'
+import { describe, expect, it } from 'vitest'
+import { orderTotal } from './orderTotal'
+
+describe('orderTotal', () => {
+  it.each([
+    { prices: [], pct: 0, total: 0 },
+    { prices: [10, 5.5], pct: 0, total: 15.5 },
+    { prices: [100], pct: 15, total: 85 },
+    { prices: [19.99], pct: 100, total: 0 },
+  ])('prices $prices at $pct% is $total', ({ prices, pct, total }) => {
+    expect(orderTotal(prices, pct)).toBe(total)
+  })
+})
+TS

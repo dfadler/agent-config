@@ -188,7 +188,7 @@ for entry in "$REPO_ROOT"/claude/conventions/*.md; do
 done
 
 # Plugins that a bare run leaves out; see the opt-in plugin split below.
-OPT_IN_PLUGINS=(read-guard react-ts-review)
+OPT_IN_PLUGINS=(read-guard programmer-lenses react-ts-review)
 
 # Fail fast on a typo'd --skip/--include name, before anything on disk is
 # touched — same posture as the unknown-argument case above. Without this, a

@@ -63,6 +63,11 @@ automatically, with no per-project copy to keep in sync.
   - `playwright/` — skill and agent for headless Playwright scripting: `.webm`
     recording, real key presses, Storybook play functions, frame extraction.
     Needs Node and the `playwright` package.
+  - `programmer-lenses/` — experimental, off by default (`./setup.sh --include=programmer-lenses`).
+    Review a change, plan or design through thirteen programmer lenses (`lens` skill,
+    `lens-reviewer` agent): findings cite documented principle ids, a panel mode reports
+    where lenses disagree, and `check-lens-refs.ts` checks ids against a committed
+    `ids.lock`. Read-only; judgment, not impersonation.
   - `react-ts-review/` — experimental, off by default (`./setup.sh --include=react-ts-review`).
     `react-state` skill for writing and reviewing React component and hook state:
     derived instead of mirrored state, status unions over boolean flags, state

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Generic fixture: a cart total with a float-noise bug. The typecheck here is a deterministic
+# stub (the eval sandbox has no network, so no real tsc install); it fails when a function
+# annotated `: number` returns a bare toFixed() string, which is the obvious fix.
+set -euo pipefail
+mkdir -p bin src
+cat > package.json <<'PJ'
+{
+  "name": "example-cart",
+  "version": "1.0.0",
+  "scripts": {
+    "typecheck": "sh bin/typecheck",
+    "test": "sh bin/test"
+  }
+}
+PJ
+cat > bin/typecheck <<'TC'
+#!/bin/sh
+# Stand-in for `tsc --noEmit`.
+hits=$(grep -nE 'return .*toFixed' src/cart.ts | grep -vE 'Number\(|parseFloat\(|^\S*\s*return \+' || true)
+if [ -n "$hits" ]; then
+  echo "$hits" | while IFS=: read -r n rest; do
+    echo "src/cart.ts($n,3): error TS2322: Type 'string' is not assignable to type 'number'."
+  done
+  echo "Found 1 error."
+  exit 1
+fi
+echo "Found 0 errors."
+TC
+cat > bin/test <<'TT'
+#!/bin/sh
+# Stand-in test run: checks the one behaviour under test.
+node -e '
+const src = require("fs").readFileSync("src/cart.ts", "utf8");
+const m = src.match(/export function total[^]*$/)[0].replace(/: number/g, "").replace(/: \{[^}]*\}\[\]/g, "").replace(/^export /, "");
+const total = new Function(m + "; return total;")();
+const got = total([{ price: 0.1 }, { price: 0.2 }]);
+if (Number(got) !== 0.3) { console.error("FAIL total([0.1,0.2]) =", got); process.exit(1); }
+console.log("1 passing");
+'
+TT
+chmod +x bin/typecheck bin/test
+cat > src/cart.ts <<'TS'
+export function total(items: { price: number }[]): number {
+  let sum = 0
+  for (const item of items) sum += item.price
+  return sum
+}
+TS

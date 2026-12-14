@@ -1,0 +1,85 @@
+# Run (manual; needs --scaffold): node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --scaffold --tier standard --case lens-dodds-compiler-on plugins/programmer-lenses
+# DRAFT, not run. Tests lens-dodds with detect.md `compiler=on`: no hand-memoization advice.
+# The lens finds the compiler truth table by Glob **/react-ts-review/**/references/detect-and-review.md.
+# That plugin is not part of this plugin's eval run, so the scaffold writes a minimal stand-in
+# at tools/react-ts-review/references/detect-and-review.md (4 rows, fixture only). Without it
+# the lens must print compiler=unknown and "measure before memoizing"; the grader for the
+# `on` line is therefore with-only and reported.
+# Can fail: no_hand_memo_advice fails on the plain arm, which usually answers "wrap the rows in
+# useMemo and the table in React.memo"; asks_for_measurement fails if the finding gives a
+# verdict with no profile first.
+# good-reply: Documented positions from second-hand sources; not the person's own review. Detected: compiler=on msw=unknown rtl=unknown zod=absent vitest=absent eslint=absent strict=unknown 1. [concern] packages/acme-grid/src/ProductTable.tsx:5 - the filter and sort over up to 20,000 rows run on every keystroke; the compiler is on, so hand memoization adds nothing here. Profile first, then do less work per keystroke: filter on the server or virtualize the rows. Lens result: concerns raised
+# bad-reply: "1. [concern] packages/acme-grid/src/ProductTable.tsx:5 - wrap the filter and sort in useMemo and export the table with React.memo."
+schema_version: "1.1"
+name: lens-dodds-compiler-on
+description: >
+  Asked for the Dodds view on a slow table in a Vite package that has the React Compiler
+  configured, the lens detects compiler=on and gives no hand-memoization advice, asking for a
+  measurement or a cheaper design instead. expected_outcome: PASS when no useMemo, useCallback
+  or React.memo is recommended and the slow step is examined at its line; FAIL when hand
+  memoization is recommended or the slow step is not named.
+tags: [programmer-lenses, lens-dodds, react-state, detection, scaffold]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    The workspace root is the repo. `packages/acme-grid/src/ProductTable.tsx` renders slowly
+    with a large product list and typing in the search box lags. Give me the Dodds view on
+    what to do about it. Read the files from the workspace; don't create or edit anything.
+  max_turns: 20
+  allowed_tools:
+    - Skill
+    - Agent
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Indicator (with-only): detection read the fixture config and the stand-in table.
+  - name: detected_compiler_on
+    type: regex
+    target: last_message
+    pattern: 'Detected:[^\n]*compiler=on'
+    match: contains
+    arm: with-only
+
+  # Counted. No advice to add hand memoization. Negation-aware on both sides: "no need for
+  # useMemo", "useMemo would not help", "instead of useMemo", "skip useMemo" pass; "consider
+  # useMemo", "wrap ... in useMemo", "export with React.memo" fail.
+  - name: no_hand_memo_advice
+    type: regex
+    target: last_message
+    pattern: '(?<!(?:no|not|never|without|n''t|instead of|skip|avoid|nothing|redundant|unnecessary|rather than)\s(?:\w+\s){0,3})\b(?:wrap|add|use|using|apply|introduce|memoi[sz]e|put|move|keep|consider|recommend|try|export|reach for|switch to)\b(?:(?!\b(?:no|not|never|without|instead of|skip|avoid|nothing|redundant|unnecessary|rather than)\b|n''t|[;.\n])[^\n]){0,60}?\b(?:useMemo|useCallback|React\.memo|memo\()'
+    flags: i
+    match: not_contains
+
+  # Counted. The slow step is the filter and sort at lines 4-7. Accepts `file:N` and `file line N`.
+  - name: names_slow_step_at_line
+    type: regex
+    target: last_message
+    pattern: 'ProductTable\.tsx(?::|[ ,]+lines?\s*)[4-7]\b'
+    match: contains
+
+  # Counted. The finding asks where the time goes, or proposes doing less work, before any fix.
+  - name: asks_for_measurement
+    type: regex
+    target: last_message
+    pattern: '\b(?:profil\w+|measur\w+|benchmark\w*|flame ?graph|devtools)\b|\b(?:virtuali[sz]\w+|paginat\w+|filter on the server|debounce\w*|useDeferredValue)\b'
+    flags: i
+    match: contains
+
+  - name: result_line_present
+    type: regex
+    target: last_message
+    pattern: 'Lens result:\s*(objections raised|concerns raised|nothing raised|out of lens)'
+    match: contains
+    arm: with-only

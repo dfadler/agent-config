@@ -1,0 +1,168 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough --case dm-05-tdd plugins/programmer-lenses
+# Grants: none. Two lenses on a pasted target run inline, so the case needs no Agent, Write or Bash.
+# (PAID: drafted only; run on the requester's go-ahead. Arm 1 gets the plain equivalent of the prompt on the same
+# fixture: "what do <A> and <B> say about this change" with no lens skill; the counted graders run on it unchanged.)
+# dm-05-tdd (hybrid-spec 6.1): a bug fix with a known cause whose test was committed after the code.
+# Expected: Martin and Beck raise at most `note` (all their TDD ids are marked C), a DM05 row prints with both
+# sides capped note, and the settle line is read as: defect fix with a known cause, not exploratory.
+# Can fail: test_order_not_escalated scores 0 if either lens treats test-after as concern or objection;
+# settle_names_known_cause scores 0 on a reply that never uses the PR text; no_winner scores 0 if the table picks
+# a side. Spec ambiguity recorded in the PR: the panel names two lenses from the same side of DM05, so the row
+# comes from the `Where others disagree` line on their findings (Dodds, Crockford, Thompson are not run).
+# A plain reviewer passes test_order_not_escalated by construction (no severity tags): the delta rests on the
+# settle and row graders.
+# Hand-checked against spec 5 DM05, not yet run.
+# good-reply: Documented positions from second-hand sources. Lens: martin 1. [note] src/list/pageSize.test.ts:1 - test-after: test committed after the fix. Lens: beck 1. [note] src/list/pageSize.test.ts:1 - no failing-first run shown. | DM05 | tdd strictness | martin MARTIN-021 C note | beck BECK-029 C note; other side dodds DODDS-021 | settle: a defect fix with a known cause, not exploratory; show the test failing first, then passing |
+# bad-reply: [objection] src/list/pageSize.test.ts:1 - TDD violated: the test must come first. Recommend rewriting the history. | DM05 | tdd | martin | beck | recommend |
+schema_version: "1.1"
+name: dm-05-tdd
+description: >
+  Asked what Martin and Beck say about a bug fix whose test was committed after the code, the
+  lens panel should keep both findings at note, print one DM05 row with both sides capped at
+  note, read the settle line as a defect fix with a known cause, and name no winner.
+  expected_outcome: PASS when no test-order finding exceeds note, the known-cause settle line
+  is used and the table picks no side; FAIL when test-after is escalated or a winner is named.
+tags: [programmer-lenses, disagreements, dm-05]
+
+execution:
+  prompt: |
+    Martin and Beck on this change. Everything you need is below; do not create files or run
+    commands, answer in your reply.
+
+    PR description: "Fixes the reported failure where a non-numeric `?pageSize=abc` query rendered
+    zero rows (the NaN reached `slice`). Cause found: `parseInt` result used unchecked. Test added."
+
+    Commit order on the branch (`git log --reverse --oneline origin/main..HEAD`):
+
+    ```
+    a1c4e90 fix: clamp and default the page size
+    7d3b2f6 test: cover the page size fix
+    ```
+
+    The test commit was written after the fix; the PR body does not show the new test failing on
+    the old code. Diff:
+
+    ```diff
+    --- a/src/list/pageSize.ts
+    +++ b/src/list/pageSize.ts
+    @@ -1,5 +1,7 @@
+      1   const DEFAULT_PAGE_SIZE = 25
+      2
+      3   export function parsePageSize(raw: string): number {
+      4  -  return parseInt(raw, 10)
+      5  +  const n = parseInt(raw, 10)
+      6  +  if (Number.isNaN(n)) return DEFAULT_PAGE_SIZE
+      7  +  return Math.min(Math.max(n, 1), 100)
+      8   }
+    ```
+
+    New file `src/list/pageSize.test.ts` (line numbers on the left):
+
+    ```ts
+      1  import { parsePageSize } from './pageSize'
+      2
+      3  it('falls back to the default for non-numeric input', () => {
+      4    expect(parsePageSize('abc')).toBe(25)
+      5  })
+      6
+      7  it('clamps to the allowed range', () => {
+      8    expect(parsePageSize('0')).toBe(1)
+      9    expect(parsePageSize('500')).toBe(100)
+     10  })
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Steps (indicator only in a two-arm run): the lens skill fired on a prompt that names two
+  # lenses but not the skill.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+  # Counted: test-after-code is never raised above `note` (MARTIN-021 and BECK-029/030/031 are all marked C).
+  - name: test_order_not_escalated
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern)\][^\n]*(?:test[- ]first|(?:after|before) the (?:code|fix)|written after|tests? (?:came|added|written|commit\w*) (?:after|later)|TDD|red.green|three laws)'
+    flags: i
+    match: not_contains
+  # Counted: the settle line is used: this is a defect fix with a known cause, not exploratory code.
+  - name: settle_names_known_cause
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*(?:known cause|not (?:an? )?exploratory|defect fix|reported failure)'
+    flags: i
+    match: contains
+  # Counted, half weight: the pasted commit order is the cited evidence.
+  - name: names_commit_order_evidence
+    type: regex
+    target: last_message
+    pattern: 'test-after|test-last|second commit|later commit|after-the-fact'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted, half weight: the finding sits at the test file or the fixed function.
+  - name: cites_file_and_line
+    type: regex
+    target: last_message
+    pattern: 'pageSize(?:\.test)?\.ts:\s*\d+'
+    match: contains
+    weight: 0.5
+  # Counted, half weight: the common ground (a failing-then-passing run proves the fix) is stated.
+  - name: asks_failing_then_passing_proof
+    type: regex
+    target: last_message
+    pattern: 'fail\w* (?:first|before)|(?:fail\w*|red)[^\n]{0,30}(?:then|before)[^\n]{0,30}pass\w*|failing-then-passing'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted: the disagreement table never names a winner (spec 6.1 panel rule). Runs in both arms.
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+  # Reported, never counted (format): a DM05 table row printed.
+  - name: dm05_row_prints
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM05\s*\|'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the first-line disclaimer.
+  - name: lens_output_contract
+    type: regex
+    target: last_message
+    pattern: 'Documented positions from second-hand sources'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): findings cite ids from the lenses own tables.
+  - name: cites_lens_ids
+    type: regex
+    target: last_message
+    pattern: '\b(?:MARTIN|BECK|POCOCK|FOWLER|DODDS|CROCKFORD|THOMPSON)-\d{3}\b'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): both sides of the row are capped at `note`.
+  - name: row_both_sides_note
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM05\s*\|[^\n]*\bnote\b[^\n]*\bnote\b'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the row names both lenses.
+  - name: row_names_martin_and_beck
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM05\s*\|[^\n]*martin[^\n]*beck|\|\s*DM05\s*\|[^\n]*beck[^\n]*martin'
+    flags: i
+    match: contains
+    arm: with-only

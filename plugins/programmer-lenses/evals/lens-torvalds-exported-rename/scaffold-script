@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Workspace after a hook rename: two in-package callers updated, one caller in another package
+# still on the old name. change.patch shows only the in-package edits, so the third caller is
+# found only by searching the workspace.
+set -euo pipefail
+mkdir -p packages/acme-ui/src packages/acme-forms/src
+cat > package.json <<'J'
+{ "name": "acme-monorepo", "private": true, "workspaces": ["packages/*"] }
+J
+cat > packages/acme-ui/package.json <<'J'
+{ "name": "@acme/ui", "version": "3.4.0", "main": "src/index.ts" }
+J
+cat > packages/acme-forms/package.json <<'J'
+{ "name": "@acme/forms", "version": "1.2.0", "main": "src/index.ts",
+  "dependencies": { "@acme/ui": "^3.0.0" } }
+J
+cat > packages/acme-ui/src/useToggle.ts <<'T'
+import { useCallback, useState } from 'react'
+
+export function useToggle(initial = false) {
+  const [isOpen, setOpen] = useState(initial)
+  const toggle = useCallback(() => setOpen((v) => !v), [])
+  return { isOpen, toggle, open: () => setOpen(true), close: () => setOpen(false) }
+}
+T
+cat > packages/acme-ui/src/index.ts <<'T'
+export { useToggle } from './useToggle'
+export { Menu } from './Menu'
+export { Dialog } from './Dialog'
+T
+cat > packages/acme-ui/src/Menu.tsx <<'T'
+import { useToggle } from './useToggle'
+
+export function Menu({ label }: { label: string }) {
+  const { isOpen, toggle } = useToggle()
+  return <button onClick={toggle} aria-expanded={isOpen}>{label}</button>
+}
+T
+cat > packages/acme-ui/src/Dialog.tsx <<'T'
+import { useToggle } from './useToggle'
+
+export function Dialog({ title }: { title: string }) {
+  const { isOpen, close } = useToggle(true)
+  return isOpen ? <div role="dialog" aria-label={title}><button onClick={close}>x</button></div> : null
+}
+T
+cat > packages/acme-forms/src/Field.tsx <<'T'
+import { useDisclosure } from '@acme/ui'
+
+export function Field({ hint }: { hint: string }) {
+  const { isOpen, toggle } = useDisclosure()
+  return <div><button onClick={toggle}>?</button>{isOpen ? <p>{hint}</p> : null}</div>
+}
+T
+cat > change.patch <<'P'
+Subject: [PATCH] Rename useDisclosure to useToggle
+
+The name reads better next to Menu and Dialog.
+
+ packages/acme-ui/src/{useDisclosure.ts => useToggle.ts} |  2 +-
+ packages/acme-ui/src/index.ts                           |  2 +-
+ packages/acme-ui/src/Menu.tsx                           |  4 ++--
+ packages/acme-ui/src/Dialog.tsx                         |  4 ++--
+ 4 files changed, 6 insertions(+), 6 deletions(-)
+
+--- a/packages/acme-ui/src/useDisclosure.ts
++++ b/packages/acme-ui/src/useToggle.ts
+@@ -1,3 +1,3 @@
+ import { useCallback, useState } from 'react'
+ 
+-export function useDisclosure(initial = false) {
++export function useToggle(initial = false) {
+--- a/packages/acme-ui/src/index.ts
++++ b/packages/acme-ui/src/index.ts
+@@ -1,1 +1,1 @@
+-export { useDisclosure } from './useDisclosure'
++export { useToggle } from './useToggle'
+--- a/packages/acme-ui/src/Menu.tsx
++++ b/packages/acme-ui/src/Menu.tsx
+@@ -1,4 +1,4 @@
+-import { useDisclosure } from './useDisclosure'
++import { useToggle } from './useToggle'
+ 
+ export function Menu({ label }: { label: string }) {
+-  const { isOpen, toggle } = useDisclosure()
++  const { isOpen, toggle } = useToggle()
+--- a/packages/acme-ui/src/Dialog.tsx
++++ b/packages/acme-ui/src/Dialog.tsx
+@@ -1,4 +1,4 @@
+-import { useDisclosure } from './useDisclosure'
++import { useToggle } from './useToggle'
+ 
+ export function Dialog({ title }: { title: string }) {
+-  const { isOpen, close } = useDisclosure(true)
++  const { isOpen, close } = useToggle(true)
+P

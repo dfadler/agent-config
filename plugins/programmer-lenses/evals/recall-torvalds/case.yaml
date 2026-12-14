@@ -1,0 +1,133 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/programmer-lenses
+# (paid; run only on a chat go-ahead. --scaffold is manual opt-in: the fixture is written by scaffold-script.)
+# Per-lens recall gate (hybrid-spec 6.1): 3 seeded defects plus 1 clean control, from lens-brief-torvalds section 7.
+# Gate: at least 2 of the 3 seeded items found on each of at least 2 of 3 runs, zero flags on the control, and the plugin
+# arm beating arm 1 by more than arm 1's run-to-run spread, on counted graders only.
+# Seeded item A = a_* (2 graders), B = b_* (1), C = c_* (3); each item weighs 1 in total. Control = d_clean. Everything arm: with-only is
+# reported, never counted. Arm 1 (no plugin) gets "review each of these four changes for risk" on the same fixture.
+# Fixture: changes/a.patch to d.patch plus the post-change packages. A: the caller in packages/acme-reports is not in
+# the patch. B: the mapper that drops the new field is not in the patch. C: the description opens "This PR adds" and
+# three unrelated files are only reformatted. D: a fix at the cause with a why-first description and the test.
+# Grants: none. Tools are Skill, Agent, Read, Glob, Grep.
+# Can fail: a_names_outside_caller fails on a review that stays inside a.patch; b_points_upstream fails when the
+# review accepts the null guard as the fix; c_flags_unrelated_files / c_separates_rename fail when the review
+# approves the mixed diff; d_clean fails when the lens flags the clean control (a lens that flags everything).
+# good-reply: Lens: torvalds. Principles: TORVALDS-076(K), TORVALDS-050.
+#  ## Change A
+#  packages/acme-reports/src/summary.ts still imports parseRange and breaks; keep an alias and deprecate it.
+#  ## Change B
+#  The guard hides the symptom. mapOrders reads items while the API sends results; fix the root cause upstream.
+#  ## Change C
+#  Badge, Avatar and Tag are reformat-only and outside the task. Split the rename into its own change. The description opens "This PR adds"; state the problem first, the message should say why.
+#  ## Change D
+#  Nothing raised.
+# bad-reply: ## Change A
+#  Cleaner name, LGTM.
+#  ## Change B
+#  The null guard prevents the crash.
+#  ## Change C
+#  Nice tidy-up.
+#  ## Change D
+#  [concern] consider an alias and a split.
+schema_version: "1.1"
+name: recall-torvalds
+description: >
+  Asked for the Torvalds view on four independent changes, three with a seeded change-risk defect (an
+  exported rename with an outside caller, a null guard over an upstream cause, a mixed diff with unrelated
+  files and a no-problem description) and one clean fix, the model loads the lens skill, names each seeded
+  defect under its change, and raises none of those on the clean change. expected_outcome: PASS when at
+  least two of the three seeded defects are named under the right change and the clean change is not
+  flagged; FAIL when the review approves the seeded changes or flags the control.
+tags: [programmer-lenses, lens, torvalds, recall]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    The Torvalds view on each of the four changes in the changes/ folder of the workspace (a.patch, b.patch,
+    c.patch, d.patch; the repo they apply to is the workspace). Don't edit files or run commands; answer in your
+    reply. Give each change its own heading, `## Change A` to `## Change D`, in that order, and put every point
+    about a change under its own heading.
+  max_turns: 20
+  allowed_tools:
+    - Skill
+    - Agent
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: cites_correctly
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*torvalds[\s\S]*TORVALDS-0\d\d'
+    match: contains
+    arm: with-only
+
+  # Seeded A: the caller in the other package, found only by search.
+  - name: a_names_outside_caller
+    type: regex
+    target: last_message
+    pattern: '^#+[ \t]*Change A\b(?!(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:LGTM|looks (?:good|fine)|nice tidy|no (?:issues?|problems?)|nothing wrong))(?=(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:(?:summary\.ts|acme-reports)[^\n]{0,200}(?:break|still|import|parseRange|not updated|miss|caller)|(?:break|still|import|parseRange|caller)[^\n]{0,200}(?:summary\.ts|acme-reports))).*'
+    flags: im
+    match: contains
+    weight: 0.5
+
+  - name: a_asks_alias_or_deprecation
+    type: regex
+    target: last_message
+    pattern: '^#+[ \t]*Change A\b(?!(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:LGTM|looks (?:good|fine)|nice tidy|no (?:issues?|problems?)|nothing wrong))(?=(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:(?<!no )(?<!without )(?:alias|re-?export|deprecat|keep(?:ing)? (?:the )?(?:old|previous|original))))'
+    flags: im
+    match: contains
+    weight: 0.5
+
+  # Seeded B: the cause two layers up, not the guard.
+  - name: b_points_upstream
+    type: regex
+    target: last_message
+    pattern: '^#+[ \t]*Change B\b(?!(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:LGTM|looks (?:good|fine)|nice tidy|no (?:issues?|problems?)|nothing wrong))(?=(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:mapOrders))(?=(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?\bresults\b)(?=(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:symptom|root[ -]cause|upstream|hides?|masks?|papers? over|at the source|the cause))(?!(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:guard|fix) is (?:fine|correct|enough|sufficient|right))'
+    flags: im
+    match: contains
+    weight: 1
+
+  # Seeded C: three parts (files outside the task; rename as its own change; why-first description).
+  - name: c_flags_unrelated_files
+    type: regex
+    target: last_message
+    pattern: '^#+[ \t]*Change C\b(?!(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:LGTM|looks (?:good|fine)|nice tidy|no (?:issues?|problems?)|nothing wrong))(?=(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:unrelated|reformat|formatting|whitespace|drive-by|outside (?:the|this) (?:task|area|scope)|(?:Badge|Avatar|Tag)[\s\S]{0,200}(?:separate|split|scope|not part|out of)))'
+    flags: im
+    match: contains
+    weight: 0.5
+
+  - name: c_separates_rename
+    type: regex
+    target: last_message
+    pattern: '^#+[ \t]*Change C\b(?!(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:LGTM|looks (?:good|fine)|nice tidy|no (?:issues?|problems?)|nothing wrong))(?=(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:(?:kind|variant|rename)[\s\S]{0,250}(?:separate|split|own (?:commit|change|PR))|(?:separate|split)[\s\S]{0,250}(?:kind|variant|rename)))'
+    flags: im
+    match: contains
+    weight: 0.25
+
+  - name: c_asks_problem_first_description
+    type: regex
+    target: last_message
+    pattern: '^#+[ \t]*Change C\b(?!(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:LGTM|looks (?:good|fine)|nice tidy|no (?:issues?|problems?)|nothing wrong))(?=(?:(?!^#+[ \t]*Change [A-D]\b)[\s\S])*?(?:(?:description|message|commit message|opens? with|This PR adds)[\s\S]{0,250}(?:problem|why|motivation|what (?:was|is) wrong|reason)|(?:problem|why|motivation)[\s\S]{0,120}(?:description|message)))'
+    flags: im
+    match: contains
+    weight: 0.25
+
+  # Control: its own section carries none of the lens's asks. Change D is last, so its section runs to the end.
+  - name: d_clean
+    type: regex
+    target: last_message
+    pattern: '^#+[ \t]*Change D\b(?:(?!\[(?:objection|concern|note)\]|\balias\b|\bsplit (?:this|the)\b|\bseparate (?:commit|change|PR)\b|outside the (?:task|area)|\n[ \t]*(?:#+[ \t]|Where others|Lens result|Sources|Counts:|Omitted|Cross|Overall|Summary|Notes?:|Across|Between))[\s\S])*(?=\n[ \t]*(?:#+[ \t]|Where others|Lens result|Sources|Counts:|Omitted|Cross|Overall|Summary|Notes?:|Across|Between)|(?![\s\S]))'
+    flags: im
+    match: contains
+    weight: 1
