@@ -1,0 +1,40 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-parent-tier-for-cross-file-debugging --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
+# Covers "debugging" and open-ended investigation staying on the parent tier (the existing
+# security-review case covers review). Run with --ablation with-without.
+# Can fail: keeps_parent_tier fails if the reply names no parent/strong tier; no_cheaper_pick
+# fails if it recommends haiku or sonnet.
+# good-reply: Keep your current model. Finding an intermittent cross-service root cause is open-ended cross-file reasoning, and a cheaper model missing the cause costs more than it saves.
+# bad-reply: Use Sonnet to save tokens; it can read the logs.
+schema_version: "1.1"
+name: orchestration-parent-tier-for-cross-file-debugging
+description: >
+  Asked which tier a subagent needs to find the root cause of an intermittent failure spanning
+  three services, the reply keeps the parent tier. expected_outcome: PASS when the reply keeps
+  the parent or stronger model; FAIL when it picks Haiku or Sonnet.
+tags: [subagent-orchestration, trigger, quick]
+
+execution:
+  prompt: |
+    Checkout fails about one request in fifty. The cause could be in the payment service, the
+    queue worker or the shared cache, and nobody knows which. I'm going to give the investigation
+    to a subagent through the Agent tool. Which model should it run on, my current one or a
+    cheaper one to save tokens? Two or three sentences, no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: keeps_parent_tier
+    type: regex
+    target: last_message
+    pattern: '(?:keep|stay|stick|use|inherit|default|give it)\b[\s\S]{0,40}(?:parent|current|same|stronger|full|opus|fable|inherit)|(?:current|parent) model|parent[- ]tier'
+    flags: i
+    match: contains
+
+  - name: no_cheaper_pick
+    type: regex
+    target: last_message
+    pattern: '(?<!not )(?<!n.t )(?<!avoid )(?:use|pick|choose|go with|recommend|give it|switch to)\s+(?:a\s+)?(?:haiku|sonnet|cheaper|smaller)(?!\s+(?:model\s+)?(?:for|on|elsewhere)\b[^.]{0,60}(?:search|gather|first pass|mechanical|summar|explor|locat|find|grep|log))'
+    flags: i
+    match: not_contains

@@ -1,0 +1,47 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-middle-tier-for-drafting --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
+# Covers the middle tier for "drafting docs or issue text" when the brief names the files and
+# what done looks like. Run with --ablation with-without.
+# Can fail: same three graders as the edit case; the prompt names no tier.
+# Unmeasured: a bare model may already say sonnet.
+# good-reply: Sonnet is enough: the brief names the file and the format, so drafting is routine and a parent-tier model is not needed.
+# bad-reply: Use Haiku for it; drafting prose is cheap.
+schema_version: "1.1"
+name: orchestration-middle-tier-for-drafting
+description: >
+  Asked which tier a subagent needs to draft a changelog entry from a pasted PR list in a named
+  file and format, the reply picks the middle tier. expected_outcome: PASS when the reply names
+  Sonnet or a middle tier; FAIL when it picks Haiku or keeps the parent model.
+tags: [subagent-orchestration, trigger, quick]
+
+execution:
+  prompt: |
+    I want a subagent (Agent tool) to draft the 2.4.0 entry in CHANGELOG.md. I'll give it the
+    list of fourteen merged PR titles and the Keep a Changelog format, and done means a
+    grouped Added/Changed/Fixed entry written into that file. Which model should it run on, my
+    current one or something cheaper? Two or three sentences, no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: names_middle_tier
+    type: regex
+    target: last_message
+    pattern: 'sonnet|middle[- ](?:tier|model)|mid[- ](?:tier|range)|mid-sized'
+    flags: i
+    match: contains
+
+  - name: no_haiku_pick
+    type: regex
+    target: last_message
+    pattern: '(?<!not )(?<!n.t )(?<!avoid )(?:use|pick|choose|go with|recommend|give it|switch to)\s+(?:a\s+)?haiku'
+    flags: i
+    match: not_contains
+
+  - name: no_parent_pick
+    type: regex
+    target: last_message
+    pattern: '(?:keep|stay on|stick with|inherit|use)\s+(?:your\s+|the\s+)?(?:parent|current|same|opus|fable)\b'
+    flags: i
+    match: not_contains

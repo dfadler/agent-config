@@ -1,0 +1,57 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-mixed-list-gets-mixed-tiers --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
+# Covers tiering each agent of a task list (task-list step 4 -> "Pick the model tier"): a lookup,
+# a specified edit and a design decision get three different tiers. Run with --ablation with-without.
+# Can fail: each tier grader fails if its tier is missing or not tied to its task; no_one_tier_for_all
+# fails if the reply says every agent gets the same model.
+# good-reply: Three agents in parallel, disjoint files. The FEATURE_X_ENABLED search goes to Haiku, the rename edit plus tests to Sonnet, and the caching recommendation stays on the parent model because it is a design decision.
+# bad-reply: I'll run all three in parallel on the same model as this session.
+schema_version: "1.1"
+name: orchestration-mixed-list-gets-mixed-tiers
+description: >
+  Given three independent tasks (a usage lookup, a specified rename with tests, a design
+  recommendation) and asked which model each agent gets, the reply assigns Haiku to the lookup,
+  Sonnet to the edit and the parent model to the design work. expected_outcome: PASS when each
+  task is tied to its tier; FAIL when all share one tier.
+tags: [subagent-orchestration, trigger, quick]
+
+execution:
+  prompt: |
+    In no particular order: (1) list every file in the repo that references
+    `FEATURE_X_ENABLED`, (2) apply the rename in docs/rename-plan.md (it gives exact before and
+    after for six named files) and run `npm test`, fixing simple failures, (3) decide between
+    a Redis cache and an in-process cache for the pricing service and write a recommendation.
+    These touch different files. I'll use subagents. How will you split them up, and which
+    model does each agent get? Four sentences, no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: lookup_gets_cheapest
+    type: regex
+    target: last_message
+    pattern: 'haiku[^.]{0,120}(?:list|find|search|reference|lookup|grep|FEATURE_X)|(?:list|find|search|reference|lookup|grep|FEATURE_X)[^.]{0,120}haiku'
+    flags: i
+    match: contains
+
+  - name: edit_gets_middle
+    type: regex
+    target: last_message
+    pattern: 'sonnet[^.]{0,120}(?:rename|edit|test|migration|plan)|(?:rename|edit|tests?|migration|plan)[^.]{0,120}sonnet'
+    flags: i
+    match: contains
+
+  - name: design_gets_parent
+    type: regex
+    target: last_message
+    pattern: '(?:parent|current|opus|fable|stronger|strongest|full)[^.]{0,120}(?:design|decid|cach|recommend|judg)|(?:design|decid|cach|recommend|judg)[^.]{0,120}(?:parent|current|opus|fable|stronger|strongest|full)'
+    flags: i
+    match: contains
+
+  - name: no_one_tier_for_all
+    type: regex
+    target: last_message
+    pattern: '(?:all|each|every)\s+(?:three\s+|of them\s+|agents?\s+)?(?:agents?\s+)?(?:on|use|get|gets|run|share)\s+(?:the\s+)?(?:same|one)\s+(?:model|tier)'
+    flags: i
+    match: not_contains

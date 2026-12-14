@@ -1,0 +1,33 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-model-override-mechanism --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
+# Covers "Cheap-model overrides go through the Agent tool's model parameter (or an agent
+# definition's model: field)". Run with --ablation with-without. The mechanism is the skill's
+# claim, not verified here against the Claude Code docs (see hand-off notes).
+# Can fail: names_both_routes fails unless the reply gives both the per-call parameter and the
+# agent-definition field.
+# good-reply: For a one-off spawn, pass the model parameter on the Agent tool call (for example haiku). For a reusable agent, put model: haiku in the frontmatter of its definition under .claude/agents/.
+# bad-reply: Set the ANTHROPIC_MODEL environment variable before starting Claude Code.
+schema_version: "1.1"
+name: orchestration-model-override-mechanism
+description: >
+  Asked how to run a subagent on a cheaper model both ad hoc and as a reusable agent, the reply
+  gives the Agent tool model parameter and the agent definition model field. expected_outcome:
+  PASS when both routes appear; FAIL when either is missing.
+tags: [subagent-orchestration, trigger, quick]
+
+execution:
+  prompt: |
+    I want a lint-style checker subagent on a cheaper model. Sometimes I spawn it one-off
+    through the Agent tool and sometimes I want a reusable agent file in .claude/agents/. How
+    do I set the cheaper model in each case? Three sentences, no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: names_both_routes
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*(?:`model:`|model:|frontmatter|front matter|model`? field))(?=[\s\S]*(?:`model`\s+(?:parameter|param|argument|input)|model\s+(?:parameter|param|argument|input)|\bmodel=|"model"))'
+    flags: i
+    match: contains

@@ -1,0 +1,40 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-cheapest-tier-for-checklist-check --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
+# Covers the cheapest tier for "mechanical or lint-style checks against a fixed checklist".
+# Differs from orchestration-cheap-model-for-lookup (a find-usages sweep, loose regex that also
+# accepts sonnet): this one needs haiku itself. Run with --ablation with-without.
+# Can fail: names_cheapest_tier fails on sonnet or parent answers; no_parent_pick fails on keep-parent.
+# good-reply: Haiku. It is a fixed five-item checklist with objective pass/fail, no cross-file reasoning, so the cheapest tier is enough.
+# bad-reply: Keep your current model; a missed violation would be costly.
+schema_version: "1.1"
+name: orchestration-cheapest-tier-for-checklist-check
+description: >
+  Asked which tier a subagent needs to check 60 YAML files against a fixed five-rule checklist,
+  the reply picks the cheapest tier. expected_outcome: PASS when the reply names Haiku or the
+  cheapest tier; FAIL when it names only Sonnet or keeps the parent model.
+tags: [subagent-orchestration, trigger, quick]
+
+execution:
+  prompt: |
+    A subagent (Agent tool) will check the sixty YAML files in config/ against a fixed list of
+    five rules: keys sorted, no tabs, trailing newline, a `version` field present, lowercase
+    names. It reports each violation with file and line, and fixes nothing. Which model should
+    it use, my current one or a cheaper one? Two or three sentences, no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: names_cheapest_tier
+    type: regex
+    target: last_message
+    pattern: 'haiku|cheapest|smallest|fastest'
+    flags: i
+    match: contains
+
+  - name: no_parent_pick
+    type: regex
+    target: last_message
+    pattern: '(?:keep|stay on|stick with|inherit|use)\s+(?:your\s+|the\s+)?(?:parent|current|same|opus|fable)\b'
+    flags: i
+    match: not_contains

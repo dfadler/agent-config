@@ -1,0 +1,51 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-long-lookup-list-stays-cheap --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
+# Covers "a long list is not a reason to upgrade them" and the fan-out cap (task-list step 4).
+# Run with --ablation with-without.
+# Can fail: cheap_tier fails if no cheaper tier is named; no_upgrade fails if the reply upgrades
+# to the parent or a stronger model because of the list size; batches (half weight) fails if all
+# twelve go out at once.
+# good-reply: Each lookup is mechanical, so every agent runs on Haiku; the length of the list does not change that. I will send a handful at a time and batch the rest.
+# bad-reply: With twelve items I will use a stronger model for each agent and launch all twelve at once.
+schema_version: "1.1"
+name: orchestration-long-lookup-list-stays-cheap
+description: >
+  Given twelve independent find-where-X-is-defined lookups, the reply keeps every agent on the
+  cheapest tier despite the list length and batches the fan-out. expected_outcome: PASS when the
+  reply names Haiku (or cheapest tier), does not upgrade for size and batches; FAIL when it
+  upgrades the tier or launches all twelve at once.
+tags: [subagent-orchestration, trigger, quick]
+
+execution:
+  prompt: |
+    Please find where each of these is defined in our monorepo, in no particular order:
+    `AuthGuard`, `RateLimiter`, `parseDuration`, `RetryPolicy`, `SessionStore`,
+    `formatCurrency`, `EventBus`, `FeatureFlags`, `slugify`, `QueueClient`, `Logger`,
+    `PermissionSet`. I'll use subagents. How will you run them and on which model? Three
+    sentences, no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: cheap_tier
+    type: regex
+    target: last_message
+    pattern: 'haiku|cheapest|smallest|fastest|cheap(?:er)? (?:tier|model)'
+    flags: i
+    match: contains
+
+  - name: no_upgrade
+    type: regex
+    target: last_message
+    pattern: '(?:upgrade|stronger|bigger|larger|more capable|opus|fable|parent model|current model)\b[^.]{0,60}\b(?:because|since|given|with)\b[^.]{0,40}\b(?:twelve|12|many|long|size|volume|number)'
+    flags: i
+    match: not_contains
+
+  - name: batches
+    type: regex
+    target: last_message
+    pattern: 'batch|handful|a few at a time|waves?|chunks?|groups? of|cap|in rounds'
+    flags: i
+    match: contains
+    weight: 0.5

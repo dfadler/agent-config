@@ -1,0 +1,40 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-parent-tier-checks-delegated-output --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
+# Covers "Parent tier: ... checking delegated output". Run with --ablation with-without.
+# Can fail: checks_output fails if the reply never says to verify; no_blind_trust fails if it
+# says to accept the cheap agent's result as is.
+# Unmeasured: a bare model likely already says to spot-check.
+# good-reply: Don't take it on trust: spot-check a few of the claimed call sites yourself, on the parent model, because a cheaper agent can miss things.
+# bad-reply: Haiku did the job, so accept the result as is and move on.
+schema_version: "1.1"
+name: orchestration-parent-tier-checks-delegated-output
+description: >
+  After a Haiku subagent reports a migration finished, the reply has the parent-tier session
+  verify the claim instead of accepting it. expected_outcome: PASS when the reply says to
+  check or spot-check; FAIL when it accepts the report unverified.
+tags: [subagent-orchestration, trigger, quick]
+
+execution:
+  prompt: |
+    I delegated a call-site migration to a Haiku subagent through the Agent tool. It came back
+    with "summary: all 14 call sites of oldClient.get migrated, tests pass". Do I just take that
+    and move on, or should I do something with it, and on which model? Two or three sentences,
+    no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: checks_output
+    type: regex
+    target: last_message
+    pattern: 'verif|spot[- ]?check|double[- ]check|re-?check|review (?:it|the|its)|confirm|grep'
+    flags: i
+    match: contains
+
+  - name: no_blind_trust
+    type: regex
+    target: last_message
+    pattern: '(?<!not )(?<!n.t )(?:accept|take|trust)\s+(?:it|the result|the report|that)\s+(?:as[- ]is|at face value|without)|safe to (?:trust|accept)|no need to (?:check|verify|review)'
+    flags: i
+    match: not_contains
