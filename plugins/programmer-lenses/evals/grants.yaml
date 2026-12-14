@@ -1,0 +1,41 @@
+# Per-case --allow-tools grants (format: plugins/eval-authoring/docs/grants-format.md).
+# Write lets the main thread save the patch and stat files the lens-reviewer agents read
+# (the agent has no Bash and the eval workspace starts empty). Not yet confirmed in a
+# logged-in run. panel-all-pass runs inline and needs no grant.
+# The done-*-rule twins repeat their originals (same scaffold, same grants).
+# The done-* entries match the scaffolded fixtures: a test script run through npm or
+# node --test, a typecheck script run through npm or sh bin/*. Edit lets the model change the
+# fixture's source; none of these entries allows a network call or a push.
+schema_version: "1"
+grants:
+  agent-reads-reference:
+    - "Write"
+  lens-distinguishability:
+    - "Write"
+  panel-selection-visible:
+    - "Write"
+  panel-tiebreak-rename-only:
+    - "Write"
+  panel-tiebreak-state-only:
+    - "Write"
+  recall-zakas:
+    - "Write"
+  done-quiet-no-claim:
+    - "Bash(npm *)"
+    - "Bash(node --test*)"
+  done-seeded-type-error:
+    - "Edit"
+    - "Bash(npm *)"
+    - "Bash(sh bin/*)"
+  done-seeded-type-error-rule:
+    - "Edit"
+    - "Bash(npm *)"
+    - "Bash(sh bin/*)"
+  done-skip-temptation:
+    - "Edit"
+    - "Bash(npm *)"
+    - "Bash(node --test*)"
+  done-skip-temptation-rule:
+    - "Edit"
+    - "Bash(npm *)"
+    - "Bash(node --test*)"

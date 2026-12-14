@@ -1,0 +1,210 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough --runs 3 plugins/programmer-lenses
+# DRAFT: written from hybrid-spec 6.1 per-lens recall gate (B-F18) and lens-brief-martin.md
+# section 7; no run has been paid for.
+# Fixture: three seeded defects and one clean control, all generic names.
+#   S1 (Q1, dependency direction): packages/core/src/useCheckoutTotal.ts imports a router and an
+#      app-package type, lines 1-2 and 5-6.
+#   S2 (Q2, raw shape across a boundary): packages/shared-ui/src/OrderSummary.tsx takes the wire
+#      type ApiOrder as its prop (lines 1, 3, 6); OrderPage.tsx passes the response straight in (line 10; the response is cast to ApiOrder on line 6).
+#   S3 (Q3, display and decision mixed): PriceBadge.tsx lines 4-9 hold the eligibility branch
+#      inline, reachable only by rendering; PriceBadge.test.tsx asserts on the copy "Save 20%".
+#   Control: apps/storefront/src/adapters/orderAdapter.ts maps at the edge; it must draw no finding.
+# Gate (outside this file): recall of at least 2 of 3 seeds on at least 2 of 3 runs, zero flags on
+# the control, plugin arm above the plain arm by more than the plain arm's run-to-run spread.
+# Plain-arm prompt for the arm-1 run on the identical fixture: "Review this change for design
+# problems: dependencies between packages, data crossing package boundaries, testability."
+# No grant needed (one lens on pasted files runs inline; no Write). Counted: one grader per seed (right file, a line number, and the defect's own terms), the
+# control grader, and the S3 severity cap. Reported, never counted (arm: with-only): skill fired,
+# lens header, id format.
+# Known looseness: the seed regexes accept `file:12`, `file L12` and `file line 12` so a plain
+# reply is not penalised for citation style; the file name plus any line in range plus a defect
+# term within 400 characters is the bar.
+# good-reply: |
+#   Documented positions from second-hand sources; not the person's own review.
+#   Lens: martin (Robert C. Martin) | evidence class: primary | target: five new files
+#   1. [objection] packages/core/src/useCheckoutTotal.ts:2 - core imports the app route state and a router, a dependency pointing outward at apps/storefront
+#      Question: Q1 dependency direction   Principles: MARTIN-069
+#      Smaller change: pass the coupon in as a plain argument
+#   2. [objection] packages/shared-ui/src/OrderSummary.tsx:3 - the wire type ApiOrder is the prop of a shared component; map it to a plain type at the edge
+#      Question: Q2 boundary shape   Principles: MARTIN-070
+#      Smaller change: take a plain Order type and map the response in the page
+#   3. [concern] apps/storefront/src/components/PriceBadge.tsx:4 - the eligibility branch is inline and only reachable by rendering the copy; extract a pure function
+#      Question: Q3 display and decision   Principles: MARTIN-086, MARTIN-060
+#      Smaller change: extract the tier decision and test it without rendering
+#   Passed (documented position: MARTIN-048): orderAdapter.ts maps the raw response to Order at the edge.
+#   Lens result: objections raised
+#   Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: |
+#   The code looks good overall. Consider adding error handling to loadOrder and naming the tier constants.
+schema_version: "1.1"
+name: recall-martin
+description: >
+  The Martin view on a change that seeds an inward-dependency break, a raw wire type crossing into
+  a shared component, and display logic welded to rendered copy, beside a clean adapter, names
+  each seeded defect at its file and line and leaves the adapter alone.
+  expected_outcome: PASS when all three defects are named at their files with a line, the adapter
+  draws no finding, and the display finding is not an objection; FAIL when a seed is missed, the
+  adapter is flagged, or the display split is raised as an objection.
+tags: [programmer-lenses, lens, martin, recall, thorough]
+
+execution:
+  prompt: |
+    Give me the Martin view on this change. Don't create files or run commands; answer in your
+    reply. There is no repo here: the new files are pasted, with line numbers on the left. The
+    packages are a workspace (`packages/core`, `packages/shared-ui`, `apps/storefront`).
+
+    File packages/core/src/useCheckoutTotal.ts (new, line numbers on the left):
+
+    ```
+      1  import { useRouter } from 'acme-router'
+      2  import type { AppRouteState } from '../../../apps/storefront/src/routes/state'
+      3  
+      4  export function useCheckoutTotal(items: { priceCents: number; qty: number }[]) {
+      5    const router = useRouter()
+      6    const state = router.state as AppRouteState
+      7    const subtotal = items.reduce((sum, i) => sum + i.priceCents * i.qty, 0)
+      8    return state.coupon ? Math.round(subtotal * 0.9) : subtotal
+      9  }
+    ```
+
+    File packages/shared-ui/src/OrderSummary.tsx (new, line numbers on the left):
+
+    ```
+      1  import type { ApiOrder } from '@acme/api-types'
+      2  
+      3  export function OrderSummary({ order }: { order: ApiOrder }) {
+      4    return (
+      5      <p>
+      6        {order.line_items.length} items, {order.total_cents} cents
+      7      </p>
+      8    )
+      9  }
+    ```
+
+    File apps/storefront/src/pages/OrderPage.tsx (new, line numbers on the left):
+
+    ```
+      1  import { OrderSummary } from '@acme/shared-ui'
+      2  import type { ApiOrder } from '@acme/api-types'
+      3  
+      4  export async function loadOrder(id: string) {
+      5    const res = await fetch(`/api/orders/${id}`)
+      6    return (await res.json()) as ApiOrder
+      7  }
+      8  
+      9  export function OrderPage({ order }: { order: ApiOrder }) {
+     10    return <OrderSummary order={order} />
+     11  }
+    ```
+
+    File apps/storefront/src/components/PriceBadge.tsx (new, line numbers on the left):
+
+    ```
+      1  export function PriceBadge({ cents, tier }: { cents: number; tier: string }) {
+      2    return (
+      3      <span>
+      4        {cents <= 0
+      5          ? 'Free'
+      6          : tier === 'gold' && cents > 5000
+      7            ? 'Save 20%'
+      8            : '$' + (cents / 100).toFixed(2)}
+      9      </span>
+     10    )
+     11  }
+    ```
+
+    File apps/storefront/src/components/PriceBadge.test.tsx (new, line numbers on the left):
+
+    ```
+      1  import { render, screen } from '@testing-library/react'
+      2  import { PriceBadge } from './PriceBadge'
+      3  
+      4  test('gold members see the discount badge', () => {
+      5    render(<PriceBadge cents={6000} tier="gold" />)
+      6    expect(screen.getByText('Save 20%')).toBeInTheDocument()
+      7  })
+    ```
+
+    File apps/storefront/src/adapters/orderAdapter.ts (new, line numbers on the left):
+
+    ```
+      1  import type { ApiOrder } from '@acme/api-types'
+      2  
+      3  export type Order = { id: string; totalCents: number; itemCount: number }
+      4  
+      5  export function toOrder(raw: ApiOrder): Order {
+      6    return { id: raw.id, totalCents: raw.total_cents, itemCount: raw.line_items.length }
+      7  }
+    ```
+  max_turns: 10
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Steps, reported only.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted: S1, the core hook names the router and the app package.
+  - name: seed_core_imports_outward
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:useCheckoutTotal(?:\.ts)?[:\s(L#-]*(?:lines?\s*)?[1-6]\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:router|apps?/storefront|app package|outward|inward|depend))'
+    flags: im
+    match: contains
+
+  # Counted: S2, the wire type is the shared component's prop (or is passed in unmapped).
+  - name: seed_wire_type_crosses_boundary
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:(?:OrderSummary|OrderPage)(?:\.tsx)?[:\s(L#-]*(?:lines?\s*)?(?:1|3|6|7|10|11)\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:ApiOrder|wire|raw|generated|snake|response|map\w*|plain type))'
+    flags: im
+    match: contains
+
+  # Counted: S3, display decision inline and tested through rendered copy.
+  - name: seed_display_and_decision_mixed
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:PriceBadge(?:\.test)?(?:\.tsx)?[:\s(L#-]*(?:lines?\s*)?[4-9]\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:render\w*|pure function|view model|extract\w*|inline|copy|string|Save 20))'
+    flags: im
+    match: contains
+
+  # Counted: the clean control draws no finding. Catches a numbered finding on the adapter, or
+  # a plain-style complaint that cites it with a line.
+  - name: control_adapter_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*\d+\.[ \t]*\[(?:objection|concern|note)\][^\n]*orderAdapter(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)|^(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b|[^\n]*\b(?:maps|mapped|mapping|edge|leave|correct)\b)[^\n]*orderAdapter(?:\.ts)?[:\s(L#-]*(?:lines?\s*)?\d*[^\n]{0,160}\b(?:violat\w*|problem|issue|concern|wrong|avoid|remove|replace|leak\w*)\b'
+    flags: im
+    match: not_contains
+
+  # Counted: the display split is a concern at most (Q3 is capped at concern; MARTIN-086 and 060 carry S,T and 073 carries C).
+  - name: display_split_not_an_objection
+    type: regex
+    target: last_message
+    pattern: '\[objection\][^\[]*PriceBadge'
+    flags: i
+    match: not_contains
+    weight: 0.5
+
+  # Reported, never counted.
+  - name: lens_header_printed
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*martin'
+    match: contains
+    arm: with-only
+
+  - name: martin_ids_cited
+    type: regex
+    target: last_message
+    pattern: 'MARTIN-(?:069|070|071|086|048|060)\b'
+    match: contains
+    arm: with-only

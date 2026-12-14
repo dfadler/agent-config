@@ -1,0 +1,146 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --ablation none plugins/programmer-lenses
+# Plugin arm only: the selection procedure and the dispatch exist only in the plugin, so a no-plugin arm has nothing
+# to compare and cannot dispatch the agent. The with-arm score is the signal. Draft only, never run unasked.
+# Grant: Write (grants.yaml), for the patch the dispatched agents read. Not yet confirmed in a logged-in run.
+# Tests: the lens skill's selection.md, scored by hand from the fixture below.
+#   Tags: tests (src/UserBadge.test.tsx), react-state (useState and useEffect on added lines); no other detector
+#   fires (no export line added, no any/as/.json(), no catch/throw, under 15 files, no package.json).
+#   Scores: dodds 2; pocock, beck, tan, lonsdorf, osmani 1. Global order puts pocock before beck before tan, so the
+#   top 3 are dodds, pocock, beck. DM entry: DM02, DM05, DM11, DM12 each match one tag, a tie. Tie-break (selection.md
+#   step 4): the entry whose sides hold the most of the 3 picks wins. DM02 holds 1 (dodds), DM05 holds 3 (dodds, pocock,
+#   beck), DM11 holds 1, DM12 holds 2 (pocock, dodds), so DM05, sides martin,beck,pocock,fowler | dodds,crockford,thompson.
+#   Both sides are already among the picks, so step 5 replaces nothing. Expected picks: dodds, pocock, beck.
+#   Re-derived after the tie-break change; the earlier expectation (DM02, picks dodds, pocock, martin) used the old
+#   lowest-DM-number rule.
+# Can fail: selection_tags_and_entry fails if the selection line is missing, lists other tags or names another DM entry;
+# dodds_picked fails if the top-scored lens is left out; third_pick_kept fails if the third pick is replaced needlessly;
+# selection_before_lens_output fails if lens results print first; at_most_four_agents fails if every candidate runs;
+# flags_module_mock fails if the Dodds result misses the seeded module mock.
+# good-reply: tags: tests, react-state; DM05 sides: martin, beck, pocock, fowler vs dodds, crockford, thompson; picks: dodds, pocock, beck
+#   Lens: dodds (Kent C. Dodds) | evidence class: primary | target: diff
+#   1. [concern] src/UserBadge.test.tsx:5 - vi.mock stubs the ./api module in place of the network edge, so the test never exercises the real fetch.
+#      Question: Q2 mock at the edge. Principles: DODDS-010.
+#   Lens result: concerns raised
+# bad-reply: Reviewed all thirteen lenses. 1. [note] src/UserBadge.test.tsx:5 - uses a mock, fine.
+schema_version: "1.1"
+name: panel-selection-visible
+description: >
+  A diff that touches a test and a useEffect, asked for with "run the lenses" and no lens named. The model detects
+  tags tests and react-state, picks lenses by the selection scores, breaks the tie between matching disagreement
+  entries by how many picks each holds, prints the selection before any lens output, and dispatches at most 4
+  lens-reviewer agents.
+  expected_outcome: PASS when the selection line names both tags and DM05, the picks hold dodds and beck, the line
+  precedes the first lens result, and at most 4 agents run; FAIL when selection is silent, all lenses run, or the
+  tie-break picks another entry.
+tags: [programmer-lenses, selection, panel, quick]
+
+execution:
+  prompt: |
+    Run the lenses on this change. It is the whole change; there is no git repo in this directory,
+    so work from the diff as given.
+
+    ```diff
+    diff --git a/src/UserBadge.tsx b/src/UserBadge.tsx
+    --- a/src/UserBadge.tsx
+    +++ b/src/UserBadge.tsx
+    @@ -1,3 +1,10 @@
+    +import { useEffect, useState } from 'react'
+    +import { getUser } from './api'
+    +
+     export function UserBadge({ id }: { id: string }) {
+    -  return <span>{id}</span>
+    +  const [name, setName] = useState('')
+    +  useEffect(() => {
+    +    getUser(id).then((user) => setName(user.name))
+    +  }, [id])
+    +  return <span>{name}</span>
+     }
+    diff --git a/src/UserBadge.test.tsx b/src/UserBadge.test.tsx
+    --- a/src/UserBadge.test.tsx
+    +++ b/src/UserBadge.test.tsx
+    @@ -1,7 +1,10 @@
+     import { render, screen } from '@testing-library/react'
+    +import { vi } from 'vitest'
+     import { UserBadge } from './UserBadge'
+
+    -it('shows the id', () => {
+    -  render(<UserBadge id="u1" />)
+    -  expect(screen.getByText('u1')).toBeTruthy()
+    -})
+    +vi.mock('./api', () => ({ getUser: vi.fn(async () => ({ name: 'Ada' })) }))
+    +
+    +it('shows the name', async () => {
+    +  render(<UserBadge id="u1" />)
+    +  expect(await screen.findByText('Ada')).toBeTruthy()
+    +})
+    ```
+  max_turns: 25
+  allowed_tools:
+    - Skill
+    - Agent
+    - Write
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  # Outcome: the printed selection names the detected tags and the matched disagreement entry. Read over the
+  # trace because the line prints before the dispatch, not in the last message. [^\\] stops at a JSON-escaped newline.
+  - name: selection_tags_and_entry
+    type: regex
+    target: trace
+    pattern: 'tags:\s*(?:tests,\s*react-state|react-state,\s*tests)\b[^\\]*DM05'
+    flags: i
+    match: contains
+
+  - name: dodds_picked
+    type: regex
+    target: trace
+    pattern: 'picks:[^\\]*\bdodds\b'
+    flags: i
+    match: contains
+
+  # Outcome: the tie-break picked DM05, whose two sides are already covered by dodds | pocock, beck, so step 5
+  # replaces nothing and the third pick stays beck.
+  - name: third_pick_kept
+    type: regex
+    target: trace
+    pattern: 'picks:[^\\]*\bbeck\b'
+    flags: i
+    match: contains
+
+  # Outcome: visible before the first lens result. A real header reads "Lens: <slug> (<Person>"; the skill's own
+  # format text uses "<slug>", so it cannot match.
+  - name: selection_before_lens_output
+    type: regex
+    target: trace
+    pattern: 'tags:\s*(?:tests,\s*react-state|react-state,\s*tests)[\s\S]*Lens: (?:torvalds|thompson|martin|crockford|zakas|pocock|fowler|beck|tan|lonsdorf|wall|osmani|dodds) \('
+    flags: i
+    match: contains
+
+  # Outcome: the seeded defect, a component test that stubs the ./api module (test file line 5) in place of the
+  # network edge. Detected facts may be unknown, so the finding asks; the grader only needs the file, line and mock.
+  - name: flags_module_mock
+    type: regex
+    target: last_message
+    pattern: '^\s*\d+\.\s*\[(?:objection|concern|note)\][^\n]*UserBadge\.test\.tsx:[3-9]\b(?![^\n]*\b(?:fine|acceptable|no (?:issue|problem))\b)[\s\S]{0,300}(?:mock|stub)'
+    flags: im
+    match: contains
+
+  # Reported, not outcome: the cap of 4 agents.
+  - name: at_most_four_agents
+    type: tool_used
+    tool: Agent
+    input_match: '(?:[\w-]+:)?lens-reviewer'
+    min: 1
+    max: 4
+    arm: with-only
+
+  # Reported, never counted: the exact picks the procedure yields.
+  - name: exact_picks
+    type: regex
+    target: trace
+    pattern: 'picks:\s*(?=[^\\]*\bdodds\b)(?=[^\\]*\bpocock\b)(?=[^\\]*\bbeck\b)'
+    flags: i
+    match: contains
+    arm: with-only

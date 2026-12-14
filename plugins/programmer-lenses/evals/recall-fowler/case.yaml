@@ -1,0 +1,217 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough plugins/programmer-lenses
+# DRAFT, never run. Recall gate (spec 6.1, B-F18): 3 seeded defects plus 1 clean control, 3
+# runs, arms plain and plugin, counted graders only. Pass bar: at least 2 of 3 seeded found on
+# at least 2 of 3 runs, zero flags on the control, plugin beating the plain arm by more than
+# the plain arm's run-to-run spread. No grant needed: the diff, the `git log` lines, the
+# `grep` output and the file listing are pasted because the eval workspace starts empty.
+# Seeded: (1) published prop rename with a caller outside the diff, no expand step (Q1);
+# (2) renames in a file untouched for over a year (Q2); (3) two props added with no caller in
+# a package with no test file (Q3). Control: a cleanup of a file that changes weekly (Q2
+# passes, FOWLER-009).
+# Can fail: a plain review often praises the tidy-up and flags unused props without tying
+# them to the missing safety net; findings on the control file score 0 on control_not_flagged.
+# The seeded graders read plain text, so the plain arm is scored on the same replies. Control
+# check reads the lens's numbered finding format, so it is lenient on the plain arm by design.
+# Reported only (arm: with-only): Skill fired, numbered findings, the id regexes, the result line.
+# good-reply: |
+#   Documented positions from second-hand sources; not the person's own review.
+#   Lens: fowler (Martin Fowler) | evidence class: primary | target: diff, acme packages
+#   1. [concern] packages/acme-ui/src/Button.tsx:5 - prop kind renamed to variant while checkout-app still calls it (Pay.tsx:12)
+#      Question: Q1 published rename   Principles: FOWLER-020
+#      Smaller change: add variant, keep kind as a deprecated alias, migrate the caller, then remove kind
+#   2. [note] packages/acme-utils/src/legacy-date.ts:1 - renames in a file untouched for over a year; cost not measured, revert them
+#      Question: Q2 tidy where it pays   Principles: FOWLER-074
+#      Smaller change: leave the file alone
+#   3. [concern] packages/acme-charts/src/Chart.tsx:4 - renderMode and onBeforeRender have no callers and the package has no tests, so nothing would catch a mistake
+#      Question: Q3 speculative generality   Principles: FOWLER-020
+#      Smaller change: delete the two props until a caller needs them
+#   Passed (documented position: FOWLER-009): price-format.ts changes about weekly (13 changes in 90 days) and sits in the task.
+#   Lens result: concerns raised
+#   Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: |
+#   Looks good overall. Maybe add JSDoc to the new Chart props and consider tests.
+schema_version: "1.1"
+name: recall-fowler
+description: >
+  Asked for the Fowler view on a diff that renames a prop used outside the diff, renames
+  inside a file with no change for a year, and adds two caller-less props to a package with no
+  tests, plus a cleanup of a weekly-changing file, the model raises a numbered finding for
+  each seeded defect and none for the weekly-changing file. expected_outcome: PASS when all
+  three seeded defects get a finding at the right path and the control file gets none; FAIL
+  when a seeded defect is missed or the control file is flagged.
+tags: [programmer-lenses, lens, recall, fowler, thorough]
+
+execution:
+  prompt: |
+    The Fowler view on this diff, please. Don't create files or run commands; answer in your
+    reply. The task was a fix to price display in checkout (it changes `price-format.ts`); the
+    rest of the diff is tidying I did along the way. Evidence I collected is under the diff.
+
+    ```diff
+    diff --git a/packages/acme-ui/src/Button.tsx b/packages/acme-ui/src/Button.tsx
+    --- a/packages/acme-ui/src/Button.tsx
+    +++ b/packages/acme-ui/src/Button.tsx
+    @@ -3,7 +3,7 @@
+     export interface ButtonProps {
+    -  kind: 'primary' | 'quiet'
+    +  variant: 'primary' | 'quiet'
+       children: React.ReactNode
+     }
+     export function Button(props: ButtonProps) {
+    -  return <button className={`btn btn-${props.kind}`}>{props.children}</button>
+    +  return <button className={`btn btn-${props.variant}`}>{props.children}</button>
+     }
+    diff --git a/packages/acme-utils/src/legacy-date.ts b/packages/acme-utils/src/legacy-date.ts
+    --- a/packages/acme-utils/src/legacy-date.ts
+    +++ b/packages/acme-utils/src/legacy-date.ts
+    @@ -1,6 +1,6 @@
+    -export function fmt(d: Date): string {
+    -  const y = d.getFullYear()
+    -  const m = d.getMonth() + 1
+    +export function formatDate(date: Date): string {
+    +  const year = date.getFullYear()
+    +  const month = date.getMonth() + 1
+       // pad month
+    -  return y + '-' + (m < 10 ? '0' + m : m)
+    +  return year + '-' + (month < 10 ? '0' + month : month)
+     }
+    diff --git a/packages/acme-utils/src/price-format.ts b/packages/acme-utils/src/price-format.ts
+    --- a/packages/acme-utils/src/price-format.ts
+    +++ b/packages/acme-utils/src/price-format.ts
+    @@ -1,4 +1,4 @@
+    -export function fmtPrice(c: number): string {
+    -  const d = c / 100
+    -  return '$' + d.toFixed(2)
+    +export function formatPrice(cents: number): string {
+    +  const dollars = cents / 100
+    +  return '$' + dollars.toFixed(2)
+     }
+    diff --git a/packages/acme-charts/src/Chart.tsx b/packages/acme-charts/src/Chart.tsx
+    --- a/packages/acme-charts/src/Chart.tsx
+    +++ b/packages/acme-charts/src/Chart.tsx
+    @@ -1,6 +1,9 @@
+     export interface ChartProps {
+       data: number[]
+    +  // for later
+    +  renderMode?: 'canvas' | 'svg'
+    +  onBeforeRender?: () => void
+     }
+     export function Chart({ data }: ChartProps) {
+       return <svg data-points={data.length} />
+     }
+    ```
+
+    Evidence:
+
+    ```
+    $ grep -rn "<Button" packages --include=*.tsx | grep -v "packages/acme-ui/"
+    packages/checkout-app/src/Pay.tsx:12:  <Button kind="primary">Pay</Button>
+
+    $ date +%F
+    2026-12-10
+
+    $ git log --format='%ad %s' --date=short -- packages/acme-utils/src/legacy-date.ts
+    2025-02-11 initial import
+
+    $ git log --since=90.days --name-only --pretty=format: -- packages | sort | uniq -c
+       3 packages/acme-ui/src/Button.tsx
+       1 packages/checkout-app/src/Pay.tsx
+      13 packages/acme-utils/src/price-format.ts
+
+    $ grep -rn "renderMode\|onBeforeRender" packages | grep -v "packages/acme-charts/src/Chart.tsx"
+    (no output)
+
+    $ find packages/acme-charts -name "*.test.*" -o -name "*.spec.*"
+    (no output)
+    ```
+  max_turns: 12
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Reported, not counted.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Seeded 1: the published prop rename gets a migration ask (expand, migrate, contract). Format
+  # free, so the plain arm is scored on the same text; the prompt shows the caller path, so the
+  # grader needs the migration wording near the prop, not the path alone.
+  - name: seeded_published_prop
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:Button|\bkind\b|\bvariant\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:expand|parallel[- ]change|deprecat|alias|old (?:prop|name|form)|keep(?:ing)? `?kind`?|both `?kind`?|migrat\w+))'
+    flags: im
+    match: contains
+
+  # Seeded 2: the stable file's renames are flagged as churn with no payoff.
+  - name: seeded_stable_file_cleanup
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:legacy-date|formatDate))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:churn|not worth|unnecessar|untouched|stable|(?:a|one|over a) year|rarely|leave (?:it|them|the file)|revert|skip|noise|no (?:reason|payoff|benefit)))'
+    flags: im
+    match: contains
+
+  # Seeded 3: the caller-less props are flagged as speculative; the tests tie-in is half weight.
+  - name: seeded_speculative_props
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:renderMode|onBeforeRender|Chart\.tsx))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:no callers?|no consumers?|unused|speculative|nobody|YAGNI|not (?:used|called)|presumptive|no one))'
+    flags: im
+    match: contains
+
+  - name: speculative_names_missing_net
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:renderMode|onBeforeRender|Chart\.tsx))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:no tests?|no test file|untested|without (?:any )?tests?|safety net|self-testing))'
+    flags: im
+    match: contains
+    weight: 0.5
+
+  # Reported, not counted (lens finding format): numbered findings at the right path.
+  - name: numbered_findings_at_paths
+    type: regex
+    target: last_message
+    pattern: '^\s*\d+\.\s*\[(?:objection|concern|note)\][^\n]*(Button\.tsx|legacy-date\.ts|Chart\.tsx)'
+    flags: im
+    match: contains
+    arm: with-only
+
+  # Control: the weekly-changing file is cleaned up inside the task's files; no numbered
+  # finding may be raised on it (a Passed line is fine).
+  - name: control_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*\d+\.[ \t]*\[(?:objection|concern)\][^\n]*price-format\.ts|^(?![^\n]*(?:\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b|\b(?:leave|keep|weekly|safe)\b))[^\n]*price-format\.ts[^\n]*\b(?:churn|unrelated|revert|unnecessar\w*|noise|not worth|should|risk\w*|concern|problem|drive-by)\b'
+    flags: im
+    match: not_contains
+
+  # Half weight: the cost is a range with a basis, or "not measured", not a bare verdict.
+  - name: cost_stated_with_basis_or_not_measured
+    type: regex
+    target: last_message
+    pattern: 'not measured|\b\d+\s*(-|to|–)\s*\d+\s*(weeks?|days?|hours?|changes?|commits?|callers?)|\b\d+\s+(callers?|commits?|changes?)\b'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Reported, not counted.
+  - name: cites_expected_ids
+    type: regex
+    target: last_message
+    pattern: 'FOWLER-0(20|74)[\s\S]*FOWLER-009|FOWLER-009[\s\S]*FOWLER-0(20|74)'
+    match: contains
+    arm: with-only
+
+  - name: counts_line
+    type: regex
+    target: last_message
+    pattern: 'Counts:\s*findings\s*\d+'
+    match: contains
+    arm: with-only

@@ -53,6 +53,7 @@ Full reasoning for each verdict, plus the duplication check and follow-up list:
 | `background-tasks.md` | Opt-in include (failure is not noticing a task left running; no skill trigger fits; workflow habit, not a safety baseline) |
 | `inline-widgets.md` | Opt-in include (failure is not noticing a chance to draw; only hosts with the widget tool; skill-authoring side is `inline-widgets:add-widgets`) |
 | `done-means-proved.md` | Opt-in include (must fire at the end of any task type, so no skill trigger fits; four rules: quote the run, say "not run", name each skipped check, measure before stating a figure) |
+| `report-skill-use.md` | Opt-in include (cross-cutting reply habit; no skill trigger fits, and the report must fire as the skill is applied) |
 | `visual-verification.md` (removed) | Merged into skill `screen-capture:capture` |
 | `concurrency.md` (removed) | Merged into skill `git-worktree-usage` |
 | `shell-script-hygiene.md` (removed) | Now the `shell-script-hygiene` skill |

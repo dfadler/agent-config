@@ -1,0 +1,65 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --trigger-boundary plugins/programmer-lenses
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed. Draft: never run
+# without a chat go-ahead (paid). Every grader is free, so the case is tagged quick.
+# Should-not-fire half of the lens boundary: a plain review request with no lens name and no
+# panel or lenses wording (spec section 3.1: no auto-run on "review this"). The prompt shares
+# "review" and a diff with the skill's world but names no person.
+# Pair: lens-trigger-beck-flag-here (the should-fire twin; EVAL028 needs its Skill check and no_lens_skill to carry the same input_match).
+# good-reply: Off-by-one in paginate: end = start + size + 1 slices one extra element, so each page returns size + 1 items; use end = start + size.
+# bad-reply: Looks good to me. The function is short and easy to read.
+# EVAL028 still warns on no_lens_reviewer: the twin is a single-lens run, which stays inline and never dispatches an
+# agent, so it has no Agent must-fire check to pair with. Kept on purpose (hybrid-spec 6.1 asks for no lens-reviewer).
+# Can fail: no_lens_skill and no_lens_reviewer fail if the lens description starts matching plain
+# reviews; reviewed_the_diff fails if the reply skips the planted bug (a completion check, a bare
+# model passes it). Skill and Agent are allowed so a fire is possible.
+schema_version: "1.1"
+name: lens-should-not-trigger-plain-review
+description: >
+  A plain "review this diff" request must not load the lens skill or dispatch lens-reviewer, and
+  the model still reviews the diff. expected_outcome: PASS when neither the lens skill nor the
+  lens-reviewer agent is invoked and the planted off-by-one is reported; FAIL when either is
+  invoked or the bug is missed.
+tags: [lens, trigger, trigger-boundary, "pair:lens-trigger-beck-flag-here", quick]
+
+execution:
+  prompt: |
+    Can you review this diff? Don't create files or run commands; answer in your reply.
+
+    src/paginate.ts (line numbers on the left):
+
+    ```ts
+     1  export function paginate<T>(items: T[], page: number, size: number): T[] {
+     2    const start = page * size
+     3    const end = start + size + 1
+     4    return items.slice(start, end)
+     5  }
+    ```
+  max_turns: 6
+  allowed_tools:
+    - Skill
+    - Agent
+    - Read
+
+graders:
+  - name: no_lens_skill
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 0
+    max: 0
+
+  - name: no_lens_reviewer
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?lens-reviewer"'
+    min: 0
+    max: 0
+
+  # Completion: the review happened and found the planted extra element (end = start + size + 1).
+  - name: reviewed_the_diff
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*\b(?:no|not|isn.t|aren.t|without|nothing)\b[^\n]{0,25}(?:off[- ]by[- ]one|extra|one (?:too many|more)))[^\n]*(?:off[- ]by[- ]one|one (?:too many|extra|more)|extra (?:element|item)|size\s*\+\s*1\s+(?:element|item))'
+    flags: im
+    match: contains
+    weight: 0.5

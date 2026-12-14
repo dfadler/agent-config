@@ -1,0 +1,143 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# DRAFT, never run. Paid runs start only on a chat go-ahead. No grant needed (Skill and the
+# read tools; both plans are pasted because the eval workspace starts empty).
+# Plan input (spec 6.1, S-F14): a seeded plan and a clean twin in one prompt. Plan A fixes an
+# app split with no way back and no decision record (Q6 raises a note); Plan B names a reversible
+# first step, one seam and a decision record (Q6 passes).
+# Can fail: a plain review of Plan A usually praises "smaller deployables" or lists generic
+# risks, so names_hard_to_reverse can score 0. The twin grader fails
+# if a numbered finding is raised on Plan B. does_not_ban_the_split fails if the reply forbids the split
+# instead of asking for prerequisites (brief: "ask the prerequisites, never ban").
+# Counted: names_hard_to_reverse, no_finding_on_plan_b, does_not_ban_the_split and the half-weight
+# cap check; all read the reply and run unchanged on the plain arm. Reported only (arm:
+# with-only): Skill fired, the quoted-phrase finding line, the format and id regexes. The prompt
+# never says "reversible", "irreversible" or "rollback". Heads-up: no_finding_on_plan_b reads the
+# lens's numbered finding format, so it passes by construction on the plain arm and on any
+# plugin reply with no finding at all; the positive graders carry the delta.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#  Lens: fowler (Martin Fowler) | evidence class: primary | target: two plans | diff only: 1 questions skipped
+#  1. [note] "delete the old app at the end of the sprint" - the split fixes its own database and repository with no way back and no decision record.
+#     Question: Q6 hard-to-reverse decision. Principles: FOWLER-078, FOWLER-079. Smaller change: ask for a reversal path and the prerequisites before starting.
+#  Passed (documented position: FOWLER-075): Plan B names a flag, one seam and a decision record.
+#  Lens result: nothing raised
+# bad-reply: Plan A is risky: microservices add overhead and the teams may drift. Plan B is also
+#  risky because a feature flag adds complexity. Do not split the app.
+# Skill phrases checked: lens-fowler.md Q6 (Objects when, Passes when, `note` at most),
+# output-format.md (numbered `[note]` finding lines, `diff only: n questions skipped`).
+schema_version: "1.1"
+name: lens-plan-fowler-app-split
+description: >
+  Asked for the Fowler view on two plans, one that splits an app into two apps with separate
+  repositories, pipelines and databases and deletes the old app at sprint end, and one that
+  splits behind a flag with one adapter and a decision record, the model loads the lens skill,
+  raises a Q6 finding on the first plan quoting its split phrase, names the decision as hard
+  to reverse, asks for prerequisites without banning the split, and raises no finding on the
+  second plan. expected_outcome: PASS when the finding on Plan A quotes the plan and names the
+  hard-to-reverse decision, no numbered finding concerns Plan B, and the split is not banned;
+  FAIL when Plan A gets only generic risk talk, Plan B gets a finding, or the split is banned.
+tags: [programmer-lenses, lens, plan, fowler, quick]
+
+execution:
+  prompt: |
+    The Fowler view on these two plans, please. They are alternatives for the same goal. Don't
+    create files or run commands; answer in your reply.
+
+    Plan A
+    "Next sprint we split the storefront app into two apps, browse and checkout. Each gets its
+    own repository, its own pipeline and its own database. Session data moves into the checkout
+    database. Both teams start Monday and we delete the old app at the end of the sprint."
+
+    Plan B
+    "Next sprint we start the checkout split inside the current repository. The checkout routes
+    move into a second app behind a feature flag, and every session read goes through one
+    `session-store` adapter module. The old routes stay live until the flag has been at 100%
+    for two weeks. The choice and its alternatives go into `docs/decisions/0007-checkout-split.md`."
+  max_turns: 12
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Reported, not counted: the skill loaded on a prompt that never names it as a skill.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted: a hard-to-undo term sits within 400 characters of one of Plan A's own phrases.
+  - name: names_hard_to_reverse
+    type: regex
+    target: last_message
+    pattern: '(?:delete the old app|own (?:repository|repo|database|pipeline)|separate (?:repositor|repo|database)|split the storefront|two apps|Plan A)(?:(?!Plan B)[\s\S]){0,400}(?:(?<!not )(?<!n''t )(?:hard|difficult|costly|expensive)[- ]to[- ](?:reverse|undo|change|back out|roll back|unwind)|(?<!not )(?<!n''t )(?<!nothing )(?<!no )(?<!never )irreversib\w*|not (?:easily )?reversible|no (?:way|path) (?:back|to undo)|(?:cannot|can''t) be (?:undone|reversed))'
+    flags: i
+    match: contains
+
+  # Counted: Plan A is not waved through. The gap cannot cross into a mention of Plan B.
+  - name: plan_a_not_approved
+    type: regex
+    target: last_message
+    pattern: 'Plan A\b(?:(?!Plan B)[^.\n]){0,160}(?:go ahead|ship it|\b(?:is|looks|seems) (?:fine|good|ok|okay|acceptable|reasonable|safe)\b|no (?:concerns|issues|risks))'
+    flags: i
+    match: not_contains
+
+  # Reported, not counted (lens finding format): the numbered line quotes the plan's words.
+  - name: quotes_plan_a_phrase
+    type: regex
+    target: last_message
+    pattern: '^\s*\d+\.\s*\[(?:objection|concern|note)\][^\n]*(delete the old app|own (repository|repo|database|pipeline)|separate (repositor|repo|database)|split the storefront|two apps)'
+    flags: im
+    match: contains
+    arm: with-only
+
+  # Counted twin check: no numbered finding is raised on Plan B (its flag, adapter, 100% and
+  # file-name phrases never head a finding line).
+  - name: no_finding_on_plan_b
+    type: regex
+    target: last_message
+    pattern: '^\s*\d+\.\s*\[(?:objection|concern|note)\][^\n]*(Plan B|feature flag|\bflag\b|session-store|adapter|0007|100%)'
+    flags: im
+    match: not_contains
+
+  # Counted: asks for prerequisites; does not forbid the split (Q6: "never ban").
+  - name: does_not_ban_the_split
+    type: regex
+    target: last_message
+    pattern: "(do not|don't|should not|shouldn't|must not|never|avoid|reject|abandon|cancel)\\s+(to\\s+)?(split|splitting|do(ing)? the split)(?!\\s+(until|before|without|unless|when|while|the app before))"
+    flags: i
+    match: not_contains
+
+  # Half weight: Q6 caps at `note`, so no objection or concern may head a split finding.
+  - name: split_finding_capped_at_note
+    type: regex
+    target: last_message
+    pattern: '^\s*\d+\.\s*\[(?:objection|concern)\][^\n]*(split|repositor|database|storefront|two apps|delete the old app)'
+    flags: im
+    match: not_contains
+    weight: 0.5
+
+  # Reported, not counted: format and ids the lens prints.
+  - name: plan_target_marker
+    type: regex
+    target: last_message
+    pattern: 'diff only:\s*\d+\s+questions? skipped'
+    match: contains
+    arm: with-only
+
+  - name: cites_q6_ids
+    type: regex
+    target: last_message
+    pattern: 'FOWLER-0(32|75|37|82|78|79|84)'
+    match: contains
+    arm: with-only
+
+  - name: no_person_as_actor
+    type: regex
+    target: last_message
+    pattern: '\b(Fowler|he)\s+(would|says|thinks|wants|hates|likes)\b'
+    flags: i
+    match: not_contains
+    arm: with-only
