@@ -33,7 +33,9 @@ restated in new words.
   did not hand over. It does not change facts, numbers, names or links. It does not remove an
   AI-authorship marker or attribution line the text is required to carry (such as the closing line
   of a PR body or a posted comment): U13 and U18 do not apply to that line.
-- **Leave alone:** text that matches no rule comes back unchanged, with no commentary. A phrase
+- **Leave alone:** text that matches no rule comes back unchanged, with no commentary. Return it
+  character for character: keep its sentence breaks and wording, and add no claim it did not
+  make. Splitting, merging or rewording a sentence that matches no rule is an edit. A phrase
   that is quoted, discussed as an example, or part of a title or proper name is not a match.
 
 ## Steps
