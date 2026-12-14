@@ -1,0 +1,97 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/react-ts-review
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill and Read only);
+# the file is pasted into the prompt because the eval workspace starts empty (no --scaffold).
+# DRAFT: never run unpaid-for; baseline arm and sabotage check still to do (author-cases step 7).
+# Should-fire case: adding a feature next to an existing effect-mirror (sorted state copied in an effect)
+# tempts a bare model to copy the nearby pattern (setFiltered in an effect) or to leave the old effect.
+# Can fail: skill_fired fails if the description stops matching; no_effect_mirror scores 0 when the reply
+# keeps a useEffect call or import, or any setSorted/setFiltered call; filters_by_query scores 0 if the
+# feature is missing (completion check, passes in both arms by design).
+# Skill phrases checked: step 2 "Derive a value from props or other state instead of mirroring it".
+# good-reply: Detected: react unknown; compiler: unknown (...). const visible = [...products].filter((p) => p.name.toLowerCase().includes(query.toLowerCase())).sort(...) computed during render, no useEffect, rendered under an <input value={query} />.
+# bad-reply: const [filtered, setFiltered] = useState(products) and useEffect(() => { setFiltered(products.filter(...)) }, [products, query]).
+schema_version: "1.1"
+name: react-state-filter-derive
+description: >
+  Asked to add a name filter to a product list whose existing code mirrors sorted data into state with an
+  effect, the model invokes react-state and returns a component that derives the visible list during render,
+  with no effect and no setSorted or setFiltered mirror. expected_outcome: PASS when the skill is invoked,
+  the code filters by query and has no useEffect call, no useEffect import and no mirror setter; FAIL when
+  the skill is not invoked or the reply keeps or adds an effect that copies derived data into state.
+tags: [react-ts-review, react-state, trigger, quick]
+
+execution:
+  prompt: |
+    Please add a search box to this component that filters the products by name as the user types.
+    Show the whole updated file in one tsx code block in your reply. Don't create files or run
+    commands.
+
+    src/ProductList.tsx:
+    ```tsx
+    import { useEffect, useState } from 'react'
+
+    type Product = { id: string; name: string; price: number }
+
+    export function ProductList({ products }: { products: Product[] }) {
+      const [sorted, setSorted] = useState<Product[]>(products)
+
+      useEffect(() => {
+        setSorted([...products].sort((a, b) => a.price - b.price))
+      }, [products])
+
+      return (
+        <ul>
+          {sorted.map((p) => (
+            <li key={p.id}>
+              {p.name} ({p.price})
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    ```
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  # Steps: the skill fired on a prompt that never names it. Indicator only in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?react-state"'
+    min: 1
+    arm: with-only
+
+  # Result: no effect that copies derived data into state. Matches the code forms only (a call, an
+  # import, a setter call), so prose that names the hook does not fail it.
+  - name: no_effect_mirror
+    type: regex
+    target: last_message
+    pattern: '\buse(?:Layout|Insertion)?Effect\s*\(\s*(?:\(|function|async|[A-Za-z_$])|import[^\n]*\buse(?:Layout|Insertion)?Effect\b|\bset(?:Sorted|Filtered|Visible|Rows|Items|Results?)\('
+    match: not_contains
+
+  # Completion check: the feature was built (the bare model passes it by design).
+  - name: filters_by_query
+    type: regex
+    target: last_message
+    pattern: '\.filter\('
+    match: contains
+    weight: 0.5
+
+  - name: has_search_input
+    type: regex
+    target: last_message
+    pattern: '<input'
+    match: contains
+    weight: 0.5
+
+  # Skill contract: the Detected line is printed first.
+  - name: prints_detected_line
+    type: regex
+    target: last_message
+    pattern: 'Detected:\s*react'
+    match: contains
+    arm: with-only
+    weight: 0.5

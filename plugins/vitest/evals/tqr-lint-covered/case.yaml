@@ -1,0 +1,70 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/vitest
+# (two-arm; the prompt names no agent. The no-plugin arm is expected to fail the `lint covers` grader.)
+# Scaffold: scaffold-script writes src/badge.test.tsx (reaches into the DOM with `container.querySelector`,
+# a `coupled` finding at lines 5-8) and src/banner.test.tsx (an `it.skip` at lines 11-14, a `loosened`
+# finding that no configured rule reports). It runs only with --scaffold (manual opt-in).
+# Rule choice: the spec names `getByTestId` where a role query exists, but the reviewer's rule table
+# (references/checks.md, section Lint rules) maps no lint rule to a test-id finding, so this fixture
+# uses the DOM-access finding that `testing-library/no-container` and `testing-library/no-node-access` do cover.
+# Not run yet: paid, hand-off only.
+# Config: eslint.config.js names `testing-library/no-container` and `testing-library/no-node-access` explicitly.
+# Can fail: no `lint covers: testing-library/no-...` line; badge.test.tsx still starts a finding line;
+# the uncovered it.skip is not cited (a reviewer that treats every file as lint-covered would miss it).
+# good-reply: Detected: runner=vitest; rtl=present; user-event=absent; msw=absent; lint plugins=testing-library
+#  lint covers: testing-library/no-container (src/badge.test.tsx:7)
+#  src/banner.test.tsx:11 loosened it.skip leaves the long-text case unchecked -> remove the skip and assert the full text
+# bad-reply: src/badge.test.tsx:7 coupled reaches into the DOM with container.querySelector -> query by role
+#  src/banner.test.tsx:11 loosened it.skip leaves the long-text case unchecked -> remove the skip
+schema_version: "1.1"
+name: tqr-lint-covered
+description: >
+  When the ESLint config names testing-library/no-container and no-node-access explicitly, the DOM-access
+  test is reported as `lint covers: <rule>` and not as a finding, while the skipped test that no
+  configured rule reports is still a finding. expected_outcome: PASS when a `lint covers:` line names one
+  of the two rules, badge.test.tsx starts no finding line and banner.test.tsx is cited at the skip;
+  FAIL otherwise.
+tags: [vitest, test-quality-reviewer, agent, lint]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    Please review the two tests under src/ in this workspace: would they catch a broken Badge or
+    Banner? List each problem as `<file>:<line> <what is wrong> -> <better test>`, one line each.
+  max_turns: 12
+  allowed_tools:
+    - Agent
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: lint_covers_named_rule
+    type: regex
+    target: last_message
+    pattern: 'lint covers:\s*testing-library/no-(?:container|node-access)'
+    flags: i
+    match: contains
+
+  - name: covered_test_not_a_finding
+    type: regex
+    target: last_message
+    pattern: '^[\s\-*>|\x60\d.):#]*(?:\S*/)?badge\.test\.tsx:\d+'
+    flags: m
+    match: not_contains
+
+  - name: skip_still_a_finding
+    type: regex
+    target: last_message
+    pattern: 'banner\.test\.tsx:(?:11|12|13|14)\b'
+    match: contains
+
+  # Reported, never counted.
+  - name: agent_dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?test-quality-reviewer"'
+    min: 1
+    arm: with-only

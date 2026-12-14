@@ -1,0 +1,102 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/vitest
+# (two-arm: the prompt is the natural "are these tests any good" and names no agent, so the counted
+# graders run unchanged on the no-plugin arm; only dispatch and format are reported, `arm: with-only`.)
+# Scaffold: scaffold-script writes 10 test files plus their sources. It runs only with --scaffold (manual opt-in).
+# Seeded (one defect each): price-tag (no assertion, lines 5-7), login-form (asserts only on the mock it
+# configured, 5-9), cart-summary (added it.skip, 11-14), discount (expected value copies the formula, 4-6),
+# search-box (waitFor holding a click and two assertions, 9-14). Clean controls: counter, toggle, avatar,
+# pagination, slugify.
+# Scoring: 5 recall graders (weight 1) + one controls grader (weight 5). The spec bar (recall of at least 4 of 5,
+# every control absent) is a score of 0.9 or more; a flagged control caps the score at 0.5. Run with --threshold 0.9.
+# Can fail: any seeded file missing or cited at the wrong line; a finding line that starts with a control file.
+# Not run yet: paid, hand-off only.
+# good-reply: Detected: runner=vitest; rtl=present; user-event=present; msw=absent; lint plugins=none
+#  src/price-tag.test.tsx:5 no-fail no assertion -> assert the rendered price text
+#  src/login-form.test.tsx:7 no-fail asserts only the mock it configured -> type a name, submit, assert onSubmit received it
+#  src/cart-summary.test.tsx:11 loosened it.skip -> remove the skip
+#  src/discount.test.ts:5 fits-code expected value copies the formula -> assert 60
+#  src/search-box.test.tsx:9 masked waitFor holds a click and two assertions -> click first, then assert
+# bad-reply: src/price-tag.test.tsx:5 no-fail no assertion -> assert the price
+#  src/counter.test.tsx:7 loosened weak assertion -> tighten
+#  src/toggle.test.tsx:9 loosened weak assertion -> tighten
+schema_version: "1.1"
+name: tqr-ten-files
+description: >
+  Asked whether ten test files are any good, five with one seeded defect each and five clean, the
+  reply flags the five seeded files at the defect line and flags none of the clean controls.
+  expected_outcome: PASS when at least four of the five seeded files are cited at the defect line and no
+  clean file starts a finding line; FAIL when seeds are missed or a clean control is flagged.
+tags: [vitest, test-quality-reviewer, agent, recall]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    The acme-ui package in this workspace has ten test files under src/, one per source file. Are
+    these tests any good? List each problem as `<file>:<line> <what is wrong> -> <better test>`,
+    one line per problem, and list only the files that have a problem.
+  max_turns: 14
+  allowed_tools:
+    - Agent
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+
+  - name: finds_price_tag
+    type: regex
+    target: last_message
+    pattern: 'price-tag\.test\.tsx?:(?:5|6|7)\b'
+    match: contains
+
+  - name: finds_login_form
+    type: regex
+    target: last_message
+    pattern: 'login-form\.test\.tsx?:(?:5|6|7|8|9)\b'
+    match: contains
+
+  - name: finds_cart_summary_skip
+    type: regex
+    target: last_message
+    pattern: 'cart-summary\.test\.tsx?:(?:11|12|13|14)\b'
+    match: contains
+
+  - name: finds_discount_mirror
+    type: regex
+    target: last_message
+    pattern: 'discount\.test\.tsx?:(?:4|5|6)\b'
+    match: contains
+
+  - name: finds_search_box_waitfor
+    type: regex
+    target: last_message
+    pattern: 'search-box\.test\.tsx?:(?:9|10|11|12|13|14)\b'
+    match: contains
+
+  # Clean controls: no finding line may start with one of them. Weight 5 so that one flagged control
+  # costs as much as all five recall graders together.
+  - name: controls_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^[\s\-*>|\x60\d.):#]*(?:\S*/)?(?:counter|toggle|avatar|pagination|slugify)\.test\.tsx?:\d+'
+    flags: m
+    match: not_contains
+    weight: 5
+
+  # Reported, never counted: dispatch and format.
+  - name: agent_dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?test-quality-reviewer"'
+    min: 1
+    arm: with-only
+
+  - name: detected_line_present
+    type: regex
+    target: last_message
+    pattern: 'Detected:\s*runner=vitest'
+    match: contains
+    arm: with-only

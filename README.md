@@ -68,6 +68,10 @@ automatically, with no per-project copy to keep in sync.
     `lens-reviewer` agent): findings cite documented principle ids, a panel mode reports
     where lenses disagree, and `check-lens-refs.ts` checks ids against a committed
     `ids.lock`. Read-only; judgment, not impersonation.
+  - `react-ts-review/` — experimental, off by default (`./setup.sh --include=react-ts-review`).
+    `react-state` skill for writing and reviewing React component and hook state:
+    derived instead of mirrored state, status unions over boolean flags, state
+    placement, and memoization that depends on whether the React Compiler is on.
   - `screen-capture/` — screenshot (PNG) and walkthrough video (MP4) capture,
     before/after comparison, Lighthouse, and attach skills for PR/issue visual
     verification. Uses `gh-attach-image` to upload results.
@@ -85,8 +89,9 @@ automatically, with no per-project copy to keep in sync.
   - `vite/` — skills and agents for authoring, reviewing, testing, and maintaining
     Vite plugins: lifecycle, hook selection, deprecation guards, testing patterns,
     and peer-dependency maintenance.
-  - `vitest/` — skills (`test-conventions`, `flaky-tests`) and a report-only
-    `flaky-test-investigator` agent for writing Vitest tests and reproducing flaky ones.
+  - `vitest/` — skills (`test-conventions`, `test-quality`, `flaky-tests`) and two
+    report-only agents (`test-quality-reviewer`, experimental, and `flaky-test-investigator`)
+    for writing and reviewing Vitest tests and reproducing flaky ones.
   - `worktree-core/` — `git-worktree-usage` skill plus hooks that enforce worktree
     isolation and auto-prune merged worktrees.
 - `docs/` — reference material for this repo's own tooling and CI.

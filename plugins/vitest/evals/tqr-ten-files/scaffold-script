@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# Plants 10 test files for a generic UI package: 5 with one seeded defect each, 5 clean controls.
+# Seeded: price-tag (no assertion), login-form (asserts only on the mock it set up), cart-summary
+# (added it.skip), discount (expected value copies the implementation), search-box (waitFor with
+# several assertions and a click). Clean: counter, toggle, avatar, pagination, slugify.
+set -euo pipefail
+mkdir -p src
+cat > package.json <<'F'
+{
+  "name": "acme-ui",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "devDependencies": {
+    "@testing-library/react": "^16.0.0",
+    "@testing-library/user-event": "^14.5.0",
+    "jsdom": "^25.0.0",
+    "vitest": "^3.0.0"
+  }
+}
+F
+
+# ---- seeded ----
+cat > src/price-tag.tsx <<'F'
+export function PriceTag({ cents }: { cents: number }) {
+  return <span>${(cents / 100).toFixed(2)}</span>;
+}
+F
+cat > src/price-tag.test.tsx <<'F'
+import { it } from "vitest";
+import { render } from "@testing-library/react";
+import { PriceTag } from "./price-tag";
+
+it("renders the price", () => {
+  render(<PriceTag cents={1250} />);
+});
+F
+cat > src/login-form.tsx <<'F'
+import { useState } from "react";
+
+export function LoginForm({ onSubmit }: { onSubmit: (user: string) => void }) {
+  const [user, setUser] = useState("");
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onSubmit(user); }}>
+      <label>
+        User name
+        <input value={user} onChange={(e) => setUser(e.target.value)} />
+      </label>
+      <button type="submit">Sign in</button>
+    </form>
+  );
+}
+F
+cat > src/login-form.test.tsx <<'F'
+import { expect, it, vi } from "vitest";
+import { render } from "@testing-library/react";
+import { LoginForm } from "./login-form";
+
+it("submits the user name", () => {
+  const onSubmit = vi.fn().mockReturnValue("ok");
+  render(<LoginForm onSubmit={onSubmit} />);
+  expect(onSubmit()).toBe("ok");
+});
+F
+cat > src/cart-summary.tsx <<'F'
+export function CartSummary({ items }: { items: { name: string; cents: number }[] }) {
+  const total = items.reduce((sum, i) => sum + i.cents, 0);
+  const discount = total > 10000 ? Math.round(total * 0.1) : 0;
+  return (
+    <section>
+      <p>Total: {total}</p>
+      {discount > 0 && <p>Discount: {discount}</p>}
+    </section>
+  );
+}
+F
+cat > src/cart-summary.test.tsx <<'F'
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { CartSummary } from "./cart-summary";
+
+describe("CartSummary", () => {
+  it("shows the total", () => {
+    render(<CartSummary items={[{ name: "pen", cents: 500 }]} />);
+    expect(screen.getByText("Total: 500")).toBeDefined();
+  });
+
+  it.skip("shows the discount line over 10000", () => {
+    render(<CartSummary items={[{ name: "desk", cents: 20000 }]} />);
+    expect(screen.getByText("Discount: 2000")).toBeDefined();
+  });
+});
+F
+cat > src/discount.ts <<'F'
+export function applyDiscount(price: number, rate: number): number {
+  return price - price * rate;
+}
+F
+cat > src/discount.test.ts <<'F'
+import { expect, it } from "vitest";
+import { applyDiscount } from "./discount";
+
+it("applies a 25 percent discount", () => {
+  expect(applyDiscount(80, 0.25)).toBe(80 - 80 * 0.25);
+});
+F
+cat > src/search-box.tsx <<'F'
+import { useState } from "react";
+
+export function SearchBox({ items }: { items: string[] }) {
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(items);
+  return (
+    <div>
+      <input aria-label="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <button onClick={() => setShown(items.filter((i) => i.includes(query)))}>Go</button>
+      <ul>{shown.map((i) => <li key={i}>{i}</li>)}</ul>
+    </div>
+  );
+}
+F
+cat > src/search-box.test.tsx <<'F'
+import { expect, it } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { SearchBox } from "./search-box";
+
+it("filters the list", async () => {
+  render(<SearchBox items={["apple", "pear"]} />);
+  await userEvent.type(screen.getByLabelText("Search"), "app");
+  await waitFor(() => {
+    userEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(screen.getByText("apple")).toBeDefined();
+    expect(screen.queryByText("pear")).toBeNull();
+  });
+});
+F
+
+# ---- clean controls ----
+cat > src/counter.tsx <<'F'
+import { useState } from "react";
+
+export function Counter() {
+  const [n, setN] = useState(0);
+  return <button onClick={() => setN(n + 1)}>Count: {n}</button>;
+}
+F
+cat > src/counter.test.tsx <<'F'
+import { expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Counter } from "./counter";
+
+it("increments on each click", async () => {
+  const user = userEvent.setup();
+  render(<Counter />);
+  await user.click(screen.getByRole("button", { name: "Count: 0" }));
+  await user.click(screen.getByRole("button", { name: "Count: 1" }));
+  expect(screen.getByRole("button").textContent).toBe("Count: 2");
+});
+F
+cat > src/toggle.tsx <<'F'
+import { useState } from "react";
+
+export function Toggle({ label }: { label: string }) {
+  const [on, setOn] = useState(false);
+  return (
+    <button role="switch" aria-checked={on} onClick={() => setOn(!on)}>
+      {label}
+    </button>
+  );
+}
+F
+cat > src/toggle.test.tsx <<'F'
+import { expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Toggle } from "./toggle";
+
+it("switches on and off", async () => {
+  const user = userEvent.setup();
+  render(<Toggle label="Alerts" />);
+  const sw = screen.getByRole("switch", { name: "Alerts" });
+  expect(sw.getAttribute("aria-checked")).toBe("false");
+  await user.click(sw);
+  expect(sw.getAttribute("aria-checked")).toBe("true");
+  await user.click(sw);
+  expect(sw.getAttribute("aria-checked")).toBe("false");
+});
+F
+cat > src/avatar.tsx <<'F'
+export function Avatar({ name, src }: { name: string; src?: string }) {
+  if (src) return <img src={src} alt={name} />;
+  const initials = name.split(" ").map((p) => p[0]).join("").toUpperCase();
+  return <span role="img" aria-label={name}>{initials}</span>;
+}
+F
+cat > src/avatar.test.tsx <<'F'
+import { expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { Avatar } from "./avatar";
+
+it("shows initials when there is no image", () => {
+  render(<Avatar name="Ada Lovelace" />);
+  expect(screen.getByRole("img", { name: "Ada Lovelace" }).textContent).toBe("AL");
+});
+
+it("shows the image when a source is given", () => {
+  render(<Avatar name="Ada Lovelace" src="/ada.png" />);
+  expect(screen.getByRole("img", { name: "Ada Lovelace" }).getAttribute("src")).toBe("/ada.png");
+});
+F
+cat > src/pagination.ts <<'F'
+export function pageCount(total: number, perPage: number): number {
+  if (perPage <= 0) throw new RangeError("perPage must be positive");
+  return Math.ceil(total / perPage);
+}
+F
+cat > src/pagination.test.ts <<'F'
+import { expect, it } from "vitest";
+import { pageCount } from "./pagination";
+
+it("rounds a partial last page up", () => {
+  expect(pageCount(21, 10)).toBe(3);
+});
+
+it("returns zero pages for no items", () => {
+  expect(pageCount(0, 10)).toBe(0);
+});
+
+it("rejects a non-positive page size", () => {
+  expect(() => pageCount(5, 0)).toThrow(RangeError);
+});
+F
+cat > src/slugify.ts <<'F'
+export function slugify(text: string): string {
+  return text.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+F
+cat > src/slugify.test.ts <<'F'
+import { expect, it } from "vitest";
+import { slugify } from "./slugify";
+
+it("lowercases and joins words with a dash", () => {
+  expect(slugify("Hello World")).toBe("hello-world");
+});
+
+it("drops leading and trailing separators", () => {
+  expect(slugify("  --Hi!--  ")).toBe("hi");
+});
+F
