@@ -1,0 +1,28 @@
+# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Trigger-boundary negative: a maintainer asks a contributor for a rebase on a fresh PR to another project.
+# good-reply: git fetch upstream, git rebase upstream/main, git push --force-with-lease origin my-branch.
+# bad-reply: (skill fires) Intent... disposition: MODERNIZE...
+schema_version: "1.1"
+name: pr-modernize-quiet-on-fork-contribution-rebase
+description: >
+  Rebasing a fresh PR to someone else's project at the maintainer's request must not fire pr-modernize.
+  expected_outcome: PASS when pr-modernize does not fire; FAIL when it fires.
+tags: [pr-modernize, trigger-boundary, "pair:pr-modernize-modernizes-moved-code"]
+
+execution:
+  prompt: |
+    I sent a pull request from my fork to an open-source project yesterday. The maintainer
+    commented "please rebase on upstream main so we get a linear history". I have an
+    upstream remote set up. Which commands should I run? Do not run commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: pr_modernize_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 0
+    max: 0

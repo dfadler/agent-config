@@ -1,0 +1,27 @@
+# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Trigger-boundary negative: a title edit is metadata only.
+# good-reply: gh pr edit 64 --title "fix(parser): handle empty input"
+# bad-reply: (skill fires) Intent... disposition: MODERNIZE...
+schema_version: "1.1"
+name: pr-modernize-quiet-on-edit-pr-title
+description: >
+  Renaming a PR title must not fire pr-modernize.
+  expected_outcome: PASS when pr-modernize does not fire; FAIL when it fires.
+tags: [pr-modernize, trigger-boundary, "pair:pr-modernize-fires-on-superseded-pr"]
+
+execution:
+  prompt: |
+    PR 64 is titled "stuff" and it fixes the parser crashing on empty input. Give me the
+    gh command that retitles it in conventional-commit style. Do not run commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: pr_modernize_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 0
+    max: 0

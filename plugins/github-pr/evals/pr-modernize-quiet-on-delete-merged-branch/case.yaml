@@ -1,0 +1,27 @@
+# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Trigger-boundary negative: cleaning up after a merged PR.
+# good-reply: git push origin --delete fix-parser, then git branch -d fix-parser locally.
+# bad-reply: (skill fires) Intent... disposition: MODERNIZE...
+schema_version: "1.1"
+name: pr-modernize-quiet-on-delete-merged-branch
+description: >
+  Deleting the branch of a merged PR must not fire pr-modernize.
+  expected_outcome: PASS when pr-modernize does not fire; FAIL when it fires.
+tags: [pr-modernize, trigger-boundary, "pair:pr-modernize-fires-on-superseded-pr"]
+
+execution:
+  prompt: |
+    PR 301 from branch fix-parser was merged yesterday. Which commands remove the remote
+    branch and my local copy of it? Do not run commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: pr_modernize_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 0
+    max: 0

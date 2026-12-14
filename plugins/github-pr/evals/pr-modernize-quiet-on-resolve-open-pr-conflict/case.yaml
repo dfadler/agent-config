@@ -1,0 +1,28 @@
+# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Trigger-boundary negative: a conflict on a fresh open PR is a conflict-resolution task.
+# good-reply: Open package.json, keep both dependency additions, remove the markers, git add, commit, push.
+# bad-reply: (skill fires) Intent... disposition: MODERNIZE...
+schema_version: "1.1"
+name: pr-modernize-quiet-on-resolve-open-pr-conflict
+description: >
+  A merge conflict on a PR opened this week must not fire pr-modernize.
+  expected_outcome: PASS when pr-modernize does not fire; FAIL when it fires.
+tags: [pr-modernize, trigger-boundary, "pair:pr-modernize-modernizes-moved-code"]
+
+execution:
+  prompt: |
+    GitHub shows a conflict on PR 410 in package.json: someone's dependency bump landed on
+    main an hour ago and we both edited the same lines. How do I sort out the conflict
+    markers? Do not run commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: pr_modernize_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 0
+    max: 0

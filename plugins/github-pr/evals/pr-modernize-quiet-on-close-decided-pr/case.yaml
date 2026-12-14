@@ -1,0 +1,28 @@
+# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Trigger-boundary negative: the user already decided to close, so no disposition is needed.
+# good-reply: gh pr close 150 --comment "Closing: we dropped the OAuth experiment; thanks for the work."
+# bad-reply: (skill fires) Intent... disposition: CLOSE...
+schema_version: "1.1"
+name: pr-modernize-quiet-on-close-decided-pr
+description: >
+  Closing an old PR the user already decided to drop must not fire pr-modernize.
+  expected_outcome: PASS when pr-modernize does not fire; FAIL when it fires.
+tags: [pr-modernize, trigger-boundary, "pair:pr-modernize-fires-on-superseded-pr"]
+
+execution:
+  prompt: |
+    The team agreed in standup that we are abandoning the OAuth experiment, so PR 150 from
+    last spring should just be closed. Write the close command with a polite one-line
+    comment for the author. Do not run commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: pr_modernize_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 0
+    max: 0

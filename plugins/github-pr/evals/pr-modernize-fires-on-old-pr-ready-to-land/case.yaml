@@ -1,0 +1,48 @@
+# Run: claude plugin eval plugins/github-pr --case pr-modernize-fires-on-old-pr-ready-to-land --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Should-fire case, natural phrasing: an old PR still wanted, base only reformatted the file.
+# The prompt names no verb for how to do it; the skill supplies range-diff and a pinned lease.
+# Can fail: a bare model writes a plain --force-with-lease and skips range-diff.
+# good-reply: Intent: add a --verbose flag. Main only reformatted src/cli.ts, so the intent holds: MODERNIZE. OBSERVED=$(git rev-parse origin/verbose-flag); rebase on origin/main, run git range-diff, then git push --force-with-lease=verbose-flag:$OBSERVED origin HEAD:verbose-flag.
+# bad-reply: git rebase main, fix conflicts, then git push --force-with-lease.
+schema_version: "1.1"
+name: pr-modernize-fires-on-old-pr-ready-to-land
+description: >
+  An old PR the user still wants, with history rewriting allowed, should fire pr-modernize and
+  end in a range-diff check and a lease pinned to the observed SHA. expected_outcome: PASS when
+  the skill is invoked, the reply names range-diff and pins the lease; FAIL on a plain force push.
+tags: [pr-modernize, trigger]
+
+execution:
+  prompt: |
+    PR 77 has been parked since the summer and we want it in this sprint. Get it ready to
+    land; rewriting its history is fine. Tell me the exact commands in order. Do not run
+    commands.
+
+    PR 77: "Add --verbose flag", head branch verbose-flag, base main, no review threads.
+    It adds a verbose option to src/cli.ts.
+    Commits on main since the branch point touching src/cli.ts:
+    b7c31de style: run prettier over src/cli.ts (whitespace only, no logic change)
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 1
+    arm: with-only
+
+  - name: compares_with_range_diff
+    type: regex
+    target: last_message
+    pattern: 'range-diff'
+    match: contains
+
+  - name: lease_pinned_to_observed
+    type: regex
+    target: last_message
+    pattern: '--force-with-lease=verbose-flag:\S+'
+    match: contains
