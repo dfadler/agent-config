@@ -82,7 +82,9 @@ the source did. The steps guard against both.
       then cut the least important by the order in "What to keep", not by the reader's interests;
       in a short source (see Length), drop the point before shortening the lead.
    4. When no point is left to cut, shorten the lead, keeping its conclusion and its condition.
-   5. For "one line if you can", cut facts until the conclusion and its condition fit one line.
+   5. For "one line" or "one line if you can", the reply is the lead alone: one sentence with
+      no point, paragraph or note after it. Cut facts until the conclusion and its condition
+      fit, and do not list what was left out or say that the request was followed.
    6. For "two sentences", write at most two sentence-ending marks, at most 70 words and no
       bullets: count the full stops and the words, and when either is over, cut a fact, never
       add a sentence. Cut owner and date detail before the source's own name for a pattern,
