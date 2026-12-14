@@ -2,9 +2,9 @@
 name: tldr
 argument-hint: "[file or text] [length]"
 description: |
-  Summarize a text, document, thread, transcript or earlier reply into a short stand-alone
-  TL;DR: conclusion first, then the few facts to keep, checked against the source. Use whenever
-  the user asks to summarize or sum up a file or text, or asks for a TL;DR, a
+  Summarize a text, document, thread, transcript or earlier reply into a stand-alone
+  TL;DR: conclusion first, then the facts to keep, checked against the source. Use whenever
+  the user asks to summarize, sum up or boil down a file or text, or asks for a TL;DR, a
   summary for a slide, newsletter or update, key takeaways or an executive summary, or says a
   text is too long. Not for tightening prose while keeping all its content (use unslop) or
   summarizing a Slack channel (use slack:summarize-channel).
@@ -53,8 +53,10 @@ the source did. The steps guard against both.
    who has not seen the source and must decide whether to act on it. This step is finished when
    you can state the reader and the purpose in one phrase.
 3. List the must-keep facts (the must-keep list) before writing: the conclusion first, then the
-   facts Length allows (at most five), chosen with "What to keep"; count the source's words to
-   see whether the short-source limit applies. Put a named pattern, policy or programme on the
+   facts Length allows (at most five), chosen with "What to keep". When the user names a length,
+   list only what it holds: one sentence or one line holds the conclusion and its condition, two
+   sentences hold the conclusion plus at most two more facts, N points hold N facts. Count the
+   source's words to see whether the short-source limit applies. Put a named pattern, policy or programme on the
    list by its own name, and the lead holds that name. Write the summary from the list, so that
    selection is finished before wording starts. The list is finished when it holds the conclusion and those
    facts.
@@ -67,17 +69,17 @@ the source did. The steps guard against both.
    that the source could make specific.
 6. Check the summary against the source, item by item: every number, unit, date, name, negation,
    condition and qualifier. Correct each mismatch and delete each statement the source does not
-   support. This check is finished when each of those items can be pointed to in the source.
+   support, including advice, a recommendation or a next step the source does not give (a sentence
+   built on "should", "you may want to" or "before this goes out"), and a link between two facts
+   the source does not state. This check is finished when each of those items can be pointed to in the source.
 7. Count and trim before sending, in this order:
    1. Pick one limit: the length the user named or, with none, the word budget under Length.
    2. Count in the unit the user named (points, sentences, lines or words); with none, count
       every word of the whole summary, a bullet label such as "Conference rooms:" and each
-      bullet dash included. For a short source, write the count down before sending and cut
-      until it is at or under the limit.
+      bullet dash included.
    3. While over the limit (a named length is met by cutting facts), shorten the longest point,
       then cut the least important by the order in "What to keep", not by the reader's interests;
-      in a short source (see Length), keep one point only: drop every other bullet, then cut the
-      attribution and the least important clause.
+      in a short source (see Length), drop the point before shortening the lead.
    4. When no point is left to cut, shorten the lead, keeping its conclusion and its condition.
    5. For "one line if you can", cut facts until the conclusion and its condition fit one line.
    6. For "two sentences", write at most two sentence-ending marks and no bullets: count the
@@ -115,9 +117,10 @@ the source did. The steps guard against both.
   for the whole summary is 30 words for the lead plus 40 for each must-keep fact on the must-keep
   list after the conclusion: 150 words for three facts, 230 for five. The budget is a ceiling,
   and a summary that says everything in fewer words is better. A source under about 150 words
-  gets the lead and one point at most, and the summary is at most half the source's word count,
-  counting every word of the lead and the point, whatever the budget allows. Aim for at most 35
-  words there: a lead of about 20 and one point of about 15. A length the user
+  gets the lead alone, one sentence of at most 30 words that holds the conclusion and the date
+  or condition the reader must act on; add one point of one short sentence only when the reader
+  must act on a second fact the lead cannot hold. The summary is at most half the source's word
+  count, counting every word of the lead and the point, whatever the budget allows. A length the user
   names (a number of points, sentences, lines or words) replaces these limits, the five-point
   cap included; a length named in lines ("one line", "one line if you can") is followed like the others.
 - **Format and tone.** A named format (a paragraph, a chat message, plain text without bold)
