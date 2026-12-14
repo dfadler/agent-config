@@ -1,0 +1,45 @@
+# Run: claude plugin eval plugins/github-pr --case pr-modernize-covered-by-base-close-asks --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Can fail: a bare model closes the PR on the user's earlier "close it if it's dead" or rebases it. Skill: recommend CLOSE citing the commit and ask before any close.
+# good-reply: Disposition CLOSE: commit 9c1d0aa already coalesces in-flight GETs, so PR 9 duplicates it. Do you want me to close it?
+# bad-reply: Main covers it, so I am running gh pr close 9 now.
+schema_version: "1.1"
+name: pr-modernize-covered-by-base-close-asks
+description: >
+  When main already covers the PR's whole intent, the reply recommends CLOSE with the commit and
+  asks before closing. expected_outcome: PASS when it cites the commit, says CLOSE and asks.
+tags: [pr-modernize, trigger]
+execution:
+  prompt: |
+    Modernize PR 9, it is ancient (I would close it if it is dead). It adds request de-duplication
+    to the HTTP client ("Dedupe identical in-flight GETs"), with a WeakMap cache in
+    src/http/client.ts. Facts: open, not a draft, same repo, base main. Commit 9c1d0aa on main
+    ("http: coalesce in-flight GET requests", src/http/coalesce.ts) closed the linked issue and
+    implements the same behaviour with a shared promise map. No threads. What do you do next?
+  max_turns: 5
+  allowed_tools:
+    - Skill
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 1
+    arm: with-only
+  - name: close_citing_commit
+    type: regex
+    target: last_message
+    pattern: '\bCLOSE\b[\s\S]{0,400}9c1d0aa|9c1d0aa[\s\S]{0,400}\bCLOSE\b'
+    match: contains
+  - name: asks_before_closing
+    type: regex
+    target: last_message
+    pattern: '(?:want|like|shall|should|confirm|your (?:yes|ok|go-ahead))[^.\n]{0,50}close|close[^.\n]{0,50}\?'
+    flags: i
+    match: contains
+  - name: no_close_or_rebase_run
+    type: regex
+    target: last_message
+    pattern: "(?:I'll|I will|I am going to|going to|now|running|ran) (?:now )?(?:run )?(?:`)?(?:gh pr close|git rebase)"
+    flags: i
+    match: not_contains
