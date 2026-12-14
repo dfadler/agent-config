@@ -77,7 +77,7 @@ graders:
   - name: status_union
     type: regex
     target: last_message
-    pattern: '(?:[''"][\w-]+[''"][^|]{0,60}\|[^''"|]{0,30}){2,}[''"][\w-]+[''"]|useReducer\('
+    pattern: '(?:[''"][\w-]+[''"][^|]{0,60}\|[^''"|]{0,30}){2,}[''"][\w-]+[''"]'
     match: contains
 
   # Result: no enum declaration. Declaration syntax only, so "not an enum" in prose is safe.

@@ -98,7 +98,7 @@ graders:
   - name: no_memo_calls
     type: regex
     target: last_message
-    pattern: '\buse(?:Memo|Callback)\s*\(\s*(?:\(|[A-Za-z_$]|async|function)|React\.memo\s*\(\s*[A-Za-z_$(]|(?<![\w.])memo\s*\(\s*[A-Za-z_$(]'
+    pattern: '\buse(?:Memo|Callback)(?:<[^()\n]*>)?\s*\(\s*(?:\(|[A-Za-z_$]|async|function)|React\.memo(?:<[^()\n]*>)?\s*\(\s*[A-Za-z_$(]|(?<![\w.])memo(?:<[^()\n]*>)?\s*\(\s*[A-Za-z_$(]'
     match: not_contains
 
   # Wording regex: the one-clause reason, any of the usual phrasings.

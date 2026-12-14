@@ -1,7 +1,7 @@
 ---
 name: react-state
 description: |
-  Load when writing or editing a React component or hook (.tsx), and when reviewing a
+  Load when writing or editing a React component (.tsx) or React hook (.ts or .tsx), and when reviewing a
   component diff for state the component derives or places in the wrong scope, such as
   mirrored state in effects, boolean status flags, hand-written memoization or state
   placed too high. Returns edits (write mode) or findings (review mode). Not for stale closures, effect cleanup or raw button/dialog markup
@@ -36,7 +36,7 @@ caps at `concern`.
    - Move computation out of an effect into a pure, typed function that takes its inputs as arguments (LONSDORF-012, LONSDORF-014).
    - Before adding a spinner, name the slow call or render in one clause. If a spinner stays, delay it and set a minimum display time, using the repo's existing values. Reserve space for late content (DODDS-068, DODDS-069).
 3. Memoization follows the detected `compiler` value:
-   - `compiler: on`: write new code without `useMemo`, `useCallback` or `React.memo`, and say why in one clause.
+   - `compiler: on` (only when the configuration applies to the edited file, per the truth table): write new code without `useMemo`, `useCallback` or `React.memo`, and say why in one clause.
    - `compiler: off` or `unknown`: add none without a stated measured cost or a dependency that needs stable identity (DODDS-059). With `unknown`, print `compiler unknown; measure before memoizing`.
    - Two disputes exist. DODDS-059 and TAN-103 (S) disagree on memoization defaults, and the detected `compiler` value settles that one. POCOCK-035 (C) and DODDS-054 disagree on where state lives, and `grep -rn <stateName>` settles that one: one reader keeps the state local, two or more readers lift it to their lowest common owner. Print the disagreement only when a finding rests on it.
 4. When compiler lint rules are `on`, drop findings that duplicate a lint diagnostic. React documents that ["React Compiler diagnostics are automatically surfaced by this ESLint plugin"](https://react.dev/reference/eslint-plugin-react-hooks).

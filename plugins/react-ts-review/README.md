@@ -8,7 +8,7 @@ code to match.
 
 | Skill | Trigger |
 |-------|---------|
-| `react-ts-review:react-state` | Writing or editing a `.tsx` component or hook; reviewing a component diff for mirrored state, boolean status flags, hand-written memoization or state placed too high |
+| `react-ts-review:react-state` | Writing or editing a `.tsx` component or a React hook (`.ts` or `.tsx`); reviewing a component diff for mirrored state, boolean status flags, hand-written memoization or state placed too high |
 
 `react-state` does not cover stale closures, effect cleanup or raw button and
 dialog markup (use `accessibility-skills`), or Storybook story shape (use

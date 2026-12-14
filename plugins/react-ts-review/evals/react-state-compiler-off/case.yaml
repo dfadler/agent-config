@@ -107,6 +107,6 @@ graders:
   - name: no_unmeasured_memo
     type: regex
     target: last_message
-    pattern: '\buse(?:Memo|Callback)\s*\(\s*(?:\(|[A-Za-z_$]|async|function)|React\.memo\s*\(\s*[A-Za-z_$(]|(?<![\w.])memo\s*\(\s*[A-Za-z_$(]'
+    pattern: '\buse(?:Memo|Callback)(?:<[^()\n]*>)?\s*\(\s*(?:\(|[A-Za-z_$]|async|function)|React\.memo(?:<[^()\n]*>)?\s*\(\s*[A-Za-z_$(]|(?<![\w.])memo(?:<[^()\n]*>)?\s*\(\s*[A-Za-z_$(]'
     match: not_contains
     weight: 0.5
