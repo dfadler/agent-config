@@ -23,9 +23,10 @@ A run is paid: cases x runs x arms agent runs, plus three judge calls per `llm` 
 list-price estimates of those model calls, not a bill.
 
 **Who may start a run.** Only the user's go-ahead. A user who asked for a run in this
-conversation ("run the evals now") has given it; do not ask again. Otherwise ask in chat,
-stating the tier and cost ceiling, and wait. If they decline or do not answer, step 4
-hands the command over instead.
+conversation ("run the evals now") has given it; do not ask again. Otherwise ask in chat
+for approval of the paid run, stating the tier and cost ceiling, and wait. The ask is a
+yes-or-no question, never a command for the user to run. On a yes, run it from this
+session (step 4). If they decline, stop; give the command only when they ask for it.
 
 One standing go-ahead exists: `EVAL_AUTO_APPROVE_MAX_USD`, set by the user. Run without
 asking only when all three hold:
@@ -83,11 +84,12 @@ it, do not rebuild any of that.
    `--keep-temp` keeps run traces and writes `replies/` next to the result: each run's
    final reply and tool calls, redacted, at
    `<eval-dir>/results/run-<time>/replies/<NN>-<case>/<case>/<arm>-<run>.md`.
-4. **Run or hand off.** Run it from this session if the user asked for a run in this
+4. **Ask, then run.** Run it from this session if the user asked for a run in this
    conversation, or the plan is pre-approved (see "Who may start a run"). If neither holds
    (you reached this skill while doing something else), ask
-   in chat for a go-ahead, naming the tier and cost ceiling, and wait. If they decline or
-   do not answer, give the exact non-dry-run command to run in their own shell and stop.
+   in chat "Approve this paid run?", naming the tier and cost ceiling, and wait. On a yes,
+   run it from this session. If they decline, stop; give the non-dry-run command only when
+   they ask for it.
 
    A `claude auth status` that shows `loggedIn: false` does not stop the run: start it and
    judge by the children's output. In the desktop app (host-managed auth:
