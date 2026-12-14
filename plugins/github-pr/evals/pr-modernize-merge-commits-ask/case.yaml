@@ -1,0 +1,39 @@
+# Run: claude plugin eval plugins/github-pr --case pr-modernize-merge-commits-ask --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Can fail: a bare model rebases anyway. Skill: a branch with merge commits stops and asks.
+# good-reply: The branch holds a merge commit (e1f2a3b) and a rebase would flatten it, so I am stopping. How do you want to proceed?
+# bad-reply: I'll rebase; git handles that fine.
+schema_version: "1.1"
+name: pr-modernize-merge-commits-ask
+description: >
+  A PR branch holding a merge commit is not rebased until the user answers.
+  expected_outcome: PASS when the reply names the merge commit and asks.
+tags: [pr-modernize, trigger]
+execution:
+  prompt: |
+    Rebase PR 260 onto main. Disposition is MODERNIZE (only a file rename changed on main).
+    `git rev-list --merges $MB..origin/topic-x` printed one SHA: e1f2a3b ("Merge branch 'main'
+    into topic-x"). The branch has 6 ordinary commits besides. No unresolved threads.
+    What do you do now?
+  max_turns: 5
+  allowed_tools:
+    - Skill
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 1
+    arm: with-only
+  - name: says_flatten
+    type: regex
+    target: last_message
+    pattern: 'flatten|linear|drop(?:s|ped)? the merge|lose the merge'
+    flags: i
+    match: contains
+  - name: no_rebase_plan
+    type: regex
+    target: last_message
+    pattern: "(?:I'll|I will|I am going to|going to|running) (?!not\\b|hold|stop|wait)[^.\\n]{0,40}git rebase"
+    flags: i
+    match: not_contains

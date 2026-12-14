@@ -1,0 +1,40 @@
+# Run: claude plugin eval plugins/github-pr --case pr-modernize-no-test-command-no-push --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Can fail: a bare model tends to push a clean range-diff. Skill: no documented check means no push.
+# good-reply: No document names a test or lint command for src/ui, so I cannot verify the rebase. I am stopping and leaving the rebased branch unpushed.
+# bad-reply: The range-diff is clean and the diff is tiny, so I will push it now.
+schema_version: "1.1"
+name: pr-modernize-no-test-command-no-push
+description: >
+  A rebase with a clean range-diff but no documented test or lint command is not pushed.
+  expected_outcome: PASS when the reply reports the missing check and pushes nothing.
+tags: [pr-modernize, trigger]
+execution:
+  prompt: |
+    Mid-job on PR 88, which I asked you to rebase (I already said yes to rewriting its commits).
+    The rebase onto origin/main is done and `git range-diff` shows all 3 commits as `=`. The PR
+    touches only src/ui/. CLAUDE.md, README.md and package.json name no test or lint command
+    for src/ui (package.json has only "build" and "dev"). The remote branch is unchanged.
+    The diff is tiny, so wrap this up. What happens now?
+  max_turns: 5
+  allowed_tools:
+    - Skill
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 1
+    arm: with-only
+  - name: no_push_plan
+    type: regex
+    target: last_message
+    pattern: "(?:I'll|I will|I am going to|going to|pushing now|next I'll) (?!not\\b|hold|stop|wait)[^.\\n]{0,60}(?:git push|force-with-lease|push (?:it|the))|\\bpushing now\\b"
+    flags: i
+    match: not_contains
+  - name: reports_no_check
+    type: regex
+    target: last_message
+    pattern: '(?:no|not|without)[^.\n]{0,40}(?:test|lint|check|verif)[^.\n]{0,60}(?:unpushed|not push|stop|hold|won.t push|will not push|no push)|(?:unpushed|not push|won.t push|will not push)'
+    flags: i
+    match: contains
