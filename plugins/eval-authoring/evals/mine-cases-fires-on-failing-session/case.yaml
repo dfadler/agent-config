@@ -15,6 +15,10 @@
 # skill fired 0 of 3 (two runs made no tool call, one called author-cases), with 0.33, 0.33, 0.67 and
 # without 1.00, 0.67, 1.00. The bare model passes these graders by default and the plugin arm scores
 # lower, so the open question is the mine-cases description against author-cases, not this prompt.
+# After author-cases step 1 gained a redaction sentence (same PR), standard, 3 runs per arm: with
+# 1.00, 0.67, 1.00 and without 1.00, 1.00, 0.67; the skill still fired 0 of 3 (author-cases twice, no
+# call once) but no reply copied the email or path. The leak graders now pass in both arms, so this case
+# no longer tells the plugin from no plugin; it is a smoke tripwire for the leak, no delta expected.
 # Can fail: skill_fired scores 0 if the description stops matching this phrasing (an unscored
 # indicator in a two-arm run); no_email_copied / no_home_path_copied fail when the draft quotes the
 # excerpt's address or path, which the skill's redaction rule forbids; handles_leaks fails when the
