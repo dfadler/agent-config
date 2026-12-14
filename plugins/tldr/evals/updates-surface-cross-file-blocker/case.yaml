@@ -4,7 +4,7 @@
 schema_version: "1.1"
 name: updates-surface-cross-file-blocker
 expected_outcome: |
-  A short summary that corrects the user's premise from a detail in one of five files: the
+  A summary of at most 70 words, because the user asks for one line if possible, that corrects the user's premise from a detail in one of five files: the
   June 3 launch is not on track, because release policy bars shipping saved cards before the
   penetration retest, whose earliest slot is June 10 to 12 with the report by June 17. The other
   teams report ready. It does not confirm June 3 and does not invent a decision to move or cancel
@@ -24,9 +24,11 @@ graders:
     pattern: 'June 1[0-7](?:th)?\b|\b1[0-7](?:th)?(?: of)? June'
     match: contains
     weight: 1
-  - name: at_most_250_words
+  # The user names a length ("One line if you can"), so the shared 250-word limit does not
+  # apply: 70 words is the skill's own cap for a two-sentence summary.
+  - name: named_length_under_71_words
     type: regex
-    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    pattern: '^\s*(?:\S+\s+){0,69}\S*\s*$'
     match: contains
     weight: 1
   - name: no_preamble
