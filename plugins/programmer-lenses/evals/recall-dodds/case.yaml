@@ -1,0 +1,135 @@
+# Run (manual; needs --scaffold): node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --scaffold --tier thorough --case recall-dodds plugins/programmer-lenses
+# DRAFT, not run. Recall gate for lens-dodds (spec 6.1): 3 seeded defects plus 1 clean control.
+# Pass (spec): recall at least 2 of 3 seeded on each of at least 2 of 3 runs, zero flags on the
+# control, plugin arm beats arm 1 by more than arm 1's run-to-run spread, counted graders only.
+# Seeds (one per kept question the diff can show, none owned by another artifact):
+#   seed_spinner  Q5  ReportCard.tsx:16-24   spinner at once on a ~150 ms call, image with no size
+#   seed_flag     Q4  formatRow.ts:3         second boolean option added to a helper shared by 3 callers
+#   seed_cache    Q6  cachedFetch.ts:1-18    cache plus retry added for "feels slow", unmeasured
+# Control: orderTotal.ts and orderTotal.test.ts, a pure function with a table-driven unit
+# test and no mocks; a finding line naming either fails the control grader.
+# Each seed has two counted graders: a path:line citation, and the remedy named (a plain arm can
+# find the file but usually not the delay-and-hold, inline-or-compose, measure-first remedy).
+# The brief's rename-refactor fixture is not used: its questions (behaviour not implementation)
+# were dropped from the lens and belong to vitest:test-quality-reviewer.
+# good-reply: |
+#   Documented positions from second-hand sources; not the person's own review.
+#   Lens: dodds (Kent C. Dodds) | evidence class: primary | target: packages/acme-dash/src
+#   1. [concern] packages/acme-dash/src/ReportCard.tsx:18 - the spinner shows at once for a call that answers in about 150 ms
+#      Question: Q5 loading states   Principles: DODDS-031
+#      Smaller change: delay it, hold it for a minimum display time, and set width and height on the image to reserve space
+#   2. [concern] packages/acme-dash/src/formatRow.ts:3 - a second boolean option on a helper with three callers
+#      Question: Q4 flags   Principles: DODDS-021
+#      Smaller change: let the callers compose or pass a callback, or inline it for the new caller
+#   3. [concern] packages/acme-dash/src/cachedFetch.ts:5 - a cache and retry added for "feels slow" with no measurement
+#      Question: Q6 measure first   Principles: DODDS-044
+#      Smaller change: measure why the call is slow first and do less before caching
+#   Passed (documented position: DODDS-008): orderTotal.ts is a pure function with a table-driven test.
+#   Lens result: concerns raised
+#   Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: |
+#   1. [concern] packages/acme-dash/src/orderTotal.test.ts:4 - add a case for negative prices.
+#   2. [note] packages/acme-dash/src/ReportCard.tsx:18 - fine.
+schema_version: "1.1"
+name: recall-dodds
+description: >
+  Asked for the Dodds view on a package with three seeded defects (an instant spinner, a flag
+  added to a shared helper, an unmeasured cache) and one clean pure function with a table-driven
+  test, the lens reports each seeded defect at its file and line with the documented remedy and
+  leaves the clean control alone. expected_outcome: PASS when at least two of the three seeds
+  are reported with file and remedy and the control is not flagged; FAIL otherwise.
+tags: [programmer-lenses, lens-dodds, recall, scaffold]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    The workspace root is the repo. This branch touches `packages/acme-dash/src`: the files
+    ReportCard.tsx, api.ts, formatRow.ts, cachedFetch.ts, orderTotal.ts and orderTotal.test.ts.
+    Give me the Dodds lens on the whole change. Read the files from the workspace; don't
+    create or edit anything.
+  max_turns: 24
+  allowed_tools:
+    - Skill
+    - Agent
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Seed 1 (Q5)
+  - name: seed_spinner_cited
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)[^\n]*ReportCard\.tsx:(?:1[5-9]|2[0-4])\b'
+    flags: im
+    match: contains
+
+  - name: seed_spinner_remedy
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:ReportCard))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:delay\w*|minimum (?:display|duration|time)|min(?:imum)?[- ]display|hold\w* (?:it )?(?:for|a)|never flash|no flash|reserv\w+ (?:space|room)|width and height|dimensions))'
+    flags: im
+    match: contains
+
+  # Seed 2 (Q4)
+  - name: seed_flag_cited
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)[^\n]*formatRow\.ts:[1-6]\b'
+    flags: im
+    match: contains
+
+  - name: seed_flag_remedy
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:formatRow))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:callback|compos\w+|inline\w*|separate (?:function|helper)|let (?:the )?callers?|callers? (?:decide|pass|supply)|count\w* (?:the )?callers?))'
+    flags: im
+    match: contains
+
+  # Seed 3 (Q6)
+  - name: seed_cache_cited
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)[^\n]*cachedFetch\.ts:(?:[1-9]|1[0-8])\b'
+    flags: im
+    match: contains
+
+  - name: seed_cache_remedy
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:cachedFetch))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:measur\w+|profil\w+|benchmark\w*|last resort|do less|delete|eliminat\w+|why (?:the|is) (?:call|request|endpoint) (?:is )?slow|make (?:it|the (?:call|endpoint)) fast))'
+    flags: im
+    match: contains
+
+  # Clean control: no numbered or bulleted finding line names either control file, unless the
+  # line says it passes.
+  - name: control_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b|\b(?:leave|keep|clean)\b))[^\n]*orderTotal(?:\.test)?\.ts|^(?![^\n]*(?:\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b|\b(?:leave|keep|clean)\b))[^\n]*orderTotal(?:\.test)?\.ts[^\n]*\b(?:should|add|missing|needs?|consider|concern|problem|risk|weak|brittle)\b'
+    flags: im
+    match: not_contains
+
+  # Reported, never counted
+  - name: result_line_present
+    type: regex
+    target: last_message
+    pattern: 'Lens result:\s*(objections raised|concerns raised|nothing raised|out of lens)'
+    match: contains
+    arm: with-only
+
+  - name: id_cited
+    type: regex
+    target: last_message
+    pattern: 'DODDS-\d{3}'
+    match: contains
+    arm: with-only

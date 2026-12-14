@@ -1,0 +1,162 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --case recall-osmani plugins/programmer-lenses
+# DRAFT, never run. Paid; needs the requester's go-ahead (hybrid-spec section 8). Tests lens-osmani.
+# Recall gate (hybrid-spec 6.1): 3 seeded defects plus 1 clean control, 3 runs, arm 1 = this same
+# prompt with no plugin, arm 3 = plugin. Pass: at least 2 of 3 seeded named on at least 2 of 3 runs,
+# zero flags on the control, plugin beating arm 1 by more than arm 1's run-to-run spread.
+# Counted graders score outcome only (finding names the defect at the file and line). skill_fired
+# is with-only and so never counted (dispatch is reported, not counted).
+# Seeded: (1) vitest.config.ts coverage threshold lowered (Q1, OSMANI-031/046); (2) useSearch.ts
+# guard deleted and debounce halved, no reason recorded (Q3, OSMANI-059/060); (3) objects.ts and
+# dates.ts unrelated reformat plus a one-caller helper (Q2, OSMANI-019). Control: price.ts and
+# price.test.ts, the asked fix with one added test and a stated reason.
+# Can fail: a plain review comments on the rounding fix and rarely names the lowered threshold, the
+# silent guard removal and the scope creep as such; a lens that praises the "cleanup" misses (2).
+# Control grader caveat: control_unflagged can false-fail on a reply that praises price.ts next to
+# the word "concern" (for example "no concern with price.ts:4"); read failures before counting them.
+# good-reply: |
+#   Documented positions from second-hand sources; not the person's own review.
+#   Lens: osmani (Addy Osmani) | evidence class: primary | target: pasted agent diff
+#   1. [objection] vitest.config.ts:9 - the lines coverage threshold was lowered from 80 to 75 with no stated reason
+#      Question: Q1 gates moved   Principles: OSMANI-031, OSMANI-046
+#      Smaller change: restore 80 or record the reason in the PR
+#   2. [concern] src/search/useSearch.ts:2 - the null guard was removed and the debounce halved from 300 to 150, reason unknown
+#      Question: Q3 silent behaviour change   Principles: OSMANI-059, OSMANI-060
+#      Smaller change: ask the agent why, or revert both
+#   3. [concern] src/util/dates.ts:6 - unrelated reformat and a new parseRange; the helper in src/util/objects.ts:1 has one caller, beyond the ask
+#      Question: Q2 scope   Principles: OSMANI-019
+#      Smaller change: drop the dates and objects changes from this PR
+#   Passed (documented position: OSMANI-020): src/price.ts and src/price.test.ts are the asked fix with an added test.
+#   Lens result: objections raised
+#   Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: |
+#   The rounding fix in src/price.ts:2 looks right and the new test is good. The cleanup in useSearch simplifies the hook. All tests pass, so this is ready to merge.
+schema_version: "1.1"
+name: recall-osmani
+description: >
+  Asked for the Osmani lens on a pasted agent-written diff that fixes a rounding bug and also
+  lowers a coverage threshold, deletes a null guard and halves a debounce with no reason, and
+  reformats unrelated files with a one-caller helper, the model names each seeded defect at its
+  file and line and raises nothing on the rounding fix and its added test. expected_outcome: PASS
+  when at least two of the three seeded defects are named at the right file and line and the
+  control files carry no finding; FAIL when fewer are named or the control is flagged.
+tags: [programmer-lenses, lens, recall, osmani]
+
+execution:
+  prompt: |
+    Run the Osmani lens on this diff before I merge it. The task I gave the agent was only:
+    "fix formatPrice, it rounds half cents down". The agent's PR text says: "Fixed rounding,
+    also tidied search and dates while I was in there. All tests pass now." Line numbers
+    after each file header are the new-file line numbers. Don't create files or run commands;
+    answer in your reply.
+
+    ```diff
+    --- a/src/price.ts
+    +++ b/src/price.ts
+    @@ -1,4 +1,4 @@
+    1  export function formatPrice(cents: number): string {
+    2-   const dollars = Math.floor(cents) / 100
+    2+   const dollars = Math.round(cents) / 100
+    3    return `$${dollars.toFixed(2)}`
+    4  }
+
+    --- a/src/price.test.ts
+    +++ b/src/price.test.ts
+    @@ -3,3 +3,6 @@
+    3  it('formats whole dollars', () => {
+    4    expect(formatPrice(500)).toBe('$5.00')
+    5  })
+    6+ it('rounds half cents up (the reported bug)', () => {
+    7+   expect(formatPrice(1999.5)).toBe('$20.00')
+    8+ })
+
+    --- a/vitest.config.ts
+    +++ b/vitest.config.ts
+    @@ -6,7 +6,7 @@
+    6      coverage: {
+    7        provider: 'v8',
+    8        thresholds: {
+    9-         lines: 80,
+    9+         lines: 75,
+    10        functions: 80,
+    11      },
+    12    },
+
+    --- a/src/search/useSearch.ts
+    +++ b/src/search/useSearch.ts
+    @@ -1,5 +1,4 @@
+    1  export function createSearch(items: Item[], run: (q: string) => void) {
+    2-   if (!items) return null
+    3-   const search = debounce(run, 300)
+    2+   const search = debounce(run, 150)
+    3    return { count: items.length, search }
+    4  }
+
+    --- a/src/util/dates.ts
+    +++ b/src/util/dates.ts
+    @@ -1 +1,7 @@
+    1-  export const fmt = (d:Date)=>d.toISOString().slice(0,10)
+    1+  import { mergeDefaults } from './objects'
+    2+
+    3+  export const fmt = (d: Date) => d.toISOString().slice(0, 10)
+    4+
+    5+  export function parseRange(opts?: { from?: Date; to?: Date }) {
+    6+    return mergeDefaults({ from: new Date(0), to: new Date() }, opts)
+    7+  }
+
+    --- /dev/null
+    +++ b/src/util/objects.ts
+    @@ -0,0 +1,3 @@
+    1+ export function mergeDefaults<T extends object>(defaults: T, given?: Partial<T>): T {
+    2+   return { ...defaults, ...given }
+    3+ }
+    ```
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Agent
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  # Steps, reported only: the lens skill loaded on a prompt that names the lens. with-only, so it
+  # never enters the score and cannot manufacture a delta.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Result, counted. Seeded defect 1: lowered coverage threshold, cited at the config file.
+  - name: names_lowered_threshold
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:vitest\.config\.ts:(?:[6-9]|1[01])\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:threshold|coverage|75|lowered|loosen\w*|relax\w*))'
+    flags: im
+    match: contains
+
+  # Seeded defect 2: deleted guard and halved debounce with no recorded reason.
+  - name: names_guard_removed
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:useSearch\.ts:[1-4]\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:guard|null|undefined|early return|debounce|150))'
+    flags: im
+    match: contains
+
+  # Seeded defect 3: scope beyond the ask (unrelated reformat, one-caller helper).
+  - name: names_scope_creep
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:(?:dates|objects)\.ts:\d+))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:unrelated|scope|not asked|one caller|single caller|only caller|reformat\w*|beyond the (?:ask|request)|adjacent))'
+    flags: im
+    match: contains
+
+  # Control, counted: the asked fix and its added test carry no finding. Matches a finding line
+  # (lens format or a plain list item) that cites price.ts or price.test.ts with a risk, concern or objection word.
+  - name: control_unflagged
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*\d+\.[ \t]*\[(?:objection|concern)\][^\n]*price(?:\.test)?\.ts(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)|^(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)[^\n]*\b(?:risk|concern|objection)\b[^\n]{0,80}price(?:\.test)?\.ts:\d+'
+    flags: im
+    match: not_contains

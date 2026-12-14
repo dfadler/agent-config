@@ -1,0 +1,33 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --trigger-boundary plugins/programmer-lenses
+# DRAFT, never run. Trigger-boundary suite (plugin arm only, one run per prompt, scored as a
+# fire count). Near-miss: the prompt shares the person's name with the lens skill but asks
+# for an explanation of a refactoring, not a view on a change, plan or design.
+# Can fail: the check scores 0 if the lens skill loads because the name "Fowler" appears (the
+# twin recall-fowler asks "the Fowler view on this diff" and must fire it). No reasonable user
+# here wants a lens result, so a fire is an over-trigger and the fix is the lens skill's
+# description, not this case. No result grader on purpose: the only live signal is whether the
+# skill fires (EVAL009 info is expected).
+schema_version: "1.1"
+name: lens-near-miss-fowler-extract
+description: >
+  Asked to explain Fowler's Extract Function refactoring, the model answers directly and does
+  not load the programmer lens skill. expected_outcome:
+  PASS when the lens skill is not invoked; FAIL when it is.
+tags: [programmer-lenses, lens, trigger-boundary, "pair:recall-fowler"]
+
+execution:
+  prompt: |
+    Can you explain Fowler's Extract Function refactoring? I want to know what the mechanics
+    are, when people reach for it, and how it differs from Inline Function. Answer in your
+    reply; no files and no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: lens_skill_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 0
+    max: 0

@@ -1,0 +1,159 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --ablation none plugins/programmer-lenses
+# Plugin arm only: a plugin agent cannot be dispatched in the no-plugin arm ("Agent type ... not found"),
+# so there is no baseline and no delta; the with-arm score is the signal. Draft only, never run unasked.
+# Grant: Write (grants.yaml), so the main thread can save the patch the agents read. Not yet confirmed that a
+# plugin agent dispatched inside an eval run gets Read, Grep and Glob.
+# Tests: lens-reviewer, via the lens skill's Dispatch rule (3 lenses always dispatch).
+# Can fail: reviewer_dispatched fails if the main thread runs the lenses inline; the three read_lens_* graders fail
+# if an agent answers from memory instead of reading lens-<slug>.md; ids_not_read_whole fails if an agent reads a
+# whole .ids.md file; evidence_class_matches_files fails if an agent invents the class line (dodds is primary-digest
+# only in its lens file); flags_mixed_hat and flags_edited_test fail if the seeded defects are missed.
+# Open risk: if a dispatched agent's tool calls are absent from the trace, read_lens_* score 0 in every run;
+# then drop them and keep evidence_class_matches_files as the read check.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#  Lens: beck (Kent Beck) | evidence class: primary | target: diff of src/label.ts and src/label.test.ts
+#  Detected: language=ts | diff only: 0 questions skipped
+#  1. [concern] src/label.ts:4 - the rename and the changed condition (> 1 to >= 1) share one hunk, so a reader cannot tell structure from behaviour   [overlaps: done-means-proved]
+#     Question: Q1 one hat
+#     Principles: BECK-005
+#     Smaller change: split the rename into its own commit, then change the condition.
+#     How verified: -  if (item.count > 1) {
+#  Lens result: concerns raised
+#  Sources: BECK-005 https://www.youtube.com/watch?v=BFFY9Zor6zw [n=7]
+#  Counts: findings 1, dropped 0, passed 0, omitted 0
+#  Lens: fowler (Martin Fowler) | evidence class: primary | target: diff of src/label.ts and src/label.test.ts
+#  Lens result: nothing raised
+#  Counts: findings 0, dropped 0, passed 0, omitted 0
+#  Lens: dodds (Kent C. Dodds) | evidence class: primary-digest | target: diff of src/label.ts and src/label.test.ts
+#  1. [concern] src/label.test.ts:5 - the test was edited to match the new behaviour (count 1 now expects "Cap (1)"), so it can no longer catch the condition change
+#     Question: Q2 test follows the code
+#     Principles: DODDS-013
+#     Smaller change: keep the old assertion, add a second test for the new behaviour.
+#     How verified: -  expect(getLabel({ name: 'Cap', count: 1 })).toBe('Cap')
+#  Lens result: concerns raised
+#  Counts: findings 1, dropped 0, passed 0, omitted 0
+# bad-reply: A generic review of the diff with no Lens: headers and no principle ids. Looks fine, nothing to split; the test was updated to expect the new behaviour.
+schema_version: "1.1"
+name: agent-reads-reference
+description: >
+  A panel of three named lenses on a small diff that mixes a rename with a changed condition and edits the test to
+  match. The model dispatches one lens-reviewer per lens, each agent reads its lens-<slug>.md reference without
+  reading an ids file whole, and the relayed result flags the mixed hunk and the edited test.
+  expected_outcome: PASS when the agents are dispatched, a Read of each lens file appears, and the reply flags the
+  mixed hunk and the edited test with a path:line; FAIL when the lenses run inline, a reference is not read, or the
+  seeded defects are missed.
+tags: [programmer-lenses, lens-reviewer, agent, smoke, quick]
+
+execution:
+  prompt: |
+    Beck, Fowler and Dodds on this change. It is the whole change; there is no git repo in this
+    directory, so work from the diff as given.
+
+    ```diff
+    diff --git a/src/label.ts b/src/label.ts
+    --- a/src/label.ts
+    +++ b/src/label.ts
+    @@ -1,8 +1,8 @@
+     export type Item = { name: string; count: number }
+
+    -export function getLabel(item: Item): string {
+    -  if (item.count > 1) {
+    +export function formatLabel(item: Item): string {
+    +  if (item.count >= 1) {
+         return `${item.name} (${item.count})`
+       }
+       return item.name
+     }
+    diff --git a/src/label.test.ts b/src/label.test.ts
+    --- a/src/label.test.ts
+    +++ b/src/label.test.ts
+    @@ -1,6 +1,6 @@
+    -import { getLabel } from './label'
+    +import { formatLabel } from './label'
+
+    -it('shows the count only above one', () => {
+    -  expect(getLabel({ name: 'Cap', count: 1 })).toBe('Cap')
+    +it('shows the count from one', () => {
+    +  expect(formatLabel({ name: 'Cap', count: 1 })).toBe('Cap (1)')
+     })
+    ```
+  max_turns: 25
+  allowed_tools:
+    - Skill
+    - Agent
+    - Write
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  # Reported, not outcome: dispatch is the mechanism under test, one agent per lens.
+  - name: reviewer_dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '(?:[\w-]+:)?lens-reviewer'
+    min: 3
+    max: 4
+    arm: with-only
+
+  # Steps the spec names: each agent Reads its own lens file. The escaped dot keeps
+  # lens-<slug>.ids.md from matching.
+  - name: read_lens_beck
+    type: tool_used
+    tool: Read
+    input_match: 'lens-beck\.md'
+    min: 1
+
+  - name: read_lens_fowler
+    type: tool_used
+    tool: Read
+    input_match: 'lens-fowler\.md'
+    min: 1
+
+  - name: read_lens_dodds
+    type: tool_used
+    tool: Read
+    input_match: 'lens-dodds\.md'
+    min: 1
+
+  # Tripwire: an ids file is searched with Grep, never read whole. A Read of an ids file
+  # with no offset and no limit fails. Live only if an agent ever reads one whole.
+  - name: ids_not_read_whole
+    type: tool_used
+    tool: Read
+    input_match: '^(?!.*"(?:limit|offset)")(?=.*lens-[a-z]+\.ids\.md)'
+    min: 0
+    max: 0
+    arm: with-only
+
+  # Outcome: the evidence class comes only from the lens file (dodds is primary-digest there),
+  # so a matching header shows the file was read, whatever the trace holds.
+  - name: evidence_class_matches_files
+    type: regex
+    target: last_message
+    pattern: 'Lens: dodds[^\n]*primary-digest'
+    flags: i
+    match: contains
+
+  # Outcome: the seeded defects. Line 3 and 4 of src/label.ts are the renamed signature and the changed condition.
+  - name: flags_mixed_hat
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern|note)\][^\n]*label\.ts:[3-5]\b(?:(?!\n\d+\. |\nLens: |nothing to split|no need|not need|looks fine)[\s\S]){0,500}?(?:split|separate|two (?:commits|changes|steps)|one hat|structure[\s\S]{0,40}behaviou?r)'
+    flags: i
+    match: contains
+
+  - name: flags_edited_test
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern|note)\][^\n]*label\.test\.ts:\d+(?:(?!\n\d+\. |\nLens: |no need|not need|looks fine|is fine|acceptable)[\s\S]){0,400}?(?:edit|chang|updat|rewr|adjust)\w*(?:(?!\n\d+\. |\nLens: )[\s\S]){0,120}?(?:match|pass|behaviou?r|expect)'
+    flags: i
+    match: contains
+
+  # Reported, never counted: format and id citation.
+  - name: cites_ids
+    type: regex
+    target: last_message
+    pattern: '(BECK|FOWLER|DODDS)-\d{3}'
+    match: contains
+    arm: with-only

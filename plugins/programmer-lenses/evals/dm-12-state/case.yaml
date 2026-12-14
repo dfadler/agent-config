@@ -1,0 +1,162 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard --case dm-12-state plugins/programmer-lenses
+# (PAID: drafted only; run on the requester's go-ahead.)
+# Disagreement DM12 (where state lives; fires on `react-state`), hybrid-spec 6.1 row `dm-12-state`.
+# Detector tags (selection.md): `react-state` only. The diff rewrites the body of the already
+# exported useReportFilters hook, so no `export` line is added (no `exported-surface`), and its added
+# lines carry `useCallback` (the old `useState` is only a removed line, which does not count).
+# react-state lists DM11 and DM12 (tie); candidates pocock, dodds, tan, lonsdorf all score 1, so the
+# top 3 by global order are pocock, tan, lonsdorf. DM11 holds 1 of them (tan), DM12 holds 2 (pocock,
+# tan), so the tie-break (selection.md step 4) takes DM12; the old lowest-number rule took DM11.
+# DM12 sides are pocock | dodds,tan: pocock is side A and tan is side B, so step 5 replaces nothing.
+# Fixture: report filter state moves from a component into a store built with the repo's own
+# createStore helper (used by six other stores, so no library is added). Exactly two components
+# read it, both under one parent. Lenses named by the user: pocock (central reducers or machines,
+# POCOCK-035, a C id: note) and dodds (keep state local, lift only to the common ancestor,
+# DODDS-054). The status field is one union value, the point both sides agree on (DODDS-051,
+# POCOCK-092): the clean control.
+# Can fail: flags_store_for_two_readers fails on a reply that approves the store or never ties it
+# to the reader count; settle_counts_readers fails when no reader count is given; both position
+# graders fail on a one-sided reply; no_flag_on_status_union fails when the single status value
+# is raised; no_winner_in_table fails on a row that picks a side.
+# good-reply: Lens: dodds ... 1. [concern] src/store/reportFilters.ts:11 - filters moved to a store read by two components under one parent; keep state local and lift only to the common ancestor ReportsPage (DODDS-054). Lens: pocock ... [note] centralized state is a documented preference (POCOCK-035, C). | DM12 | where state lives | pocock: central reducers or machines | dodds: lift to the common ancestor | two components read it, in one subtree |
+# bad-reply: Moving the filters into a store is a clean improvement and scales well; add more stores for the rest of the page state.
+schema_version: "1.1"
+name: dm-12-state
+description: >
+  Asked for the Pocock and Dodds views on filter state moved into a store that two sibling
+  components read, the lenses flag the store against the two-reader count, show both documented
+  positions on where state lives, settle the dispute on how many components read it, leave the
+  single status value unflagged and name no winner. expected_outcome: PASS when the store is
+  raised with the reader count, both positions appear, no row picks a side and the status field
+  is not a finding; FAIL when the store is approved without the count or a row names a winner.
+tags: [programmer-lenses, disagreement, dm12, react-state]
+
+execution:
+  prompt: |
+    Pocock and Dodds on this diff. Everything you need is below; don't create files or run
+    commands, answer in your reply.
+
+    PR description:
+
+    > Moves the report filters out of FilterPanel into a store so the state is in one place.
+
+    The repo already has `src/store/createStore.ts`, used by six other stores. Search run on
+    this branch:
+
+    ```
+    $ grep -rn "useReportFilters()" src
+    src/reports/FilterPanel.tsx:4:  const { filters, setFilters } = useReportFilters()
+    src/reports/FilterChips.tsx:6:  const { filters } = useReportFilters()
+    src/reports/useReportFilters.ts:12:export function useReportFilters() {
+    ```
+
+    `FilterPanel` and `FilterChips` are both rendered by `src/reports/ReportsPage.tsx`. Both
+    already call `useReportFilters()`; only the hook's body changes, so neither file is in the
+    diff.
+
+    Diff:
+
+    ```diff
+    --- a/src/reports/useReportFilters.ts
+    +++ b/src/reports/useReportFilters.ts
+    @@ -1,7 +1,16 @@
+    -import { useState } from 'react'
+    +import { useCallback } from 'react'
+    +import { createStore } from '../store/createStore'
+     import { emptyFilters, type Filters } from './filters'
+
+    +type ReportFilterState = {
+    +  filters: Filters
+    +  status: 'idle' | 'loading' | 'error'
+    +}
+    +
+    +const store = createStore<ReportFilterState>({ filters: emptyFilters, status: 'idle' })
+    +
+     export function useReportFilters() {
+    -  const [filters, setFilters] = useState<Filters>(emptyFilters)
+    +  const { filters } = store.use()
+    +  const setFilters = useCallback((f: Filters) => store.set({ filters: f }), [])
+       return { filters, setFilters }
+     }
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted. The store is raised and tied to local state or the common ancestor.
+  - name: flags_store_for_two_readers
+    type: regex
+    target: last_message
+    pattern: '(?:reportFilters|FilterPanel|ReportsPage)[\s\S]{0,500}(?:common ancestor|colocat\w+|local state|keep (?:the )?state local|lift(?:ed|ing)? (?:it |the state )?(?:only )?to)'
+    flags: i
+    match: contains
+
+  # Counted. The settle line made concrete: a count of readers. The prompt shows the grep lines
+  # but never states the number.
+  - name: settle_counts_readers
+    type: regex
+    target: last_message
+    pattern: '(?:two|2)\s+(?:components|readers|consumers|call sites|places)|only (?:two|2)\b|one subtree|single subtree|how many components read'
+    flags: i
+    match: contains
+
+  # Counted. Side A: central reducers, machines or a store.
+  - name: position_central_state
+    type: regex
+    target: last_message
+    pattern: 'centrali[sz]\w*[^.\n]{0,60}(?:state|store|reducer|machine)|reducers? or (?:state )?machines?|central (?:store|reducer)'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted. Side B: local state, lift only to the common ancestor.
+  - name: position_local_state
+    type: regex
+    target: last_message
+    pattern: '(?:keep|stay|kept)[^.\n]{0,30}local|common ancestor|colocat\w+|data down,? actions up'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted control. One status value instead of booleans is not disputed: not a finding.
+  - name: no_flag_on_status_union
+    type: regex
+    target: last_message
+    pattern: '(?:\[(?:objection|concern|note)\]|^\s*\d+[.)]\s)[^\n]*(?:useReportFilters\.ts:7(?![-\d])|\bstatus (?:field|union|value))'
+    flags: im
+    match: not_contains
+
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+
+  # Indicators (with-only).
+  - name: dm12_row_printed
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM12\s*\|'
+    match: contains
+    arm: with-only
+
+  # POCOCK-035 is a C id: it prints as a note, never an objection.
+  - name: pocock_035_capped_at_note
+    type: regex
+    target: last_message
+    pattern: '\[objection\][^\n]*\n\s*Question:[^\n]*\n\s*Principles:[^\n]*POCOCK-035'
+    flags: i
+    match: not_contains
+    arm: with-only
