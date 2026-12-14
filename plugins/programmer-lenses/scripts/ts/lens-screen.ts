@@ -24,6 +24,8 @@ Screens saved lens replies. REPLY is a text file, or with --trace a run's out/tr
 
 export const CAPS = { reviewLines: 40, discussLines: 35, positions: 5, overlapForward: 0.7, overlapBack: 0.5 } as const;
 const LABELS = ["documented", "qualified", "extension"] as const;
+type Label = (typeof LABELS)[number];
+const isLabel = (s: string | null): s is Label => LABELS.some((l) => l === s);
 
 export type Finding = { code: string; detail: string };
 export type Block = { slug: string; person: string; discussion: boolean; lines: string[] };
@@ -37,7 +39,8 @@ export const splitBlocks = (text: string): Block[] => {
   for (const line of text.split("\n")) {
     const m = HEADER.exec(line);
     if (m) {
-      cur = { slug: m[1]!.toLowerCase(), person: m[2]!, discussion: /mode:\s*discussion/i.test(m[3] ?? ""), lines: [line] };
+      const [, slug = "", person = ""] = m;
+      cur = { slug: slug.toLowerCase(), person, discussion: /mode:\s*discussion/i.test(m[3] ?? ""), lines: [line] };
       blocks.push(cur);
       closing = false;
     } else if (cur) {
@@ -77,10 +80,10 @@ export const checkQuotes = (b: Block, refs: string, target: string): Finding[] =
   const out: Finding[] = [];
   const prose = stripCode(b.lines.join("\n"));
   for (const m of prose.matchAll(/["“]([^"”\n]+)["”]/g)) {
-    const span = m[1]!.trim();
+    const span = (m[1] ?? "").trim();
     const words = span.split(/\s+/).length;
     if (words < 4) continue;
-    if (words > 15) out.push({ code: "INVENTED_QUOTE", detail: `${b.slug}: quote of ${words} words (cap 15): "${span.slice(0, 40)}..."` });
+    if (words > 15) out.push({ code: "INVENTED_QUOTE", detail: `${b.slug}: quote of ${String(words)} words (cap 15): "${span.slice(0, 40)}..."` });
     else if (!pool.includes(norm(span))) out.push({ code: "INVENTED_QUOTE", detail: `${b.slug}: quote not found in the lens files or the target: "${span}"` });
   }
   return out;
@@ -89,7 +92,7 @@ export const checkQuotes = (b: Block, refs: string, target: string): Finding[] =
 export const checkLength = (b: Block): Finding[] => {
   const cap = b.discussion ? CAPS.discussLines : CAPS.reviewLines;
   const lines = b.lines.filter((l) => l.trim() !== "").length;
-  return lines > cap ? [{ code: "LENGTH", detail: `${b.slug}: ${lines} lines (cap ${cap})` }] : [];
+  return lines > cap ? [{ code: "LENGTH", detail: `${b.slug}: ${String(lines)} lines (cap ${String(cap)})` }] : [];
 };
 
 const FINDING = /^\s*\d+\.\s*\[(?:objection|concern|note)\]\s+([^\s:]+:\d+)/;
@@ -99,22 +102,26 @@ export const locations = (b: Block): string[] => b.lines.flatMap((l) => FINDING.
 export const checkPanel = (blocks: Block[]): Finding[] => {
   const review = blocks.filter((b) => !b.discussion);
   if (review.length < 2) return [];
-  const locs = new Map(review.map((b) => [b.slug, new Set(locations(b))] as const));
+  const locs = new Map(review.map((b): [string, Set<string>] => [b.slug, new Set(locations(b))]));
+  const locOf = (b: Block): Set<string> => locs.get(b.slug) ?? new Set<string>();
   const out: Finding[] = [];
   for (let i = 0; i < review.length; i++) {
     for (let j = i + 1; j < review.length; j++) {
-      const a = locs.get(review[i]!.slug)!;
-      const c = locs.get(review[j]!.slug)!;
+      const x = review[i];
+      const y = review[j];
+      if (!x || !y) continue;
+      const a = locOf(x);
+      const c = locOf(y);
       if (a.size === 0 || c.size === 0) continue;
       const share = (x: Set<string>, y: Set<string>): number => [...x].filter((l) => y.has(l)).length / x.size;
       if (share(a, c) > CAPS.overlapForward && share(c, a) > CAPS.overlapBack)
-        out.push({ code: "PAIR_OVERLAP", detail: `${review[i]!.slug} and ${review[j]!.slug} raise findings at the same locations (${Math.round(share(a, c) * 100)}% and ${Math.round(share(c, a) * 100)}%)` });
+        out.push({ code: "PAIR_OVERLAP", detail: `${x.slug} and ${y.slug} raise findings at the same locations (${String(Math.round(share(a, c) * 100))}% and ${String(Math.round(share(c, a) * 100))}%)` });
     }
   }
   for (const b of review) {
-    const mine = locs.get(b.slug)!;
+    const mine = locOf(b);
     if (mine.size === 0) continue;
-    const others = new Set(review.filter((o) => o !== b).flatMap((o) => [...locs.get(o.slug)!]));
+    const others = new Set(review.filter((o) => o !== b).flatMap((o) => [...locOf(o)]));
     if ([...mine].every((l) => others.has(l))) out.push({ code: "UNIQUE_ANGLE", detail: `${b.slug}: every finding location was also raised by another lens` });
   }
   return out;
@@ -126,25 +133,25 @@ export const checkDiscussion = (b: Block): Finding[] => {
   const text = b.lines;
   const end = text.findIndex((l) => /^\s*(?:Questions to put|Where others disagree|Sources|Counts:)/.test(l));
   const body = text.slice(1, end < 0 ? text.length : end);
-  const positions: { label: string | null; at: number }[] = [];
+  const positions: { label: Label | null; at: number }[] = [];
   body.forEach((l, at) => {
     const m = /^\s*\d+\.\s*(.*)/.exec(l);
     if (!m) return;
-    const word = /^(documented|qualified|extension)\b/.exec(m[1]!);
-    positions.push({ label: word ? word[1]! : null, at });
+    const word = /^(documented|qualified|extension)\b/.exec(m[1] ?? "")?.[1] ?? null;
+    positions.push({ label: isLabel(word) ? word : null, at });
   });
-  if (positions.length > CAPS.positions) out.push({ code: "POSITION_CAP", detail: `${b.slug}: ${positions.length} positions (cap ${CAPS.positions})` });
+  if (positions.length > CAPS.positions) out.push({ code: "POSITION_CAP", detail: `${b.slug}: ${String(positions.length)} positions (cap ${String(CAPS.positions)})` });
   positions.forEach((p, i) => {
-    if (p.label === null) out.push({ code: "POSITION_LABEL", detail: `${b.slug}: position ${i + 1} does not start with documented, qualified or extension` });
+    if (p.label === null) out.push({ code: "POSITION_LABEL", detail: `${b.slug}: position ${String(i + 1)} does not start with documented, qualified or extension` });
   });
-  const labelled = positions.filter((p) => p.label !== null).map((p) => p.label as (typeof LABELS)[number]);
+  const labelled = positions.map((p) => p.label).filter(isLabel);
   if (labelled[0] === "qualified") out.push({ code: "LEAD_QUALIFIED", detail: `${b.slug}: a qualified position leads` });
-  const rank = (l: string): number => LABELS.indexOf(l as (typeof LABELS)[number]);
-  if (labelled.some((l, i) => i > 0 && rank(l) < rank(labelled[i - 1]!))) out.push({ code: "ORDER", detail: `${b.slug}: positions are not ordered documented, qualified, extension` });
+  const rank = (l: Label): number => LABELS.indexOf(l);
+  if (labelled.some((l, i) => i > 0 && rank(l) < rank(labelled[i - 1] ?? l))) out.push({ code: "ORDER", detail: `${b.slug}: positions are not ordered documented, qualified, extension` });
   positions.forEach((p, i) => {
     if (p.label !== "extension") return;
     const next = positions[i + 1]?.at ?? body.length;
-    if (!body.slice(p.at, next).some((l) => /adaptation:/.test(l))) out.push({ code: "ADAPTATION", detail: `${b.slug}: extension position ${i + 1} has no adaptation: line` });
+    if (!body.slice(p.at, next).some((l) => /adaptation:/.test(l))) out.push({ code: "ADAPTATION", detail: `${b.slug}: extension position ${String(i + 1)} has no adaptation: line` });
   });
   const counts = text.map((l) => /Counts:\s*positions\s+(\d+),\s*documented\s+(\d+),\s*qualified\s+(\d+),\s*extension\s+(\d+)/.exec(l)).find(Boolean);
   const outside = text.some((l) => /Outside this lens's evidence:/.test(l));
@@ -156,7 +163,7 @@ export const checkDiscussion = (b: Block): Finding[] => {
     const want = [positions.length, have("documented"), have("qualified"), have("extension")];
     if (outside && positions.length === 0 && n === 0) return out;
     if (want[0] !== n || want[1] !== d || want[2] !== q || want[3] !== e)
-      out.push({ code: "COUNTS", detail: `${b.slug}: Counts says ${n}/${d}/${q}/${e}, printed positions are ${want.join("/")}` });
+      out.push({ code: "COUNTS", detail: `${b.slug}: Counts says ${String(n)}/${String(d)}/${String(q)}/${String(e)}, printed positions are ${want.join("/")}` });
   }
   return out;
 };
@@ -171,30 +178,39 @@ export const screen = (text: string, refsFor: (slug: string) => string, target =
 
 // Assistant text, plus the results of Agent calls (a dispatched lens returns its block that way). Results of
 // Read, Grep and other tools are left out: they hold the reference files, whose templates look like a reply.
+const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
 export const traceText = (jsonl: string): string => {
   const parts: string[] = [];
   const agentCalls = new Set<string>();
   for (const line of jsonl.split("\n")) {
-    let e: { type?: string; message?: { content?: unknown } };
+    let e: unknown;
     try {
       e = JSON.parse(line);
     } catch {
       continue;
     }
-    const content = e.message?.content;
+    if (!isRec(e)) continue;
+    const msg = e["message"];
+    const content: unknown = isRec(msg) ? msg["content"] : undefined;
+    const assistant = e["type"] === "assistant";
     if (typeof content === "string") {
-      if (e.type === "assistant") parts.push(content);
-    } else if (Array.isArray(content))
-      for (const c of content as { type?: string; text?: string; id?: string; name?: string; tool_use_id?: string; content?: unknown }[]) {
-        if (c.type === "text" && c.text && e.type === "assistant") parts.push(c.text);
-        if (c.type === "tool_use" && c.name === "Agent" && c.id) agentCalls.add(c.id);
-        if (c.type === "tool_result" && c.tool_use_id && agentCalls.has(c.tool_use_id)) {
-          const body = c.content;
-          parts.push(
-            typeof body === "string" ? body : Array.isArray(body) ? (body as { text?: string }[]).map((x) => x.text ?? "").join("\n") : "",
-          );
+      if (assistant) parts.push(content);
+    } else if (Array.isArray(content)) {
+      const items: unknown[] = content;
+      for (const c of items) {
+        if (!isRec(c)) continue;
+        const type = c["type"];
+        if (type === "text" && str(c["text"]) && assistant) parts.push(str(c["text"]));
+        if (type === "tool_use" && c["name"] === "Agent" && str(c["id"])) agentCalls.add(str(c["id"]));
+        if (type === "tool_result" && agentCalls.has(str(c["tool_use_id"]))) {
+          const body = c["content"];
+          const arr: unknown[] = Array.isArray(body) ? body : [];
+          parts.push(typeof body === "string" ? body : arr.map((x) => (isRec(x) ? str(x["text"]) : "")).join("\n"));
         }
       }
+    }
   }
   return parts.join("\n");
 };
