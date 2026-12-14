@@ -54,8 +54,9 @@ the source did. The steps guard against both.
    you can state the reader and the purpose in one phrase.
 3. List the must-keep facts (the must-keep list) before writing: the conclusion first, then the
    facts Length allows (at most five), chosen with "What to keep"; count the source's words to
-   see whether the short-source limit applies. Write the summary from the list, so that selection
-   is finished before wording starts. The list is finished when it holds the conclusion and those
+   see whether the short-source limit applies. Put a named pattern, policy or programme on the
+   list by its own name, and the lead holds that name. Write the summary from the list, so that
+   selection is finished before wording starts. The list is finished when it holds the conclusion and those
    facts.
 4. Write the lead and the points as "Shape" describes. The draft is finished when the lead is one
    bold sentence and each fact on the must-keep list has one point.
@@ -70,14 +71,18 @@ the source did. The steps guard against both.
 7. Count and trim before sending, in this order:
    1. Pick one limit: the length the user named or, with none, the word budget under Length.
    2. Count in the unit the user named (points, sentences, lines or words); with none, count
-      every word of the whole summary, a bullet label such as "Conference rooms:" included.
+      every word of the whole summary, a bullet label such as "Conference rooms:" and each
+      bullet dash included. For a short source, write the count down before sending and cut
+      until it is at or under the limit.
    3. While over the limit (a named length is met by cutting facts), shorten the longest point,
       then cut the least important by the order in "What to keep", not by the reader's interests;
-      in a short source (see Length), cut the attribution and the least important clause first.
+      in a short source (see Length), keep one point only: drop every other bullet, then cut the
+      attribution and the least important clause.
    4. When no point is left to cut, shorten the lead, keeping its conclusion and its condition.
    5. For "one line if you can", cut facts until the conclusion and its condition fit one line.
    6. For "two sentences", write at most two sentence-ending marks and no bullets: count the
-      full stops, and cut a third fact or join it to the second with a comma.
+      full stops, and cut a third fact or join it to the second with a comma. Cut owner and date
+      detail before the source's own name for a pattern.
    7. Check by looking that the bold lead is one sentence and, when the user named a length,
       that the reply is counted in that unit and is at or under it.
    8. Read the text after the last point: move a note about the request, the source's age or
@@ -111,7 +116,8 @@ the source did. The steps guard against both.
   list after the conclusion: 150 words for three facts, 230 for five. The budget is a ceiling,
   and a summary that says everything in fewer words is better. A source under about 150 words
   gets the lead and one point at most, and the summary is at most half the source's word count,
-  counting every word of the lead and the point, whatever the budget allows. A length the user
+  counting every word of the lead and the point, whatever the budget allows. Aim for at most 35
+  words there: a lead of about 20 and one point of about 15. A length the user
   names (a number of points, sentences, lines or words) replaces these limits, the five-point
   cap included; a length named in lines ("one line", "one line if you can") is followed like the others.
 - **Format and tone.** A named format (a paragraph, a chat message, plain text without bold)
