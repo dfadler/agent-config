@@ -20,14 +20,15 @@ Check the package nearest the edited file, then the repo root, then
 | Dependency `babel-plugin-react-compiler` | Config references it (`babel-plugin-react-compiler`, `reactCompilerPreset`, a truthy `reactCompiler` key, or `@rolldown/plugin-babel` or `vite-plugin-babel` listing it) | Other | compiler |
 |---|---|---|---|
 | yes | yes | `compilationMode: 'annotation'` or `"use no memo"` in the edited file | `unknown` (print the reason) |
-| yes | yes | none of the above | `on` |
+| yes | yes | the configuration applies to the edited file (no Babel `include`, `exclude`, `test` or override scope, or the edited file matches it) | `on` |
+| yes | yes | an override scopes the plugin to other paths and the edited file is outside it, or applicability cannot be established | `unknown` (print the reason) |
 | no | yes (Next.js `reactCompiler` key) | | `on` |
 | yes | no | | `unknown` (installed, config not found) |
 | no | no | built output imports `react/compiler-runtime` | `on` |
 | no | no | a bundler config (vite, babel, next, rspack, rsbuild, metro) was read and holds none of the signals | `off` |
 | no | no | no bundler config readable | `unknown` |
 
-A Next.js `reactCompiler: false` is not a signal. The annotation and `"use no memo"` opt-outs make `compiler` `unknown` in every row that would otherwise give `on`.
+The `on` rows need the configuration to reach the edited file; a scope that excludes it or cannot be resolved gives `unknown`. A Next.js `reactCompiler: false` is not a signal. The annotation and `"use no memo"` opt-outs make `compiler` `unknown` in every row that would otherwise give `on`.
 
 `compiler lint rules` is separate: `on` when `eslint-plugin-react-hooks` is present with the `recommended-latest` preset in the ESLint config; `off` when an ESLint config was read and has neither; `unknown` when no ESLint config was readable. Lint rules `on` does not mean the compiler is `on`. A preset name that `Read` cannot expand gives `unknown`.
 

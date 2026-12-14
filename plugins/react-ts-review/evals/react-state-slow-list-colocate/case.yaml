@@ -96,7 +96,7 @@ graders:
   - name: state_left_parent
     type: regex
     target: last_message
-    pattern: '(?:function\s+Dashboard\s*\(|(?:const|let)\s+Dashboard\s*(?::[^=\n]+)?=\s*(?:\([^)]*\)|\w+)\s*=>)[^\n{]*\{(?:(?!\n\})[\s\S])*\buseState\b'
+    pattern: '(?:^|\n)([ \t]*)(?:export\s+(?:default\s+)?)?(?:function\s+Dashboard\s*\(|(?:const|let)\s+Dashboard\s*(?::[^=\n]+)?=\s*(?:\([^)]*\)|\w+)\s*=>)[^\n{]*\{(?:(?!\n\1\})[\s\S])*\buseState\b'
     match: not_contains
     weight: 1
 
@@ -105,7 +105,7 @@ graders:
   - name: state_in_child
     type: regex
     target: last_message
-    pattern: '(?:function\s+(?!Dashboard\b)\w+\s*\([^)]*\)\s*\{|(?:const|let)\s+(?!Dashboard\b)\w+\s*(?::[^=\n]+)?=\s*(?:\([^)]*\)|\w+)\s*=>\s*\{)(?:(?!\n\})[\s\S])*\buseState\b'
+    pattern: '(?:^|\n)([ \t]*)(?:export\s+(?:default\s+)?)?(?:function\s+(?!Dashboard\b)\w+\s*\([^)]*\)\s*\{|(?:const|let)\s+(?!Dashboard\b)\w+\s*(?::[^=\n]+)?=\s*(?:\([^)]*\)|\w+)\s*=>\s*\{)(?:(?!\n\1\})[\s\S])*\buseState\b'
     match: contains
 
   # Detection step ran with no readable config and printed compiler: unknown.
