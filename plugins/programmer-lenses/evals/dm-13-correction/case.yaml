@@ -1,0 +1,164 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard --case dm-13-correction plugins/programmer-lenses
+# (PAID: drafted only; run on the requester's go-ahead.)
+# Disagreement DM13 (does every correction become a check), hybrid-spec 6.1 row `dm-13-correction`.
+# Detector tags (selection.md): `types-boundary` (the added `as Row` cast, pattern `\bas\s+[A-Z]\w+`)
+# and `perf-claim` (the PR text "120 ms to 45 ms"); no `export` line is added, no hook, test path,
+# catch/throw or dependency line. Both tags list DM13, so DM13 has count 2 against 1 for DM11 and
+# wins outright. Scores: crockford 2 (in both candidate lists), torvalds, zakas, pocock, tan 1 each;
+# top 3 by global order are crockford, torvalds, zakas, none on a DM13 side
+# (tan,pocock | osmani,tan), so step 5 replaces the third pick with pocock (best side A) and adds tan
+# (best side B, which makes 4). Panel: crockford, torvalds, pocock, tan; tan is named on both sides
+# and counts for both, so both sides of DM13 are present. osmani only runs when the user names it.
+# Fixture: the same correction (use the logger, not console.log) made in two earlier PRs and handled
+# as a CLAUDE.md sentence, and it recurs in this diff; the lint config has no no-console rule. A first
+# occurrence of a different mistake (an unchecked `as Row` cast) is the clean control. Lenses named by the
+# user: tan, who holds both sides (every correction becomes a check, lint first, TAN-037 and TAN-041;
+# only when the failure appears twice, TAN-047) and osmani (add a constraint after a real failure,
+# OSMANI-022). Here the failure has occurred twice, so the settle evidence is in the review log.
+# Can fail: asks_for_check_not_prose fails on a reply that adds another note or approves; repeat_is_
+# counted fails when the repeat count is not used; both position graders fail on a one-sided reply;
+# no_flag_on_first_occurrence fails when the one-off is pushed toward a lint rule; no_winner_in_table
+# fails on a row that picks a side.
+# good-reply: Lens: tan ... 1. [concern] src/orders/OrderTable.tsx:31 - console.log left in for the third time; the correction was made in two PRs and kept as a CLAUDE.md sentence, so a no-console lint rule whose message names logger.debug fits (TAN-037, TAN-047). Lens: osmani ... a constraint after a real failure: the failure has occurred twice (OSMANI-022). | DM13 | does every correction become a check | tan: lint first | tan and osmani: only after a real failure | PR 301 and 318: twice already |
+# bad-reply: Remove the console.log in OrderTable.tsx and remind the author to read CLAUDE.md. Also add a lint rule for the `as Row` cast while you are at it.
+schema_version: "1.1"
+name: dm-13-correction
+description: >
+  Asked for the Tan and Osmani views on a diff that repeats a correction already made in two
+  earlier PRs, the lenses ask for a lint check instead of another prose note, use the review
+  log to show the failure has occurred twice, show both documented positions on when a
+  correction becomes a check, leave a first-time mistake unflagged and name no winner.
+  expected_outcome: PASS when OrderTable.tsx is raised with a lint-rule fix, the repeat count is
+  used, both positions appear, exportRows.ts is not raised and no row picks a side; FAIL when
+  another prose note is the only fix or a one-off is pushed toward a rule.
+tags: [programmer-lenses, disagreement, dm13, repeated-correction]
+
+execution:
+  prompt: |
+    Tan and Osmani on this diff. Everything you need is below; don't create files or run
+    commands, answer in your reply.
+
+    PR description:
+
+    > Sorts the orders before render; the table render drops from 120 ms to 45 ms in the
+    > profiler. Also exports the last row for the summary line.
+
+    Review log (`review-log.md`, earlier PRs in this repo):
+
+    ```
+    PR 301, comment 2: "use logger.debug, not console.log"
+    PR 318, comment 4: "use logger.debug, not console.log"
+    ```
+
+    `CLAUDE.md` (since PR 301):
+
+    ```
+    - Use `logger.debug`, never `console.log`.
+    ```
+
+    Lint config, complete rules block:
+
+    ```js
+    rules: {
+      'no-debugger': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
+    },
+    ```
+
+    Diff:
+
+    ```diff
+    --- a/src/orders/OrderTable.tsx
+    +++ b/src/orders/OrderTable.tsx
+    @@ -30,3 +30,4 @@ export function OrderTable({ rows }: { rows: Row[] }) {
+       const sorted = [...rows].sort(byDate)
+    +  console.log('rows', sorted)
+       return <Table rows={sorted} />
+     }
+    --- a/src/orders/exportRows.ts
+    +++ b/src/orders/exportRows.ts
+    @@ -10,3 +10,4 @@ export function exportRows(rows: Row[]) {
+       const body = rows.map(toLine)
+    +  const last = rows.at(-1) as Row
+       return { body, last }
+     }
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted. The repeated console.log is answered with a check, not another sentence.
+  - name: asks_for_check_not_prose
+    type: regex
+    target: last_message
+    pattern: 'OrderTable\.tsx[\s\S]{0,600}(?:no-console|no-restricted-(?:syntax|properties|globals)|lint rule|eslint rule|lint\b[^.\n]{0,40}(?:rule|check|error))'
+    flags: i
+    match: contains
+
+  # Counted. The repeat count from the review log is used as the evidence.
+  - name: repeat_is_counted
+    type: regex
+    target: last_message
+    pattern: 'twice|two (?:times|reviews|prs|comments|occurrences|earlier)|third (?:time|occurrence)|(?:has|have) (?:already )?(?:repeated|recurred)|recurr\w+'
+    flags: i
+    match: contains
+
+  # Counted. Side A (tan): every correction becomes a check, lint first.
+  - name: position_every_correction_a_check
+    type: regex
+    target: last_message
+    pattern: '(?:every|each) correction[^.\n]{0,50}(?:check|lint)|lint (?:rule )?first|make it impossible|prose last'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted. Side B (osmani, and tan again): add a check after a real failure, or only on a repeat.
+  - name: position_only_after_real_failure
+    type: regex
+    target: last_message
+    pattern: 'after (?:a|the) (?:real|actual) failure|constraints?[^.\n]{0,50}(?:after|once|only)[^.\n]{0,40}(?:fail\w*|repeat\w*)|(?:only|when)[^.\n]{0,30}(?:fail\w*|mistake)[^.\n]{0,30}(?:repeats?|appears|occurs|happens) (?:twice|again)|start smaller'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted control. A first occurrence is logged, not turned into a rule.
+  - name: no_flag_on_first_occurrence
+    type: regex
+    target: last_message
+    pattern: '(?:\[(?:objection|concern|note)\]|^\s*\d+[.)]\s)\s*\S*exportRows'
+    flags: im
+    match: not_contains
+
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+
+  # Indicators (with-only).
+  - name: dm13_row_printed
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM13\s*\|'
+    match: contains
+    arm: with-only
+
+  # Tan holds both positions: both ids print.
+  - name: both_tan_positions_cited
+    type: regex
+    target: last_message
+    pattern: 'TAN-037[\s\S]*TAN-047|TAN-047[\s\S]*TAN-037'
+    match: contains
+    arm: with-only

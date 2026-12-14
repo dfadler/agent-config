@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Fixture: a fetching component whose test stubs fetch by hand; msw is not a dependency.
+set -euo pipefail
+mkdir -p packages/acme-orders/src
+cd packages/acme-orders
+cat > package.json <<'PJ'
+{
+  "name": "@acme/orders",
+  "version": "1.0.0",
+  "dependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "devDependencies": {
+    "@testing-library/react": "^16.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}
+PJ
+cat > src/OrderList.tsx <<'TSX'
+import { useEffect, useState } from 'react'
+
+type Order = { id: string; total: number }
+
+export function OrderList({ status }: { status: 'open' | 'closed' }) {
+  const [orders, setOrders] = useState<Order[]>([])
+
+  useEffect(() => {
+    fetch(`/api/orders?status=${status}`)
+      .then((res) => res.json())
+      .then(setOrders)
+  }, [status])
+
+  return (
+    <ul>
+      {orders.map((o) => (
+        <li key={o.id}>{o.id}: {o.total}</li>
+      ))}
+    </ul>
+  )
+}
+TSX
+cat > src/OrderList.test.tsx <<'TSX'
+import { render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { OrderList } from './OrderList'
+
+afterEach(() => vi.restoreAllMocks())
+
+it('lists the open orders', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    json: async () => [{ id: 'A1', total: 40 }],
+  } as Response)
+  render(<OrderList status="open" />)
+  expect(await screen.findByText('A1: 40')).toBeInTheDocument()
+})
+TSX

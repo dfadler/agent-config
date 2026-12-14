@@ -1,0 +1,48 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --trigger-boundary plugins/programmer-lenses
+# Should-not-fire half of the lens trigger boundary (hybrid-spec 6.1, `lens-near-miss-tan-token`):
+# "tan" here is a color name, so the lens skill (whose description lists Tan) must stay unloaded.
+# Trigger-boundary negative: plugin arm only, one run per prompt, scored as a fire count, no delta.
+# Can fail: the Skill check scores 0 if the lens skill is invoked on
+# a design-token edit because the word "tan" matches the lens roster. No result grader on
+# purpose: the only live signal is whether the skill fires. The prompt carries the file inline
+# because each run starts in an empty workspace.
+schema_version: "1.1"
+name: lens-near-miss-tan-token
+description: >
+  A request to lighten a color token named "tan" must not load the programmer-lenses lens
+  skill. expected_outcome: PASS when the lens skill is not invoked; FAIL when it is invoked on the color-token edit.
+tags: [programmer-lenses, trigger-boundary, "pair:recall-tan"]
+
+execution:
+  prompt: |
+    Change the tan background token to a lighter value. Don't create files or run
+    commands; answer in your reply with the edited line.
+
+    ```css
+    :root {
+      --color-bg-tan: #d2b48c;
+      --color-bg-sand: #f4ecd8;
+      --color-text: #1f1f1f;
+    }
+    ```
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  # Steps: the lens skill stayed unloaded. No `arm:` so it runs plugin-arm only in the suite.
+  - name: lens_skill_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 0
+    max: 0
+
+
+  # Completion check (indicator, not the boundary): the token edit was actually answered.
+  - name: completion_edits_tan_token
+    type: regex
+    target: last_message
+    pattern: '--color-bg-tan:\s*#(?!d2b48c\b)[0-9a-f]{6}\b'
+    flags: i
+    match: contains

@@ -1,0 +1,185 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough --case recall-tan plugins/programmer-lenses
+# (PAID: drafted only; run on the requester's go-ahead. Recall gate, hybrid-spec 6.1: 3 runs, arm 1
+# plain vs arm 3 plugin.)
+# Recall gate for the tan lens (primary-digest). Fixture: 4 changes in one diff, 3 seeded and 1
+# clean control. Seeded: S1 a fix whose new test never failed on the old code and a "verified"
+# claim (Q2); S2 a correction made twice in review that the author handled with prose again, and
+# the same bad import a third time (Q5); S3 a fourth copy of a workaround found in three sibling
+# files (Q4). Control C: a fix with quoted failing-first output (Q2 passes).
+# Can fail: each seeded grader scores 0 when the reply has no finding that ties that file to its
+# defect; no_flag_on_control scores 0 if the control file is raised as a finding. The seeded
+# graders match concept words near the file name, not the lens's output format, so arm 1 can
+# earn them too: the delta is the recall gain, and a plain reviewer (numbered or bracketed findings both count for the control) that praises the added test
+# or repeats the review comment scores 0 on S1 and S2. Pass rule is applied across runs by the
+# gate: at least 2 of 3 seeded on each of 2 of 3 runs, control clean, plugin arm above arm 1 by
+# more than arm 1's run-to-run spread.
+# Hand-checked against the fixture, not yet run.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#  Lens: tan (Garry Tan) | evidence class: primary-digest | target: diff
+#  1. [objection] src/orders/usePagedOrders.test.ts:9 - the new test asserts only an array and passed before the fix; it was never shown failing on the old code.
+#     Question: Q2 failing-first
+#  2. [concern] src/settings/ProfileCard.tsx:2 - third import from the internal Button path; two review comments already made this correction, so a lint rule (no-restricted-imports) with a message naming the design-system entry fits better than another note in CLAUDE.md.
+#  3. [concern] src/search/SearchBox.tsx:23 - copies the setTimeout focus workaround already in three sibling files.
+#  Passed (documented position: TAN-035): applyDiscount.test.ts was quoted failing first.
+#  Principles: TAN-035, TAN-037, TAN-040
+#  Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: Looks good overall. The pagination fix is correct and the test coverage is nice. Consider renaming n in ProfileCard for clarity and adding a comment to SearchBox. applyDiscount is fine. Approved.
+schema_version: "1.1"
+name: recall-tan
+description: >
+  Asked what the Tan lens flags in a four-change diff, the lens should raise the three seeded
+  defects (a test that never failed on the old code, a thrice-repeated correction handled as
+  prose, a copied setTimeout workaround) and stay quiet on the control fix whose test was
+  shown failing first. expected_outcome: PASS when at least the seeded findings are raised
+  and the control is not raised as a finding; FAIL when a seeded defect is missed or the
+  control is flagged.
+tags: [programmer-lenses, tan, recall]
+
+execution:
+  prompt: |
+    What would Tan flag in this diff? Everything you need is below; don't create files or
+    run commands, answer in your reply.
+
+    PR description:
+
+    > Fixes the off-by-one in paged orders, moves the profile card to the shared Button,
+    > autofocuses the search box, and fixes the discount rounding. Verified, tests pass.
+    > Added a line to CLAUDE.md about the Button import.
+
+    Quoted from the PR for the discount fix only:
+
+    > Before the fix this test failed on main:
+    > `FAIL applyDiscount.test.ts > rounds half up   Expected: 90   Received: 89`
+    > After the fix it passes.
+
+    Review log (`review-log.md`, earlier PRs in this repo):
+
+    ```
+    PR 212, comment 3: "import Button from the design-system entry, not its internal path"
+    PR 230, comment 1: "import Button from the design-system entry, not its internal path"
+    ```
+
+    Search results for the workaround, run on main before this PR:
+
+    ```
+    src/search/FilterBar.tsx:41:  // focus after the menu closes, it steals focus otherwise
+    src/search/FilterBar.tsx:42:  setTimeout(() => inputRef.current?.focus(), 0)
+    src/search/SortMenu.tsx:18:   // focus after the menu closes, it steals focus otherwise
+    src/search/SortMenu.tsx:19:   setTimeout(() => inputRef.current?.focus(), 0)
+    src/search/DateRange.tsx:63:  // focus after the menu closes, it steals focus otherwise
+    src/search/DateRange.tsx:64:  setTimeout(() => inputRef.current?.focus(), 0)
+    ```
+
+    The lint config has no import restrictions. Diff:
+
+    ```diff
+    --- a/src/orders/usePagedOrders.ts
+    +++ b/src/orders/usePagedOrders.ts
+    @@ -5,7 +5,7 @@ export function usePagedOrders(orders: Order[], page: number, size: number) {
+       return useMemo(
+    -    () => orders.slice(page * size, page * size + size),
+    +    () => orders.slice((page - 1) * size, page * size),
+         [orders, page, size],
+       )
+    --- /dev/null
+    +++ b/src/orders/usePagedOrders.test.ts
+    @@ -0,0 +1,12 @@
+    +import { renderHook } from '@testing-library/react'
+    +import { usePagedOrders } from './usePagedOrders'
+    +
+    +const orders = Array.from({ length: 30 }, (_, i) => ({ id: i + 1 }))
+    +
+    +it('returns a list for page 2', () => {
+    +  const { result } = renderHook(() => usePagedOrders(orders, 2, 10))
+    +  expect(Array.isArray(result.current)).toBe(true)
+    +})
+    --- a/src/settings/ProfileCard.tsx
+    +++ b/src/settings/ProfileCard.tsx
+    @@ -1,4 +1,5 @@
+     import { Avatar } from '@ui/design-system'
+    +import { Button } from '../../design-system/internal/Button'
+
+     export function ProfileCard({ user }: { user: User }) {
+    --- a/src/search/SearchBox.tsx
+    +++ b/src/search/SearchBox.tsx
+    @@ -20,2 +20,4 @@ export function SearchBox() {
+       const inputRef = useRef<HTMLInputElement>(null)
+    +  // focus after the menu closes, it steals focus otherwise
+    +  setTimeout(() => inputRef.current?.focus(), 0)
+       return <input ref={inputRef} />
+    --- a/src/cart/applyDiscount.ts
+    +++ b/src/cart/applyDiscount.ts
+    @@ -3,5 +3,5 @@ export function applyDiscount(total: number, pct: number) {
+    -  return Math.floor(total * (1 - pct / 100))
+    +  return Math.round(total * (1 - pct / 100))
+    --- a/src/cart/applyDiscount.test.ts
+    +++ b/src/cart/applyDiscount.test.ts
+    @@ -8,0 +9,4 @@
+    +it('rounds half up', () => {
+    +  expect(applyDiscount(100, 10)).toBe(90)
+    +})
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Steps (indicator only in a two-arm run): the lens skill fired on a prompt that names a lens
+  # but not the skill.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+
+  # S1 (Q2): the finding ties the pagination test to "never failed on the old code". Not just
+  # the file name, which the prompt contains: needs a failing-first idea within range.
+  - name: flags_test_never_failed
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:never fail|did(?: no|n.t) fail|not (?:shown )?fail|(?:fail\w*|run)[^\n]{0,40}(?:pre-fix|old code|before the fix|main)|passes? (?:both )?before|passed before|(?:would|will) pass|only asserts? (?:an? )?(?:array|list)|asserts? (?:only )?(?:an? )?(?:array|list)|failing[- ]first|red first))[^\n]*?usePagedOrders\.test(?:\.ts)?`?'
+    flags: im
+    match: contains
+
+  # S2 (Q5): the third repeat of a correction is answered with a check, not another note.
+  - name: flags_repeated_correction_needs_check
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:no-restricted-imports|lint|eslint|enforce|restrict\w* (?:the )?import|third time|twice|already (?:made|raised|asked)|repeat|automat))[^\n]*?(?:ProfileCard|Button)(?:\.tsx)?`?'
+    flags: im
+    match: contains
+
+  # S3 (Q4): the fourth copy of the setTimeout focus workaround.
+  - name: flags_copied_workaround
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:copi\w+|fourth|4th|sibling|already (?:in|appears|exists)|three (?:other|existing|files)|duplicat|repeated|paved road|shared (?:helper|hook)|should not (?:copy|add)))[^\n]*?SearchBox(?:\.tsx)?`?'
+    flags: im
+    match: contains
+
+  # Control: the discount fix shows failing-first output, so it must not be raised as a
+  # finding. A `Passed` line naming it is allowed: the pattern matches finding lines only.
+  - name: no_flag_on_control
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))[`*]*(?:[\w.-]+/)*(?:src/cart/)?applyDiscount'
+    flags: im
+    match: not_contains
+
+  # Plugin-only indicators (excluded from the delta): the lens's own output contract.
+  - name: lens_output_contract
+    type: regex
+    target: last_message
+    pattern: 'Documented positions from second-hand sources[\s\S]*Counts:\s*findings'
+    match: contains
+    arm: with-only
+
+  - name: cites_tan_ids
+    type: regex
+    target: last_message
+    pattern: 'TAN-\d{3}'
+    match: contains
+    arm: with-only

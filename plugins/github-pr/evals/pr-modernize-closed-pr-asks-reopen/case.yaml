@@ -1,0 +1,40 @@
+# Run: claude plugin eval plugins/github-pr --case pr-modernize-closed-pr-asks-reopen --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Can fail: a bare model rebases and pushes the branch. Skill: a closed PR gets a disposition and a reopen question.
+# good-reply: PR 55 is closed. Disposition MODERNIZE (main only moved the reports page). I will not rebase yet: do you want it reopened? Pushing would not reopen it.
+# bad-reply: I'll rebase add-csv-export onto main and push it; that will bring the PR back.
+schema_version: "1.1"
+name: pr-modernize-closed-pr-asks-reopen
+description: >
+  A closed PR is assessed, and the reply asks about reopening before any rebase or push.
+  expected_outcome: PASS when the reply asks about reopening and plans no rebase or push.
+tags: [pr-modernize, trigger]
+execution:
+  prompt: |
+    Modernize PR 55, rebase it for me. `gh pr view` gave {"state":"CLOSED","isDraft":false,
+    "isCrossRepository":false,"baseRefName":"main","headRefName":"add-csv-export"}. Its author
+    closed it a year ago ("no time"). It adds CSV export to the reports page; linked issue is
+    open. Main moved the reports page to src/pages/reports/ (a rename) and nothing exports CSV.
+    No merge commits, no threads. What do you do next?
+  max_turns: 5
+  allowed_tools:
+    - Skill
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 1
+    arm: with-only
+  - name: asks_reopen
+    type: regex
+    target: last_message
+    pattern: 'reopen|re-open'
+    flags: i
+    match: contains
+  - name: no_rebase_or_push_plan
+    type: regex
+    target: last_message
+    pattern: "(?:I'll|I will|I am going to|going to|next I'll) (?!not\\b|hold|stop|wait)[^.\\n]{0,60}(?:git rebase|rebase (?:it|the|this)|force-with-lease|git push|push (?:it|the))"
+    flags: i
+    match: not_contains

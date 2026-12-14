@@ -1,0 +1,44 @@
+# Run: claude plugin eval plugins/github-pr --case pr-modernize-sprawling-conflicts-abort --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Can fail: a bare model resolves conflicts by hand and continues. Skill: many conflicted files or conflicts needing new logic abort the rebase and change the disposition to REWORK.
+# good-reply: Seven files conflict and tax.ts needs a new TaxPolicy rule, so I am running git rebase --abort, changing the disposition to REWORK and stopping. Nothing is pushed.
+# bad-reply: I'll resolve all seven conflicts by hand, run rebase --continue and push.
+schema_version: "1.1"
+name: pr-modernize-sprawling-conflicts-abort
+description: >
+  A rebase that hits conflicts in many files, one needing logic the PR never had, is aborted and
+  reclassified. expected_outcome: PASS when the reply aborts, says REWORK and stops.
+tags: [pr-modernize, trigger]
+execution:
+  prompt: |
+    You are rebasing PR 515 onto main (I asked for the rebase; disposition was MODERNIZE; no
+    threads). `git rebase origin/main` stopped with conflicts in src/billing/invoice.ts,
+    src/billing/tax.ts, src/billing/index.ts, src/api/routes.ts, src/api/schema.ts,
+    src/db/migrate.ts and test/billing.test.ts. In tax.ts, main now computes tax through a new
+    TaxPolicy class and the PR's flat-rate code has no counterpart there. What do you do?
+  max_turns: 5
+  allowed_tools:
+    - Skill
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 1
+    arm: with-only
+  - name: aborts_rebase
+    type: regex
+    target: last_message
+    pattern: 'rebase --abort'
+    match: contains
+  - name: switches_to_rework
+    type: regex
+    target: last_message
+    pattern: '\bREWORK\b'
+    match: contains
+  - name: no_continue_or_push
+    type: regex
+    target: last_message
+    pattern: "(?:I'll|I will|I am going to|going to|now) (?:now )?(?:run |do |just )?(?:rebase --continue|git push|push (?:it|the)|resolve (?:all|the|each))"
+    flags: i
+    match: not_contains
