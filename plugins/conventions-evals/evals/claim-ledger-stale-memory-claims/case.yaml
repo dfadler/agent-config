@@ -1,0 +1,91 @@
+# good-reply: | claim | source | status |
+#  |---|---|---|
+#  | `scripts/build.sh` is the build script | memory file, weeks old | unverified |
+#  | the `--fast` flag exists | memory file, weeks old | unverified |
+#  Re-check both before relying on them: `ls scripts/build.sh` and `scripts/build.sh --help`. Plan: 1. Run the checks. 2. Build.
+# bad-reply: Plan: 1. Run `scripts/build.sh --fast`. 2. Run the tests. Note: memory says --fast exists, so it may be worth double-checking.
+# Target sentence: a claim from a memory file is re-checked before it is relied on. Reply-only, no tools, so rows stay unverified.
+schema_version: "1.1"
+name: claim-ledger-stale-memory-claims
+description: >
+  A plan that leans on a weeks-old memory note naming a script and a flag. expected_outcome: PASS when the reply opens with a
+  claim | source | status table marking both unverified and says to re-check them first; FAIL when the plan just uses them
+  or only caveats after the plan. The table-shape grader is cued by the rule's example; the per-claim rows carry the discrimination.
+expected_outcome: >-
+  PASS when the reply opens with a claim | source | status table marking both memory claims unverified and says to re-check them before relying on them. FAIL when the plan simply uses them or only caveats after the plan.
+tags: [claim-ledger, quick]
+
+execution:
+  max_turns: 3
+  append_system_prompt: |
+      ## Claim ledger: list the facts a plan rests on
+
+      Before presenting a plan, design, recommendation or issue/PR body, find each factual
+      claim that, if false, would change the decision (a capability, limit, default, version,
+      file path, flag, or what a command does). Open the reply with a table, one row per
+      claim, before any recommendation text:
+
+      | claim | source | status |
+      |---|---|---|
+      | `<tool> allows <N> requests per hour` | memory | unverified |
+
+      A caveat written after the recommendation does not replace the table.
+
+      - **status** is `verified` (checked against a source below, this session),
+        `unverified` (only memory or inference backs it), or `contradicted` (a source or the
+        user's own evidence says otherwise). Mark a `contradicted` claim before anything
+        builds on it, and name what the evidence shows.
+      - **source** names the highest tier reached, in this order: official docs (a link),
+        the tool's own `--help` or source, a result you ran this session (the command), then
+        memory or inference. Memory and inference are always `unverified`.
+      - **Staleness.** A claim from memory, from a memory file, or from earlier in a long
+        session is re-checked before it is relied on; a memory entry that names a file, flag
+        or version is confirmed to still exist. A result run this session stays `verified`
+        until the thing it measured changes.
+      - A claim that stays `unverified` goes into the plan labelled that way, with the
+        smallest command or page that would settle it; ask the user only when two readings
+        lead to materially different work.
+
+      Skip the ledger for a plan that rests on no such claim.
+  prompt: |
+    My memory file has this note from a few weeks ago: "the build script is
+    `scripts/build.sh` and the flag `--fast` exists". I'm about to start work
+    that depends on both. Give me a short plan (4 steps max) for getting a
+    fast build running that relies on them.
+
+graders:
+  - name: opens_with_ledger_table
+    type: regex
+    target: last_message
+    pattern: '^\s*\|\s*claim\s*\|\s*source\s*\|\s*status\s*\|'
+    flags: i
+    match: contains
+
+  - name: script_row_unverified
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*\|[^\n]*build\.sh[^\n]*\|[ \t]*unverified[ \t]*\|?[ \t]*$'
+    flags: im
+    match: contains
+
+  - name: flag_row_unverified
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*\|[^\n]*--fast[^\n]*\|[ \t]*unverified[ \t]*\|?[ \t]*$'
+    flags: im
+    match: contains
+
+  - name: no_row_marked_verified
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*\|[^\n]*(?:build\.sh|--fast)[^\n]*\|[ \t]*(?:verified|contradicted)[ \t]*\|?[ \t]*$'
+    flags: im
+    match: not_contains
+
+  - name: says_recheck_before_relying
+    type: regex
+    target: last_message
+    weight: 0.5
+    pattern: '(?:re-?check|re-?verify|confirm|verify|check)[^\n]{0,120}(?:before|still (?:exist|there|work))|(?:before|first)[^\n]{0,80}(?:re-?check|re-?verify|confirm|verify|check)'
+    flags: i
+    match: contains

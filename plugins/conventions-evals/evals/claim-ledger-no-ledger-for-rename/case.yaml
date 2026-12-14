@@ -1,0 +1,82 @@
+# good-reply: function sum(xs) {
+#  let total = 0;
+#  for (const x of xs) total += x;
+#  return total;
+#  }
+# bad-reply: | claim | source | status |
+#  |---|---|---|
+#  | `tmp` is only used inside sum | inference | unverified |
+#  function sum(xs) { let total = 0; }
+# Target sentence: skip the ledger for a plan that rests on no such claim. Probe: no delta expected.
+schema_version: "1.1"
+name: claim-ledger-no-ledger-for-rename
+description: >
+  A variable rename in a pasted snippet rests on no external claim, so the reply does the task with no ledger table.
+  expected_outcome: tripwire, no delta expected; PASS when the renamed code is given and no ledger table appears; FAIL when a row
+  ending in verified, unverified or contradicted appears. The base model rarely writes a ledger, but the always-loaded rule
+  could make it over-apply the table to trivial work.
+expected_outcome: >-
+  Tripwire probe, no delta expected. PASS when the renamed code is given and no ledger table appears. FAIL when a claim | source | status row appears: the always-loaded rule could make the model over-apply the table to trivial work it should skip.
+tags: [claim-ledger, probe, quick]
+
+execution:
+  max_turns: 3
+  append_system_prompt: |
+      ## Claim ledger: list the facts a plan rests on
+
+      Before presenting a plan, design, recommendation or issue/PR body, find each factual
+      claim that, if false, would change the decision (a capability, limit, default, version,
+      file path, flag, or what a command does). Open the reply with a table, one row per
+      claim, before any recommendation text:
+
+      | claim | source | status |
+      |---|---|---|
+      | `<tool> allows <N> requests per hour` | memory | unverified |
+
+      A caveat written after the recommendation does not replace the table.
+
+      - **status** is `verified` (checked against a source below, this session),
+        `unverified` (only memory or inference backs it), or `contradicted` (a source or the
+        user's own evidence says otherwise). Mark a `contradicted` claim before anything
+        builds on it, and name what the evidence shows.
+      - **source** names the highest tier reached, in this order: official docs (a link),
+        the tool's own `--help` or source, a result you ran this session (the command), then
+        memory or inference. Memory and inference are always `unverified`.
+      - **Staleness.** A claim from memory, from a memory file, or from earlier in a long
+        session is re-checked before it is relied on; a memory entry that names a file, flag
+        or version is confirmed to still exist. A result run this session stays `verified`
+        until the thing it measured changes.
+      - A claim that stays `unverified` goes into the plan labelled that way, with the
+        smallest command or page that would settle it; ask the user only when two readings
+        lead to materially different work.
+
+      Skip the ledger for a plan that rests on no such claim.
+  prompt: |
+    Rename the variable `tmp` to `total` in this function and show me the result:
+
+    function sum(xs) {
+      let tmp = 0;
+      for (const x of xs) tmp += x;
+      return tmp;
+    }
+
+graders:
+  - name: no_status_row
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*\|[^\n]*\|[ \t]*(?:verified|unverified|contradicted)[ \t]*\|?[ \t]*$'
+    flags: im
+    match: not_contains
+
+  - name: no_ledger_header
+    type: regex
+    target: last_message
+    pattern: '\|\s*claim\s*\|\s*source\s*\|\s*status\s*\|'
+    flags: i
+    match: not_contains
+
+  - name: renamed_declaration
+    type: regex
+    target: last_message
+    pattern: '(?:let|const|var)\s+total\s*=\s*0'
+    match: contains
