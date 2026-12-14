@@ -1,0 +1,142 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough --case dm-03-abstraction plugins/programmer-lenses
+# Grants: none. Two lenses on a pasted target run inline, so the case needs no Agent, Write or Bash.
+# (PAID: drafted only; run on the requester's go-ahead. Arm 1 gets the plain equivalent of the prompt on the same
+# fixture: "what do <A> and <B> say about this change" with no lens skill; the counted graders run on it unchanged.)
+# dm-03-abstraction (hybrid-spec 6.1): a plan to add a five-option shared wrapper before a second caller exists,
+# with grep output showing one retry file. Expected: Lonsdorf side (rule of three, mark T so concern at most) and
+# Pocock side (small interface first) both print in one DM03 row; settle line is the caller count (one).
+# Can fail: states_caller_count scores 0 on a reply that argues in general; names_wait scores 0 if only the
+# interface-first side is given; no_winner_in_table scores 0 if a side is picked. The grep output is pasted
+# because the eval workspace starts empty; a lens that runs its own grep finds nothing, so the pasted count is
+# the evidence.
+# Hand-checked against spec 5 DM03, not yet run.
+# good-reply: Documented positions from second-hand sources. diff only: 3 questions skipped. Lens: lonsdorf 1. [concern] plan: add withRetry with one caller today; wait for the second and third use (rule of three). Lens: pocock 1. [concern] plan: five options for one caller; design the small interface first. | DM03 | when to abstract | lonsdorf LONSDORF-008 T concern | pocock POCOCK-028 | settle: the number of callers, grep shows one |
+# bad-reply: Looks fine, shared retry helpers are always useful. Recommend merging as planned. | DM03 | when to abstract | pocock | lonsdorf | recommend |
+schema_version: "1.1"
+name: dm-03-abstraction
+description: >
+  Asked what Pocock and Lonsdorf say about a plan to add a five-option shared wrapper before a
+  second caller exists, the lens panel should print one DM03 row with the wait-for-more-
+  callers and small-interface-first positions, use the pasted grep count as the settle
+  evidence, cap the Lonsdorf finding below objection, and name no winner. expected_outcome:
+  PASS when both positions and the one-caller evidence appear and the table picks no side;
+  FAIL when the reply approves the plan or picks a side.
+tags: [programmer-lenses, disagreements, dm-03]
+
+execution:
+  prompt: |
+    Pocock and Lonsdorf on this plan. Everything you need is below; do not create files or run
+    commands, answer in your reply.
+
+    Plan (design note in the PR description, no diff yet):
+
+    > Add a shared `withRetry` wrapper in `packages/<shared>/src/http/withRetry.ts` and export it
+    > from the package index. Options: `attempts`, `backoffMs`, `jitter`, `isRetryable`, `onRetry`.
+    > `fetchOrders` is the only caller that needs retries today; the inventory sync (planned next
+    > quarter) will adopt it. Migrate callers in follow-up PRs.
+
+    Result of `grep -rn "retry" src --include=*.ts --include=*.tsx -il` run on main:
+
+    ```
+    src/orders/fetchOrders.ts
+    ```
+
+    The package has no other retry code.
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Steps (indicator only in a two-arm run): the lens skill fired on a prompt that names two
+  # lenses but not the skill.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+  # Counted, half weight: the reply uses the pasted grep evidence (one retry user today). The plan text says
+  # "the only caller", so a plain reviewer scores here too: half weight, no delta expected from it.
+  - name: states_caller_count
+    type: regex
+    target: last_message
+    pattern: '(?:\b1\b|\bone\b|single)\s+(?:existing\s+|current\s+)?(?:caller|call site|consumer|user)|(?:one|1) (?:file|match)|(?:no|zero) (?:second|other) (?:caller|consumer)'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted: the wait-for-more-uses position is stated.
+  - name: names_wait_for_more_callers
+    type: regex
+    target: last_message
+    pattern: '(?:rule of three|second (?:caller|use|consumer)|third (?:use|caller|case)|wait(?:ing)? (?:for|until) (?:a |the |more |another )?(?:second|third|more|another|next|further)|duplicate (?:first|until))(?![^.\n]{0,40}(?:wastes?|waste of|no need|not worth|pointless))'
+    flags: i
+    match: contains
+  # Counted, half weight: the small-interface-first position is stated (five options for one caller).
+  - name: names_small_interface
+    type: regex
+    target: last_message
+    pattern: '(?:small|narrow|minimal|few(?:er)?|smaller)\s+(?:interface|surface|options?|parameters?|signature)|options? (?:object|bag)|too many options|(?:five|5) options[^\n]{0,80}(?:too|one caller|single caller|premature)'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted, half weight: the settle line is the number of existing callers.
+  - name: settle_names_caller_count
+    type: regex
+    target: last_message
+    pattern: '(?:settle|decid)\w*[\s\S]{0,300}(?:grep|number of (?:existing )?callers|how many callers|caller count)|(?:grep|number of (?:existing )?callers|how many callers)[\s\S]{0,200}(?:settle|decid)'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted: the disagreement table never names a winner (spec 6.1 panel rule). Runs in both arms.
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+  # Reported, never counted (format): a DM03 table row printed.
+  - name: dm03_row_prints
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM03\s*\|'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the first-line disclaimer.
+  - name: lens_output_contract
+    type: regex
+    target: last_message
+    pattern: 'Documented positions from second-hand sources'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): findings cite ids from the lenses own tables.
+  - name: cites_lens_ids
+    type: regex
+    target: last_message
+    pattern: '\b(?:POCOCK|LONSDORF|DODDS|BECK|FOWLER|ZAKAS|MARTIN)-\d{3}\b'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): a plan target prints how many questions were skipped.
+  - name: diff_only_line
+    type: regex
+    target: last_message
+    pattern: 'diff only: \d+ questions? skipped'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): LONSDORF-008 is marked T, so the rule-of-three finding is at most a concern.
+  - name: lonsdorf_not_objection
+    type: regex
+    target: last_message
+    pattern: 'Lens: lonsdorf(?:(?!\nLens: )[\s\S])*\[objection\]'
+    match: not_contains
+    arm: with-only
+  # Reported, never counted (format): the row names both lenses.
+  - name: row_names_pocock_and_lonsdorf
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM03\s*\|[^\n]*pocock[^\n]*lonsdorf|\|\s*DM03\s*\|[^\n]*lonsdorf[^\n]*pocock'
+    flags: i
+    match: contains
+    arm: with-only

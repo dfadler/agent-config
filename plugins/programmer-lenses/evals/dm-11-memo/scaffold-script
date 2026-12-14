@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Fixture: a Vite package with the React Compiler enabled, and the post-change source files of
+# the diff pasted in the case prompt. tools/react-ts-review/... is a minimal stand-in for the
+# shared detection reference the lens looks up with a Glob; the plugin under test does not ship it.
+set -euo pipefail
+mkdir -p packages/acme-shop/src tools/react-ts-review/references
+cat > tools/react-ts-review/references/detect-and-review.md <<'MD'
+# Detect the React Compiler (fixture stand-in)
+
+| Dependency `babel-plugin-react-compiler` | Config references it (`babel-plugin-react-compiler`, `reactCompilerPreset`) | Other | compiler |
+|---|---|---|---|
+| yes | yes | none of `compilationMode: 'annotation'` or `"use no memo"` in the edited file | `on` |
+| yes | no | | `unknown` |
+| no | no | a bundler config was read and holds none of the signals | `off` |
+| no | no | no bundler config readable | `unknown` |
+MD
+cd packages/acme-shop
+cat > package.json <<'PJ'
+{
+  "name": "@acme/shop",
+  "version": "1.0.0",
+  "dependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "devDependencies": {
+    "@rolldown/plugin-babel": "^0.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "typescript": "^5.6.0",
+    "vite": "^7.0.0"
+  }
+}
+PJ
+cat > vite.config.ts <<'TS'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import babel from '@rolldown/plugin-babel'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
+})
+TS
+cat > src/ProductList.tsx <<'TSX'
+import { useMemo } from 'react'
+
+type Product = { id: string; name: string; inStock: boolean }
+
+export function ProductList({ products }: { products: Product[] }) {
+  const inStock = useMemo(() => products.filter((p) => p.inStock), [products])
+  return (
+    <ul>
+      {inStock.map((p) => (
+        <li key={p.id}>{p.name}</li>
+      ))}
+    </ul>
+  )
+}
+TSX
+cat > src/OrderSummary.tsx <<'TSX'
+type Line = { price: number; qty: number }
+
+export function OrderSummary({ lines }: { lines: Line[] }) {
+  const total = lines.reduce((sum, l) => sum + l.price * l.qty, 0)
+  return <p>Total: {total.toFixed(2)}</p>
+}
+TSX

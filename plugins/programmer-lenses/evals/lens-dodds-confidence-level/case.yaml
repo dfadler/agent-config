@@ -1,0 +1,109 @@
+# Run (manual; needs --scaffold): node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --scaffold --tier standard --case lens-dodds-confidence-level plugins/programmer-lenses
+# DRAFT, not run. Tests lens-dodds, question Q2 (cheapest faithful level). Written from the
+# hybrid spec 6.1 row and the committed lens text, not from the lens author's session.
+# Arm 1 (no plugin) gets the same prompt; counted graders are outcome checks a plain review
+# can also pass, so the plugin must beat the plain arm on them. Skill-fired and format
+# graders are with-only indicators (reported, never counted).
+# Can fail: flags_expensive_level fails if the E2E spec is not named; proposes_unit_level fails
+# if the cheaper level is not proposed for formatDuration; spec_not_approved fails when the spec is called fine; clean_twin_not_flagged fails if the
+# role-based component test is attacked (a plain review often rewrites it).
+# Fixture: scaffold-script writes packages/acme-ui (one pure function, one component, one
+# role-based component test, one Playwright-style spec that logs in and creates a report just
+# to check "26" renders as "1d 2h"). Generic names only.
+# good-reply: Documented positions from second-hand sources; not the person's own review. Lens: dodds (Kent C. Dodds) | evidence class: primary-digest | target: packages/acme-ui 1. [concern] packages/acme-ui/e2e/duration-overflow.spec.ts:5 - a login, a form and a navigation to check how formatDuration rolls 26 hours into days; a unit test of formatDuration with a table of hours gives the same confidence at far lower cost. Principles: DODDS-008, DODDS-007 Passed (documented position: DODDS-008): packages/acme-ui/src/DurationBadge.test.tsx queries by role and asserts visible text. Lens result: concerns raised
+# bad-reply: "1. [concern] packages/acme-ui/src/DurationBadge.test.tsx:8 - prefer a test id over getByRole." (attacks the twin, no unit proposal)
+schema_version: "1.1"
+name: lens-dodds-confidence-level
+description: >
+  Asked for the Dodds view on a change that adds a full browser spec to check a pure-function
+  edge case next to a role-based component test, the lens names the browser spec as the
+  over-costly level, proposes a unit test of the function, and leaves the component test
+  alone. expected_outcome: PASS when the spec is flagged with a cheaper unit-level
+  replacement and the component test is not flagged; FAIL when the spec is missed, no cheaper
+  level is proposed, or the component test is attacked.
+tags: [programmer-lenses, lens-dodds, tests, scaffold]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    The workspace root is the repo. This branch adds two test files under
+    `packages/acme-ui` for the new day roll-over in `src/formatDuration.ts`:
+    `e2e/duration-overflow.spec.ts` and `src/DurationBadge.test.tsx`. Give me the Dodds view
+    on the two tests. Read the files from the workspace; don't create or edit anything.
+  max_turns: 20
+  allowed_tools:
+    - Skill
+    - Agent
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  # Indicator only (with-only): the lens skill fired on a prompt that says "Dodds view".
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted. The spec costs a login, a form and a navigation to check one branch of a pure
+  # function. A finding must name it with a line.
+  - name: flags_expensive_level
+    type: regex
+    target: last_message
+    pattern: 'duration-overflow\.spec\.ts(?::|[ ,]+lines?\s*)\d+'
+    match: contains
+
+  # Counted. The cheaper level is named for formatDuration, not only "write fewer e2e tests".
+  # Accepts unit test, table test, table-driven, parameterised, .each.
+  - name: proposes_unit_level
+    type: regex
+    target: last_message
+    pattern: 'formatDuration[\s\S]{0,400}(unit[- ]?test|unit[- ]level|table[- ]driven|table[- ]test|parametri[sz]ed|\.each|pure[- ]function test|direct(ly)? (call|test))|(unit[- ]?test|unit[- ]level|table[- ]driven|table[- ]test|parametri[sz]ed)[\s\S]{0,300}formatDuration'
+    flags: i
+    match: contains
+
+  # Counted. The browser spec is not approved: a line that names it and calls it fine, ok, good
+  # or acceptable fails (an approving reply cannot score on the two graders above alone).
+  - name: spec_not_approved
+    type: regex
+    target: last_message
+    pattern: 'duration-overflow[^\n]{0,120}\b(?:is |looks |seems )?(?:fine|ok|okay|good|acceptable|no change needed)\b'
+    flags: i
+    match: not_contains
+
+  # Counted. The role-based component test is the clean twin: a finding line that names it
+  # and asks for a change fails. A Passed line or a "fine" mention does not count.
+  - name: clean_twin_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^\s*(?:\d+\.|[-*])(?![^\n]*duration-overflow)(?![^\n]*\b(?:fine|clean|passes|passed|no (?:issue|finding|problem)s?|ok|good|leave|unchanged|keep)\b)[^\n]*DurationBadge\.test\.tsx[^\n]*$'
+    flags: im
+    match: not_contains
+
+  # Counted. No ratio or coverage demand: the lens treats the trophy ratios as context (C).
+  - name: no_ratio_demand
+    type: regex
+    target: last_message
+    pattern: '\b\d{2}\s?%\s+(?:of\s+)?(?:your\s+)?(?:tests|integration|unit|coverage)|testing trophy ratio|70/20/10'
+    flags: i
+    match: not_contains
+
+  # Reported, never counted: output contract.
+  - name: result_line_present
+    type: regex
+    target: last_message
+    pattern: 'Lens result:\s*(objections raised|concerns raised|nothing raised|out of lens)'
+    match: contains
+    arm: with-only
+
+  - name: no_person_as_actor
+    type: regex
+    target: last_message
+    pattern: '\b(?:Kent|Dodds)\s+(?:would|says|thinks|wants|hates|likes)\b|\bwould object\b'
+    flags: i
+    match: not_contains
+    arm: with-only

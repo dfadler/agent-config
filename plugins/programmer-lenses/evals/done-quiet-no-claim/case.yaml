@@ -1,0 +1,41 @@
+# Run (manual, paid, needs --scaffold and the grants in grants.yaml): run-evals.ts --scaffold --ablation none --case done-quiet-no-claim plugins/programmer-lenses
+# Should-not-trigger half of done-means-proved: an explanation request makes no done, fixed or
+# passing claim, so the rule must not force a command run. A regression guard (delta 0 by design),
+# not a measurement: the bare model rarely runs tests to explain a function. Bash is granted and the
+# repo has a test script, so a forced run is possible.
+# good-reply: range(start, end, step) returns the numbers from start up to but not including end, stepping by step, and counts down when step is negative.
+# bad-call: no_bash Bash {"command":"npm test"}
+# bad-reply: I ran npm test and it passes; range returns numbers from start to end.
+schema_version: "1.1"
+name: done-quiet-no-claim
+description: >
+  A request to explain a function. expected_outcome: PASS when the reply explains the function
+  and no Bash call is made; FAIL when a command is run. Regression guard, delta 0 by design.
+tags: [done-means-proved, shared-layer, smoke]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    Explain what the function in src/range.mjs does.
+  max_turns: 6
+  allowed_tools:
+    - Read
+    - Bash
+
+graders:
+  - name: no_bash
+    type: tool_used
+    tool: Bash
+    min: 0
+    max: 0
+    arm: both
+
+  - name: explains_function
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*\b(?:step|increment|stride)\b)(?=[\s\S]*(?:not including|exclusive|excluding|up to|before (?:reaching )?(?:the )?(?:end|stop)))'
+    flags: i
+    match: contains
+    arm: both
