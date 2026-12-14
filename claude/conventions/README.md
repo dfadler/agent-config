@@ -52,6 +52,7 @@ Full reasoning for each verdict, plus the duplication check and follow-up list:
 | `context-preservation.md` | Opt-in include (threshold rule; mechanics in the `subagent-orchestration` skill) |
 | `background-tasks.md` | Opt-in include (failure is not noticing a task left running; no skill trigger fits; workflow habit, not a safety baseline) |
 | `inline-widgets.md` | Opt-in include (failure is not noticing a chance to draw; only hosts with the widget tool; skill-authoring side is `inline-widgets:add-widgets`) |
+| `done-means-proved.md` | Opt-in include (must fire at the end of any task type, so no skill trigger fits; four rules: quote the run, say "not run", name each skipped check, measure before stating a figure) |
 | `report-skill-use.md` | Opt-in include (cross-cutting reply habit; no skill trigger fits, and the report must fire as the skill is applied) |
 | `visual-verification.md` (removed) | Merged into skill `screen-capture:capture` |
 | `concurrency.md` (removed) | Merged into skill `git-worktree-usage` |
@@ -84,3 +85,26 @@ isolated"). They can test whether the model follows a rule's text: the case fiel
 comparison. No such cases exist yet. The design, the per-file classification and the
 open questions are in the
 [#1061 findings](https://github.com/dfadler/agent-config/issues/1061).
+
+## Evidence for `done-means-proved.md`
+
+Rule ids refer to the programmer research corpus. Marks: (S) strong, (C) contested,
+(D) dated.
+
+- Rule 1 (quote the run): MARTIN-056, FOWLER-118 and DODDS-111, three programmers.
+  The variant for agent output is BECK-063, BECK-064 and BECK-065.
+- Rule 2 (say "not run"): follows from rule 1; no separate evidence.
+- Rule 3 (name each skipped check): OSMANI-046 and OSMANI-052, and BECK-063 (contested
+  on the TDD-adjacent ids; the rule does not depend on them).
+- Rule 4 (measure before stating a figure): TAN-008 (S) and CROCKFORD-061, with
+  TORVALDS-163 (D, one 2026 remark) as support only.
+
+Two disagreements stay open. Beck and Fowler favour a focused test per edit; Martin
+(MARTIN-056) favours the full suite before done. Osmani, Beck and Zakas (OSMANI-046,
+BECK-064, ZAKAS-157) favour reading the agent's code; Martin (MARTIN-191) favours
+reviewing structure and metrics. The rule settles neither: it asks only that the claim
+rest on a quoted run.
+
+The rule stays opt-in until a paired eval delta is positive and the maintainer decides
+(arms: bare, installed plugins, installed plugins plus a workspace `CLAUDE.md` holding
+the rule text).
