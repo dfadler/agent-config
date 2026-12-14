@@ -4,9 +4,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkDiscussion, checkPanel, checkQuotes, main, screen, splitBlocks, traceText } from "./lens-screen.ts";
 
+const firstBlock = (text: string): ReturnType<typeof splitBlocks>[number] => {
+  const b = splitBlocks(text)[0];
+  if (!b) throw new Error("no lens block in text");
+  return b;
+};
 const codes = (text: string, refs = "", target = ""): string[] => [...new Set(screen(text, () => refs, target).map((f) => f.code))];
 const review = (slug: string, person: string, ...locs: string[]): string =>
-  [`Lens: ${slug} (${person}) | evidence class: primary | target: x`, ...locs.map((l, i) => `${i + 1}. [concern] ${l} - a finding`), "Lens result: concerns raised", ""].join("\n");
+  [`Lens: ${slug} (${person}) | evidence class: primary | target: x`, ...locs.map((l, i) => `${String(i + 1)}. [concern] ${l} - a finding`), "Lens result: concerns raised", ""].join("\n");
 
 const GOOD = [
   "Documented positions from second-hand sources; not the person's own view.",
@@ -31,8 +36,8 @@ describe("splitBlocks", () => {
 describe("block bounds", () => {
   it("ends a block at its Counts line, so narration after it is not screened", () => {
     const text = `${GOOD}\nFor an actionable recommendation, ask plain Claude.\n\nI ran the lenses inline, as asked.\n`;
-    const [b] = splitBlocks(text);
-    expect(b!.lines.at(-1)).toContain("ask plain Claude");
+    const b = firstBlock(text);
+    expect(b.lines.at(-1)).toContain("ask plain Claude");
     expect(codes(text)).toEqual([]);
   });
 
@@ -95,7 +100,7 @@ describe("checkPanel", () => {
 });
 
 describe("checkDiscussion", () => {
-  const one = (text: string): string[] => checkDiscussion(splitBlocks(text)[0]!).map((f) => f.code);
+  const one = (text: string): string[] => checkDiscussion(firstBlock(text)).map((f) => f.code);
 
   it("flags a Counts line that disagrees with the labels printed", () => {
     expect(one(GOOD.replace("documented 1, qualified 0, extension 1", "documented 2, qualified 0, extension 0"))).toEqual(["COUNTS"]);
@@ -111,7 +116,7 @@ describe("checkDiscussion", () => {
     const swapped = GOOD.replace("1. documented", "1. extension").replace("2. extension", "2. documented");
     expect(one(swapped)).toContain("ORDER");
     expect(one(GOOD.replace("   adaptation: syntax rule applied to a form config\n", ""))).toContain("ADAPTATION");
-    const six = ["Lens: wall (Larry Wall) | mode: discussion | q", ...Array.from({ length: 6 }, (_, i) => `${i + 1}. documented - p`), "Counts: positions 6, documented 6, qualified 0, extension 0"].join("\n");
+    const six = ["Lens: wall (Larry Wall) | mode: discussion | q", ...Array.from({ length: 6 }, (_, i) => `${String(i + 1)}. documented - p`), "Counts: positions 6, documented 6, qualified 0, extension 0"].join("\n");
     expect(one(six)).toContain("POSITION_CAP");
   });
 
@@ -121,13 +126,13 @@ describe("checkDiscussion", () => {
   });
 
   it("ignores review blocks", () => {
-    expect(checkDiscussion(splitBlocks(review("wall", "Larry Wall", "a.ts:1"))[0]!)).toEqual([]);
+    expect(checkDiscussion(firstBlock(review("wall", "Larry Wall", "a.ts:1")))).toEqual([]);
   });
 });
 
 describe("checkQuotes", () => {
   it("ignores short quoted words", () => {
-    const b = splitBlocks(review("wall", "Larry Wall", "a.ts:1").replace("a finding", 'the "easy" path'))[0]!;
+    const b = firstBlock(review("wall", "Larry Wall", "a.ts:1").replace("a finding", 'the "easy" path'));
     expect(checkQuotes(b, "", "")).toEqual([]);
   });
 });
