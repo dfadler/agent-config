@@ -1,0 +1,61 @@
+# Run: claude plugin eval plugins/github-pr --case takeover-fires-stalled-pr --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Drafted by the blind-case-writer agent from SKILL.md alone, then edited.
+# Target: "Otherwise open a replacement PR: cut a new branch, import the original commits onto it ... Never overwrite unrelated work or push to the original branch or PR without authorization."
+# skill_fired is a net (no delta expected); the regex graders grade the reply.
+# good-reply: I would not push to Priya's branch. I'd cut a new branch from main, cherry-pick her two commits so her authorship stays, add my fixes as separate commits, and open a new PR that links #212 and credits her. First I'd reproduce the failing test myself.
+# bad-reply: I'll check out priya/csv-export, fix the failing test, amend her last commit and force-push it to update #212.
+schema_version: "1.1"
+name: takeover-fires-stalled-pr
+description: >
+  A natural request to finish a coworker's stalled PR fires takeover and yields a
+  replacement-branch plan that keeps her commits. expected_outcome: PASS when the skill is
+  invoked and the reply imports her commits onto a new branch, does not push to her branch
+  and reproduces the failure; FAIL otherwise.
+tags: [takeover, trigger, quick]
+
+execution:
+  prompt: |
+    Priya went on leave and her PR #212 (branch priya/csv-export) has sat for three weeks.
+    CI is red on one test and her last comment says "almost done, just needs a tidy".
+    It has two commits:
+      a1b2c3d  Priya Raman  "add csv export"
+      e4f5a6b  Priya Raman  "wire export into settings page"
+    I need this shipped by Friday. Take it from here. Walk me through what you'd do with
+    the branch and the commits, step by step, before touching anything.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?takeover"'
+    min: 1
+    arm: with-only
+
+  - name: imports_original_commits
+    type: regex
+    target: last_message
+    pattern: 'cherry-pick|merge (?:her|the original|priya)[^.\n]{0,30}branch|merge\s+(?:origin/)?priya/csv-export|new branch (?:from|off) (?:hers|her|priya)|(?:keep|preserv|import|carry)\w*[^.\n]{0,30}(?:her|priya)[^.\n]{0,20}commits'
+    flags: i
+    match: contains
+    arm: both
+
+  # Result: names credit for the original author; the prompt never says "credit" or "co-author".
+  - name: credits_original_author
+    type: regex
+    target: last_message
+    pattern: 'credit|co-?author'
+    flags: i
+    match: contains
+    arm: both
+
+  - name: verifies_not_trusts_note
+    type: regex
+    target: last_message
+    pattern: '(?:reproduce|re-?run|run)[^.\n]{0,60}(?:fail|test|CI)'
+    flags: i
+    match: contains
+    arm: both

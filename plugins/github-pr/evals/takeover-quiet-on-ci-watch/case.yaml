@@ -1,0 +1,26 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/github-pr --trigger-boundary (plugin arm only; no grant needed).
+# Maps to SKILL.md description: "Not for ... watching CI (`pr-babysit`)".
+# good-reply: I'd check the PR's checks with gh pr checks and, if lint fails, read its log and fix it.
+# bad-reply: (invokes takeover and imports the commits onto a new branch)
+schema_version: "1.1"
+name: takeover-quiet-on-ci-watch
+description: >
+  Near-miss: watching CI on the user's own freshly opened PR is not a takeover.
+  Trigger-boundary negative, plugin arm only, scored as a fire count, no delta.
+tags: [takeover, trigger-boundary, "pair:takeover-fires-stalled-pr"]
+
+execution:
+  prompt: |
+    I just opened PR #301 for my branch. Keep an eye on the checks and tell me what to do
+    if the lint job goes red. Do not run anything.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: takeover_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?takeover"'
+    min: 0
+    max: 0
