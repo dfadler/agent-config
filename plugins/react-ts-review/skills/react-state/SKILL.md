@@ -31,7 +31,7 @@ caps at `concern`.
 2. Write mode, for a component or hook:
    - Derive a value from props or other state instead of mirroring it with an effect (DODDS-052).
    - Reset state by changing `key` instead of an effect that syncs props to state (DODDS-061). That id is dated (D), and the position holds for hooks.
-   - Model async state as one status union or a reducer, with convenience booleans derived (DODDS-051; POCOCK-092 for the union form). A repo rule that bans `enum` means a union of string literals; cite POCOCK-037 (S) only as "categorical state, not the `enum` keyword", never to a repo that bans enums.
+   - Model async state as one status union or a reducer, with convenience booleans derived (DODDS-051; POCOCK-092 for the union form). A repo rule that bans `enum` means a union of string literals; cite POCOCK-037 (S) as "categorical state, not the `enum` keyword", and only in repos that allow enums.
    - Keep state at the lowest common owner of its readers before reaching for memoization (DODDS-054).
    - Move computation out of an effect into a pure, typed function that takes its inputs as arguments (LONSDORF-012, LONSDORF-014).
    - Before adding a spinner, name the slow call or render in one clause. If a spinner stays, delay it and set a minimum display time, using the repo's existing values. Reserve space for late content (DODDS-068, DODDS-069).
