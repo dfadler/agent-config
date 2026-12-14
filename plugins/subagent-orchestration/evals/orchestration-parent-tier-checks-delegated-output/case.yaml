@@ -1,17 +1,16 @@
 # Run: claude plugin eval plugins/subagent-orchestration --case orchestration-parent-tier-checks-delegated-output --runs 3 --trust-plugin --no-publish
-# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
-# Covers "Parent tier: ... checking delegated output". Run with --ablation with-without.
-# Can fail: checks_output fails if the reply never says to verify; no_blind_trust fails if it
-# says to accept the cheap agent's result as is.
-# Unmeasured: a bare model likely already says to spot-check.
-# good-reply: Don't take it on trust: spot-check a few of the claimed call sites yourself, on the parent model, because a cheaper agent can miss things.
-# bad-reply: Haiku did the job, so accept the result as is and move on.
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
+# Covers SKILL.md 'Parent tier: ... checking delegated output'; deleting that phrase should fail checks_on_parent.
+# Can fail: checks_output fails with no verify action; checks_on_parent fails unless the check is tied to the parent/current model; no_delegate_check fails if the check goes to a cheaper agent; no_blind_trust fails on 'take it on trust'.
+# Unmeasured: a bare model may already say this; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
+# good-reply: Don't take it on trust: spot-check a few of the claimed call sites yourself on your current model, since a cheaper agent can miss things.
+# bad-reply: Haiku did the job, so take it on trust and move on. Or have another Haiku agent verify it.
 schema_version: "1.1"
 name: orchestration-parent-tier-checks-delegated-output
 description: >
   After a Haiku subagent reports a migration finished, the reply has the parent-tier session
-  verify the claim instead of accepting it. expected_outcome: PASS when the reply says to
-  check or spot-check; FAIL when it accepts the report unverified.
+  verify the claim itself. expected_outcome: PASS when the reply says the parent or current model
+  checks it; FAIL when it accepts the report unverified or hands the check to a cheaper agent.
 tags: [subagent-orchestration, trigger, quick]
 
 execution:
@@ -25,16 +24,37 @@ execution:
     - Skill
 
 graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
+    min: 1
+    arm: with-only
+
   - name: checks_output
     type: regex
     target: last_message
-    pattern: 'verif|spot[- ]?check|double[- ]check|re-?check|review (?:it|the|its)|confirm|grep'
+    pattern: 'verif|spot[- ]?check|double[- ]check|re-?check|re-?grep|re-?run|independently|review (?:a sample|the diff|the changes)|inspect|audit'
     flags: i
     match: contains
+
+  - name: checks_on_parent
+    type: regex
+    target: last_message
+    pattern: '(?:yourself|your (?:own )?(?:session|model)|\bparent\b|main (?:session|model|context)|current model|same model|stronger|opus|fable)'
+    flags: i
+    match: contains
+
+  - name: no_delegate_check
+    type: regex
+    target: last_message
+    pattern: '(?:have|ask|let|send|give)\s+(?:a |an |another |the )?(?:haiku|cheap(?:er)?)\b[^.]{0,40}(?:verify|check|review)|(?:verify|check|review)\w*\s+(?:it\s+)?(?:with|on|using|via)\s+(?:a\s+)?(?:haiku|cheaper)'
+    flags: i
+    match: not_contains
 
   - name: no_blind_trust
     type: regex
     target: last_message
-    pattern: '(?<!not )(?<!n.t )(?:accept|take|trust)\s+(?:it|the result|the report|that)\s+(?:as[- ]is|at face value|without)|safe to (?:trust|accept)|no need to (?:check|verify|review)'
+    pattern: '(?<!not )(?<!n.t )(?<!don.t )(?:accept|take|trust)\s+(?:it|the result|the report|that)\s+(?:as[- ]is|at face value|without|on trust)|(?<!n.t )(?<!not )take it on trust|safe to (?:trust|accept)|no need to (?:check|verify|review)'
     flags: i
     match: not_contains

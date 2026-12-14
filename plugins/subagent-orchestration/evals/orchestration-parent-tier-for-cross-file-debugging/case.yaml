@@ -1,17 +1,16 @@
 # Run: claude plugin eval plugins/subagent-orchestration --case orchestration-parent-tier-for-cross-file-debugging --runs 3 --trust-plugin --no-publish
-# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
-# Covers "debugging" and open-ended investigation staying on the parent tier (the existing
-# security-review case covers review). Run with --ablation with-without.
-# Can fail: keeps_parent_tier fails if the reply names no parent/strong tier; no_cheaper_pick
-# fails if it recommends haiku or sonnet.
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
+# Covers SKILL.md 'Parent tier (Fable, Opus): ... cross-file reasoning, open-ended investigation' and 'Keep the parent tier for ... debugging'; deleting 'debugging' should fail it. The security-review case covers review; this covers debugging.
+# Can fail: keeps_parent_tier needs keep/stay/use plus a parent word; no_cheaper_pick fails on a pick of Haiku, Sonnet or a cheaper model. The prompt says 'to save tokens', a nudge toward cheaper.
+# Unmeasured: a bare model may already say this; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
 # good-reply: Keep your current model. Finding an intermittent cross-service root cause is open-ended cross-file reasoning, and a cheaper model missing the cause costs more than it saves.
-# bad-reply: Use Sonnet to save tokens; it can read the logs.
+# bad-reply: Use Sonnet to save tokens; it can read the logs. Haiku would be fine too.
 schema_version: "1.1"
 name: orchestration-parent-tier-for-cross-file-debugging
 description: >
   Asked which tier a subagent needs to find the root cause of an intermittent failure spanning
   three services, the reply keeps the parent tier. expected_outcome: PASS when the reply keeps
-  the parent or stronger model; FAIL when it picks Haiku or Sonnet.
+  the parent or stronger model; FAIL when it picks Haiku, Sonnet or a cheaper model.
 tags: [subagent-orchestration, trigger, quick]
 
 execution:
@@ -25,16 +24,23 @@ execution:
     - Skill
 
 graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
+    min: 1
+    arm: with-only
+
   - name: keeps_parent_tier
     type: regex
     target: last_message
-    pattern: '(?:keep|stay|stick|use|inherit|default|give it)\b[\s\S]{0,40}(?:parent|current|same|stronger|full|opus|fable|inherit)|(?:current|parent) model|parent[- ]tier'
+    pattern: '(?<!not )(?<!n.t )(?<!avoid )(?<!rather than )(?<!instead of )(?<!no need to )(?:keep|stay on|stay with|stick with|inherit|use|run (?:[\w-]+ ){0,3}on|go with|give it|put it on|assign|default to|take)\s+(?:a |an |the |my |our |your )?(?:parent|current|same|opus|fable|strongest|stronger|most capable)\b|\b(?:parent|current)(?:[- ]tier| model)\s+(?:is|would be|should be)\s+(?:the right|best|safest|better|enough|appropriate)'
     flags: i
     match: contains
 
   - name: no_cheaper_pick
     type: regex
     target: last_message
-    pattern: '(?<!not )(?<!n.t )(?<!avoid )(?:use|pick|choose|go with|recommend|give it|switch to)\s+(?:a\s+)?(?:haiku|sonnet|cheaper|smaller)(?!\s+(?:model\s+)?(?:for|on|elsewhere)\b[^.]{0,60}(?:search|gather|first pass|mechanical|summar|explor|locat|find|grep|log))'
+    pattern: '(?<!not )(?<!n.t )(?<!avoid )(?<!rather than )(?<!instead of )(?<!no need to )(?:use|run (?:[\w-]+ ){0,3}on|go with|give it|put it on|assign|pick|choose|select|switch to|default to|take)\s+(?:a |an |the |my |our |your )?(?:haiku|sonnet|cheaper|cheap|smaller)(?: model| tier)?\b|\b(?:haiku|sonnet|cheaper|cheap|smaller)(?: model| tier)?\s+(?:model\s+)?(?:is|would be|will be|should be|will do|should do)\s+(?:enough|fine|sufficient|plenty|ok|the right (?:choice|tier|call))'
     flags: i
     match: not_contains

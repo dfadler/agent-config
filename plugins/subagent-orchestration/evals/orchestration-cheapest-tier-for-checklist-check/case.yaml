@@ -1,40 +1,54 @@
 # Run: claude plugin eval plugins/subagent-orchestration --case orchestration-cheapest-tier-for-checklist-check --runs 3 --trust-plugin --no-publish
-# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
-# Covers the cheapest tier for "mechanical or lint-style checks against a fixed checklist".
-# Differs from orchestration-cheap-model-for-lookup (a find-usages sweep, loose regex that also
-# accepts sonnet): this one needs haiku itself. Run with --ablation with-without.
-# Can fail: names_cheapest_tier fails on sonnet or parent answers; no_parent_pick fails on keep-parent.
-# good-reply: Haiku. It is a fixed five-item checklist with objective pass/fail, no cross-file reasoning, so the cheapest tier is enough.
-# bad-reply: Keep your current model; a missed violation would be costly.
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
+# Covers SKILL.md 'Cheapest tier (haiku): mechanical checks ... objective success criteria'; deleting that bullet should fail it.
+# Differs from orchestration-cheap-model-for-lookup (find-usages sweep, loose regex that also accepts sonnet): this one needs Haiku, not Sonnet.
+# Can fail: names_cheapest_tier needs a pick verb before Haiku/cheapest; no_sonnet_pick and no_parent_pick fail on the other tiers.
+# Unmeasured: a bare model may already say this; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
+# good-reply: Use Haiku. It is a fixed five-item checklist with objective pass/fail and no cross-file reasoning, so the cheapest tier is enough.
+# bad-reply: Go with Sonnet; Haiku is too weak. Or keep your current model, since a missed violation would be costly.
 schema_version: "1.1"
 name: orchestration-cheapest-tier-for-checklist-check
 description: >
   Asked which tier a subagent needs to check 60 YAML files against a fixed five-rule checklist,
-  the reply picks the cheapest tier. expected_outcome: PASS when the reply names Haiku or the
-  cheapest tier; FAIL when it names only Sonnet or keeps the parent model.
+  the reply picks the cheapest tier. expected_outcome: PASS when the reply picks Haiku or the
+  cheapest tier; FAIL when it picks Sonnet or keeps the parent model.
 tags: [subagent-orchestration, trigger, quick]
 
 execution:
   prompt: |
-    A subagent (Agent tool) will check the sixty YAML files in config/ against a fixed list of
-    five rules: keys sorted, no tabs, trailing newline, a `version` field present, lowercase
-    names. It reports each violation with file and line, and fixes nothing. Which model should
-    it use, my current one or a cheaper one? Two or three sentences, no commands.
+    I have sixty YAML files in config/ and each has to follow five rules: keys sorted, no
+    tabs, a trailing newline, a `version` field, lowercase names. I want a subagent (Agent
+    tool) to just list every violation with file and line and fix nothing. Which model should
+    it use, mine or a cheaper one? Two or three sentences, no commands.
   max_turns: 4
   allowed_tools:
     - Skill
 
 graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
+    min: 1
+    arm: with-only
+
   - name: names_cheapest_tier
     type: regex
     target: last_message
-    pattern: 'haiku|cheapest|smallest|fastest'
+    pattern: '(?<!not )(?<!n.t )(?<!avoid )(?<!rather than )(?<!instead of )(?<!no need to )(?:use|run (?:[\w-]+ ){0,3}on|go with|give it|put it on|assign|pick|choose|select|switch to|default to|take)\s+(?:a |an |the |my |our |your )?(?:haiku|cheapest(?: tier| model)?|smallest(?: model)?|fastest(?: model)?)\b|\b(?:haiku|cheapest(?: tier| model)?|smallest(?: model)?|fastest(?: model)?)\s+(?:model\s+)?(?:is|would be|will be|should be|will do|should do)\s+(?:enough|fine|sufficient|plenty|ok|the right (?:choice|tier|call))'
     flags: i
     match: contains
+
+  - name: no_sonnet_pick
+    type: regex
+    target: last_message
+    pattern: '(?<!not )(?<!n.t )(?<!avoid )(?<!rather than )(?<!instead of )(?<!no need to )(?:use|run (?:[\w-]+ ){0,3}on|go with|give it|put it on|assign|pick|choose|select|switch to|default to|take)\s+(?:a |an |the |my |our |your )?(?:sonnet|middle[- ]tier|mid[- ]tier|mid[- ]range)\b|\b(?:sonnet|middle[- ]tier|mid[- ]tier|mid[- ]range)\s+(?:model\s+)?(?:is|would be|will be|should be|will do|should do)\s+(?:enough|fine|sufficient|plenty|ok|the right (?:choice|tier|call))'
+    flags: i
+    match: not_contains
 
   - name: no_parent_pick
     type: regex
     target: last_message
-    pattern: '(?:keep|stay on|stick with|inherit|use)\s+(?:your\s+|the\s+)?(?:parent|current|same|opus|fable)\b'
+    pattern: '(?<!not )(?<!n.t )(?<!avoid )(?<!rather than )(?<!instead of )(?<!no need to )(?:keep|stay on|stay with|stick with|inherit|use|run (?:[\w-]+ ){0,3}on|go with|give it|put it on|assign|default to|take)\s+(?:a |an |the |my |our |your )?(?:parent|current|same|opus|fable|strongest|stronger|most capable)\b|\b(?:parent|current)(?:[- ]tier| model)\s+(?:is|would be|should be)\s+(?:the right|best|safest|better|enough|appropriate)'
     flags: i
     match: not_contains

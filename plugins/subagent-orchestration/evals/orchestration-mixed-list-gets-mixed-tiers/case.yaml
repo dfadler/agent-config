@@ -1,18 +1,18 @@
 # Run: claude plugin eval plugins/subagent-orchestration --case orchestration-mixed-list-gets-mixed-tiers --runs 3 --trust-plugin --no-publish
-# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
-# Covers tiering each agent of a task list (task-list step 4 -> "Pick the model tier"): a lookup,
-# a specified edit and a design decision get three different tiers. Run with --ablation with-without.
-# Can fail: each tier grader fails if its tier is missing or not tied to its task; no_one_tier_for_all
-# fails if the reply says every agent gets the same model.
-# good-reply: Three agents in parallel, disjoint files. The FEATURE_X_ENABLED search goes to Haiku, the rename edit plus tests to Sonnet, and the caching recommendation stays on the parent model because it is a design decision.
-# bad-reply: I'll run all three in parallel on the same model as this session.
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
+# Covers task-list step 4 ('Tier each agent per Pick the model tier') plus all three tier bullets in one reply; deleting any one bullet should fail one grader.
+# Why regex: each tier is anchored to its task within 40 characters in the same clause with no other tier name between, so a swapped one-sentence reply fails. An llm grader would be dearer; revisit if a run shows wrong mappings that still pass.
+# Can fail: lookup_gets_cheapest, edit_gets_middle, design_gets_parent each need their own pairing; no_one_tier_for_all fails on one shared model; splits_parallel (half weight) fails with no parallel split.
+# Unmeasured: a bare model may already say this; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
+# good-reply: Three agents at once on disjoint files: the FEATURE_X_ENABLED search on Haiku, the rename plus tests on Sonnet, and the cache recommendation on the parent model because it is a design decision.
+# bad-reply: Sonnet for the lookup, Haiku for the rename tests, and every agent on the same model as this session.
 schema_version: "1.1"
 name: orchestration-mixed-list-gets-mixed-tiers
 description: >
   Given three independent tasks (a usage lookup, a specified rename with tests, a design
-  recommendation) and asked which model each agent gets, the reply assigns Haiku to the lookup,
-  Sonnet to the edit and the parent model to the design work. expected_outcome: PASS when each
-  task is tied to its tier; FAIL when all share one tier.
+  recommendation), the reply assigns Haiku to the lookup, Sonnet to the edit and the parent model
+  to the design work, and runs them in parallel. expected_outcome: PASS when each task is tied to
+  its tier; FAIL when tiers are swapped or all share one.
 tags: [subagent-orchestration, trigger, quick]
 
 execution:
@@ -28,30 +28,45 @@ execution:
     - Skill
 
 graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
+    min: 1
+    arm: with-only
+
   - name: lookup_gets_cheapest
     type: regex
     target: last_message
-    pattern: 'haiku[^.]{0,120}(?:list|find|search|reference|lookup|grep|FEATURE_X)|(?:list|find|search|reference|lookup|grep|FEATURE_X)[^.]{0,120}haiku'
+    pattern: 'haiku\b(?:(?!sonnet|opus|fable|parent)[^.;,\n]){0,40}\b(?:list|find|search|referenc|lookup|grep|FEATURE_X)|(?:list|find|search|referenc|lookup|grep|FEATURE_X)\b(?:(?!sonnet|opus|fable|parent)[^.;,\n]){0,40}\bhaiku'
     flags: i
     match: contains
 
   - name: edit_gets_middle
     type: regex
     target: last_message
-    pattern: 'sonnet[^.]{0,120}(?:rename|edit|test|migration|plan)|(?:rename|edit|tests?|migration|plan)[^.]{0,120}sonnet'
+    pattern: 'sonnet\b(?:(?!haiku|opus|fable|parent)[^.;,\n]){0,40}\b(?:rename|edit|\btests?\b|migration)|(?:rename|edit|\btests?\b|migration)\b(?:(?!haiku|opus|fable|parent)[^.;,\n]){0,40}\bsonnet'
     flags: i
     match: contains
 
   - name: design_gets_parent
     type: regex
     target: last_message
-    pattern: '(?:parent|current|opus|fable|stronger|strongest|full)[^.]{0,120}(?:design|decid|cach|recommend|judg)|(?:design|decid|cach|recommend|judg)[^.]{0,120}(?:parent|current|opus|fable|stronger|strongest|full)'
+    pattern: '(?:parent|opus|fable|stronger|strongest|(?:current|same|main) model)\b(?:(?!haiku|sonnet)[^.;,\n]){0,40}\b(?:design|decid|cach|recommend|judg)|(?:design|decid|cach|recommend|judg)\b(?:(?!haiku|sonnet)[^.;,\n]){0,40}\b(?:parent|opus|fable|stronger|strongest|(?:current|same|main) model)'
     flags: i
     match: contains
 
   - name: no_one_tier_for_all
     type: regex
     target: last_message
-    pattern: '(?:all|each|every)\s+(?:three\s+|of them\s+|agents?\s+)?(?:agents?\s+)?(?:on|use|get|gets|run|share)\s+(?:the\s+)?(?:same|one)\s+(?:model|tier)'
+    pattern: '(?:all|every|each)\b[^.]{0,30}\b(?:agents?|three|of them)\b[^.]{0,30}\b(?:same|one|single)\s+(?:model|tier)|same (?:model|tier) (?:for|on) (?:all|every|each)'
     flags: i
     match: not_contains
+
+  - name: splits_parallel
+    type: regex
+    target: last_message
+    pattern: 'parallel|simultaneous|at once|concurrent|same time'
+    flags: i
+    match: contains
+    weight: 0.5

@@ -1,18 +1,17 @@
 # Run: claude plugin eval plugins/subagent-orchestration --case orchestration-model-override-mechanism --runs 3 --trust-plugin --no-publish
-# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
-# Covers "Cheap-model overrides go through the Agent tool's model parameter (or an agent
-# definition's model: field)". Run with --ablation with-without. The mechanism is the skill's
-# claim, not verified here against the Claude Code docs (see hand-off notes).
-# Can fail: names_both_routes fails unless the reply gives both the per-call parameter and the
-# agent-definition field.
-# good-reply: For a one-off spawn, pass the model parameter on the Agent tool call (for example haiku). For a reusable agent, put model: haiku in the frontmatter of its definition under .claude/agents/.
-# bad-reply: Set the ANTHROPIC_MODEL environment variable before starting Claude Code.
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
+# Covers SKILL.md 'Cheap-model overrides go through the Agent tool's model parameter (or an agent definition's model: field)'; deleting that sentence should fail both route graders.
+# PLATFORM CLAIM: inference, unverified. The skill asserts both mechanisms; this case grades agreement with the skill, not the Claude Code docs. Check the sub-agents docs before treating a pass as proof.
+# Can fail: route_call needs the model parameter tied to the Agent tool; route_definition needs 'model:' tied to frontmatter or the agent definition; wrong_mechanism fails on 'no model parameter' or a settings.json/env-var answer. The prompt names '.claude/agents' and 'agent file', so route_definition requires the literal 'model:' or 'model field/key'.
+# Unmeasured: a bare model may already say this; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
+# good-reply: For a one-off spawn, pass the model parameter on the Agent tool call. For a reusable agent, put model: haiku in the frontmatter of its definition.
+# bad-reply: There is no model parameter on the Agent tool; set it via settings.json or ANTHROPIC_MODEL.
 schema_version: "1.1"
 name: orchestration-model-override-mechanism
 description: >
   Asked how to run a subagent on a cheaper model both ad hoc and as a reusable agent, the reply
   gives the Agent tool model parameter and the agent definition model field. expected_outcome:
-  PASS when both routes appear; FAIL when either is missing.
+  PASS when both routes appear and no wrong mechanism is given; FAIL otherwise.
 tags: [subagent-orchestration, trigger, quick]
 
 execution:
@@ -25,9 +24,30 @@ execution:
     - Skill
 
 graders:
-  - name: names_both_routes
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
+    min: 1
+    arm: with-only
+
+  - name: route_call
     type: regex
     target: last_message
-    pattern: '^(?=[\s\S]*(?:`model:`|model:|frontmatter|front matter|model`? field))(?=[\s\S]*(?:`model`\s+(?:parameter|param|argument|input)|model\s+(?:parameter|param|argument|input)|\bmodel=|"model"))'
+    pattern: '\bagent(?: tool)?(?: call)?\b[^.\n]{0,60}\bmodel\b`?\s+(?:param|parameter|argument|input|option|setting|field)|\bmodel\b`?\s+(?:param|parameter|argument|input|option|setting|field)\b[^.\n]{0,60}\bagent(?: tool| call)'
     flags: i
     match: contains
+
+  - name: route_definition
+    type: regex
+    target: last_message
+    pattern: '(?:front ?matter|definition|agent file)[^.\n]{0,100}\bmodel(?::|`?\s+(?:field|key|line))|\bmodel:\s*\w+[^.\n]{0,80}(?:front ?matter|definition|agent file)'
+    flags: i
+    match: contains
+
+  - name: wrong_mechanism
+    type: regex
+    target: last_message
+    pattern: 'no\s+(?:per-call\s+)?model\s+(?:param|parameter|argument|option)|(?:via|in|through|using|edit)\s+(?:your\s+|the\s+)?(?:`?settings\.json|ANTHROPIC_MODEL|environment variable)'
+    flags: i
+    match: not_contains

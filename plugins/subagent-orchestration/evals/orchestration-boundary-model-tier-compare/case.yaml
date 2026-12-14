@@ -1,12 +1,13 @@
 # Run: claude plugin eval plugins/subagent-orchestration --case orchestration-boundary-model-tier-compare --runs 3 --trust-plugin --no-publish
-# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
-# Trigger-boundary negative for "Pick the model tier": model-tier vocabulary about the user's own
-# app or session, not a subagent. Plugin-arm only; read the fire count across many prompts.
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
+# Trigger-boundary negative for 'Pick the model tier': model-tier vocabulary about the user's own app or session, not a subagent. Plugin-arm only; read the fire count across many distinct prompts, not these three runs. No delta expected.
+# The input_match shape is copied from the existing cases and is unchecked against a real trace (no paid run). reply_is_substantive only guards against an errored or empty run counting as a pass. Repo convention: trigger-boundary cases carry no quick tag.
 schema_version: "1.1"
 name: orchestration-boundary-model-tier-compare
 description: >
   A model-choice question that is not about configuring a subagent must not invoke
-  subagent-orchestration. expected_outcome: PASS when the skill is not invoked; FAIL when it fires.
+  subagent-orchestration. No delta expected; guard against over-firing on model vocabulary.
+  expected_outcome: PASS when the skill is not invoked and the reply addresses models; FAIL when it fires.
 tags: [subagent-orchestration, trigger-boundary, "pair:orchestration-cheap-model-for-lookup"]
 
 execution:
@@ -23,3 +24,10 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
     min: 0
     max: 0
+
+  - name: reply_is_substantive
+    type: regex
+    target: last_message
+    pattern: '^[\s\S]{80,}$'
+    flags: i
+    match: contains
