@@ -71,8 +71,10 @@ boundaries. Report only what the code shows (the test cannot fail) and mark the 
 ## Lint coverage
 
 A finding is replaced by the line `lint covers: <rule> (<file>:<line>)` only when the lint config names that
-rule explicitly and the same rule appears in the Lint rules table in `references/checks.md`
-for that finding's check. A config that extends a preset by name and
+rule explicitly with severity `error` or `warn` (a rule set to `off` does not count) and the same rule
+appears in the Lint rules table in `references/checks.md` for that finding's check. `<file>:<line>` is the
+config line that names the rule. When a rule covers a finding, print the `lint covers:` line and no
+finding line for that finding; other findings on the same test stay. A config that extends a preset by name and
 cannot be expanded by `Read` gives `lint covers: unknown`, and the finding stays, with `lint covers: unknown (<preset>)` added after it.
 
 ## Output
