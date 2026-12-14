@@ -26,7 +26,8 @@ asking what edit to the production code would turn it red.
 1. Ensure the scope is listed: the test files, and the production file each one covers.
 2. Ensure detection ran (see Detection) and print the `Detected:` line first.
 3. Check every new or changed test against the checks in the Checks table, in order. A test
-   is new or changed when `git diff` against the PR base lists it.
+   is new or changed when `git diff` against the PR base lists it, or when the user supplies its
+   path as a new test (an untracked file does not appear in `git diff`).
 4. For each test, name the one edit that would break it, described for the caller to run
    (`testing-sabotage-check`). A test with no such edit is a finding.
 5. Replace any finding that an installed lint rule already reports with a `lint covers: <rule>` line (see Lint coverage).
@@ -72,7 +73,9 @@ boundaries. Report only what the code shows (the test cannot fail) and mark the 
 
 A finding is replaced by the line `lint covers: <rule> (<file>:<line>)` only when the lint config names that
 rule explicitly with severity `error` or `warn` (a rule set to `off` does not count) and the same rule
-appears in the Lint rules table in `references/checks.md` for that finding's check. `<file>:<line>` is the
+appears in the row of the Lint rules table in `references/checks.md` that describes that finding. Rows are
+keyed by finding, so a shared check label such as `loosened` does not make a rule cover every `loosened`
+finding. `<file>:<line>` is the
 config line that names the rule. When a rule covers a finding, print the `lint covers:` line and no
 finding line for that finding; other findings on the same test stay. A config that extends a preset by name and
 cannot be expanded by `Read` gives `lint covers: unknown`, and the finding stays, with `lint covers: unknown (<preset>)` added after it.
