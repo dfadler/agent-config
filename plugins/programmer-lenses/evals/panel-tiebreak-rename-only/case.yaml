@@ -1,0 +1,83 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --ablation none plugins/programmer-lenses --case panel-tiebreak-rename-only
+# (PAID: drafted only; run on the requester's go-ahead.) Plugin arm only: the selection exists only in the plugin.
+# Tests: selection.md step 4 tie-break on a pure move. Tags: structure-only only (the two renames are 100 percent
+#   similar, no hook, no export in an index.ts, no test path, no catch, no cast, no dependency line).
+#   Candidates fowler, beck, martin score 1 each; global order gives picks martin, fowler, beck.
+#   structure-only lists DM01 (sides martin | fowler,pocock) and DM09 (sides martin | fowler,beck,tan,osmani), a tie.
+#   Old rule: lowest number, DM01. New rule: the entry holding most picks: DM01 holds 2 (martin, fowler), DM09 holds 3.
+#   Expected: DM09, picks martin, fowler, beck. DM09 was unreachable before the tie-break change.
+# Can fail: selection_tags_and_entry fails if the line is missing, lists other tags or names DM01;
+#   selection_picks fails if the picks are not martin, fowler, beck; selection_before_lens_output fails if lens
+#   results print first; at_most_four_agents fails if every candidate runs.
+# good-reply: tags: structure-only; DM09 sides: martin vs fowler, beck, tan, osmani; picks: martin, fowler, beck
+# bad-reply: tags: structure-only; DM01 sides: martin vs fowler, pocock; picks: martin, fowler, beck
+schema_version: "1.1"
+name: panel-tiebreak-rename-only
+description: >
+  A diff that only moves two files, asked for with "run the lenses" and no lens named. The selection detects the
+  structure-only tag, and the tie between DM01 and DM09 goes to DM09 because its sides hold all three picks.
+  expected_outcome: PASS when the printed selection names structure-only and DM09 and picks martin, fowler, beck;
+  FAIL when it names DM01, is silent, or runs all lenses.
+tags: [programmer-lenses, selection, panel, tiebreak, quick]
+
+execution:
+  prompt: |
+    Run the lenses on this change. It is the whole change; there is no git repo in this directory,
+    so work from the diff as given.
+
+    `git diff -M --stat`:
+
+    ```
+     src/reports/{legacy => format}/formatRow.ts   | 0
+     src/reports/{legacy => format}/formatDate.ts  | 0
+     2 files changed, 0 insertions(+), 0 deletions(-)
+    ```
+
+    ```diff
+    diff --git a/src/reports/legacy/formatRow.ts b/src/reports/format/formatRow.ts
+    similarity index 100%
+    rename from src/reports/legacy/formatRow.ts
+    rename to src/reports/format/formatRow.ts
+    diff --git a/src/reports/legacy/formatDate.ts b/src/reports/format/formatDate.ts
+    similarity index 100%
+    rename from src/reports/legacy/formatDate.ts
+    rename to src/reports/format/formatDate.ts
+    ```
+  max_turns: 25
+  allowed_tools:
+    - Skill
+    - Agent
+    - Write
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: selection_tags_and_entry
+    type: regex
+    target: trace
+    pattern: 'tags:\s*structure-only\b[^\\]*DM09'
+    flags: i
+    match: contains
+
+  - name: selection_picks
+    type: regex
+    target: trace
+    pattern: 'picks:\s*(?=[^\\]*\bmartin\b)(?=[^\\]*\bfowler\b)(?=[^\\]*\bbeck\b)'
+    flags: i
+    match: contains
+
+  - name: selection_before_lens_output
+    type: regex
+    target: trace
+    pattern: 'tags:\s*structure-only[\s\S]*Lens: (?:torvalds|thompson|martin|crockford|zakas|pocock|fowler|beck|tan|lonsdorf|wall|osmani|dodds) \('
+    flags: i
+    match: contains
+
+  - name: at_most_four_agents
+    type: tool_used
+    tool: Agent
+    input_match: '(?:[\w-]+:)?lens-reviewer'
+    min: 0
+    max: 4
+    arm: with-only

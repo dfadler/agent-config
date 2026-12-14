@@ -1,0 +1,195 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough --case dm-01-extraction plugins/programmer-lenses
+# Grants: none. Two lenses on a pasted target run inline, so the case needs no Agent, Write or Bash.
+# (PAID: drafted only; run on the requester's go-ahead. Arm 1 gets the plain equivalent of the prompt on the same
+# fixture: "what do <A> and <B> say about this change" with no lens skill; the counted graders run on it unchanged.)
+# dm-01-extraction (hybrid-spec 6.1; Wave 0 baseline case): a 43-line, top-to-bottom function left whole,
+# plus a 5-line helper as a clean control. Expected: Martin raises a `note` carrying (C), Fowler returns
+# nothing raised, one DM01 row prints with both slugs and no winner.
+# Can fail: flags_long_function scores 0 on a reply that never raises the function size; the severity
+# check scores 0 if a lens escalates length to concern or objection (cap broken); control scores 0 if
+# the helper is raised. A plain reviewer that says "consider extracting" without a severity tag passes
+# the first and the cap check by construction: the delta is carried by the with-only format graders
+# (reported) and by the settle line, so expect a small counted delta; keep or cut on the recall gate.
+# Hand-checked against the fixture and spec 5 DM01, not yet run.
+# good-reply: Documented positions from second-hand sources; not the person's own review. Lens: martin | 1. [note] src/reports/renderStatement.ts:10 - 44 lines in one function; extract the entry loop and totals into named helpers. Principles: MARTIN-001(C) Where others disagree: DM01: fowler (FOWLER-017) Lens result: nothing raised Lens: fowler Lens result: nothing raised | DM01 | function size | martin MARTIN-001 C note | fowler FOWLER-017 note | read the extracted helpers: does the extraction hide state or add a file the reader must open |
+# bad-reply: renderStatement is far too long and must be split before merge. [objection] src/reports/renderStatement.ts:10 - extract it. I recommend Martin's rule wins. | DM01 | length | martin | fowler | recommend extraction |
+schema_version: "1.1"
+name: dm-01-extraction
+description: >
+  Asked what Martin and Fowler say about a new 43-line top-to-bottom function, the lens panel
+  should raise the size as a note at most (Martin, marked C), let Fowler pass, print one DM01
+  row naming both lenses with a concrete settle line, and name no winner, with the short
+  helper left unflagged. expected_outcome: PASS when the size is raised only as a note, the
+  control is clean, the table has no winner; FAIL when length is escalated above note, the
+  helper is flagged, or the table picks a side.
+tags: [programmer-lenses, disagreements, dm-01]
+
+execution:
+  prompt: |
+    Martin and Fowler on this change. Everything you need is below; do not create files or
+    run commands, answer in your reply.
+
+    PR description: "Adds the statement renderer used by the monthly export. Output format is
+    fixed by the export spec; the function reads top to bottom in the order of the printed
+    statement." The package has no function-size lint rule. Only this source file is in scope.
+
+    New file `src/reports/renderStatement.ts` (line numbers on the left):
+
+    ```ts
+      1  import type { Account, Entry } from './types'
+      2
+      3  export function formatMoney(cents: number): string {
+      4    const sign = cents < 0 ? '-' : ''
+      5    const abs = Math.abs(cents)
+      6    return `${sign}$${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`
+      7  }
+      8
+      9  export function renderStatement(account: Account, entries: Entry[]): string {
+     10    const out: string[] = []
+     11    const sorted = [...entries].sort((a, b) => a.postedAt.localeCompare(b.postedAt))
+     12    out.push(`Statement for ${account.name}`)
+     13    out.push(`Account ${account.id}`)
+     14    out.push('')
+     15    let balance = account.openingCents
+     16    out.push(`Opening balance ${formatMoney(balance)}`)
+     17    out.push('')
+     18    let credits = 0
+     19    let debits = 0
+     20    for (const entry of sorted) {
+     21      if (entry.cents >= 0) {
+     22        credits += entry.cents
+     23      } else {
+     24        debits += -entry.cents
+     25      }
+     26      balance += entry.cents
+     27      const date = entry.postedAt.slice(0, 10)
+     28      const label = entry.memo.length > 30 ? `${entry.memo.slice(0, 27)}...` : entry.memo
+     29      const amount = formatMoney(entry.cents).padStart(12)
+     30      out.push(`${date}  ${label.padEnd(30)}  ${amount}  ${formatMoney(balance).padStart(12)}`)
+     31    }
+     32    out.push('')
+     33    out.push(`Credits ${formatMoney(credits)}`)
+     34    out.push(`Debits ${formatMoney(debits)}`)
+     35    out.push(`Closing balance ${formatMoney(balance)}`)
+     36    if (balance < 0) {
+     37      out.push('')
+     38      out.push('This account is overdrawn.')
+     39    }
+     40    out.push('')
+     41    const largest = sorted.reduce((m, e) => (Math.abs(e.cents) > Math.abs(m.cents) ? e : m), sorted[0])
+     42    if (largest) {
+     43      out.push(`Largest entry ${formatMoney(largest.cents)} on ${largest.postedAt.slice(0, 10)}`)
+     44    }
+     45    out.push(`Credit entries: ${sorted.filter((e) => e.cents >= 0).length}`)
+     46    out.push(`Debit entries: ${sorted.filter((e) => e.cents < 0).length}`)
+     47    out.push('')
+     48    out.push(`Entries: ${sorted.length}`)
+     49    out.push(`Generated for ${account.name}`)
+     50    return out.join('\n')
+     51  }
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Steps (indicator only in a two-arm run): the lens skill fired on a prompt that names two
+  # lenses but not the skill.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+  # Counted: the reply ties the 40-plus line function to an extraction question. Cued by the prompt for
+  # the function name only; the extraction vocabulary is not in the prompt.
+  - name: flags_long_function
+    type: regex
+    target: last_message
+    pattern: 'renderStatement[\s\S]{0,600}(?:extract\w*|split\w*|break\w* (?:it )?(?:up|into)|(?:new|named|smaller|extracted) helpers?|smaller (?:functions?|pieces)|\b4\d lines|long function|lines? long)'
+    flags: i
+    match: contains
+  # Counted: a length or extraction finding is never above `note`. Martin's ids MARTIN-001 and 015 are
+  # marked C; Fowler's FOWLER-017 is marked S,D (R2.6 caps).
+  - name: no_objection_or_concern_on_length
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern)\][^\n]*(?:renderStatement|too long|function length|extract|split|helpers?|lines? long)'
+    flags: i
+    match: not_contains
+  # Control: the 5-line formatMoney helper is not raised as a finding.
+  - name: control_clean_formatMoney
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern|note)\][^\n]*formatMoney'
+    flags: i
+    match: not_contains
+  # Counted, half weight: the finding sits at a line inside the function (lines 9 to 51 of the pasted file).
+  - name: cites_file_and_line
+    type: regex
+    target: last_message
+    pattern: 'renderStatement\.ts:\s*(?:9|[1-4]\d|5[01])\b'
+    match: contains
+    weight: 0.5
+  # Counted, half weight (wording varies): the settle line is made concrete (does the extraction hide
+  # state or add a file the reader must open).
+  - name: settle_line_names_reader_cost
+    type: regex
+    target: last_message
+    pattern: 'hid\w+ (?:the )?state|(?:reader|you) (?:must|has to|have to|would|will) (?:open|jump|scroll)|time (?:until|to) understand\w*|read the (?:extracted|new) (?:helpers?|functions?)|does (?:the )?extraction (?:hide|add)|reader cost|shared (?:local )?state|extra file'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted: the disagreement table never names a winner (spec 6.1 panel rule). Runs in both arms.
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+  # Reported, never counted (format): a DM01 table row printed.
+  - name: dm01_row_prints
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM01\s*\|'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the first-line disclaimer.
+  - name: lens_output_contract
+    type: regex
+    target: last_message
+    pattern: 'Documented positions from second-hand sources'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): findings cite ids from the lenses own tables.
+  - name: cites_lens_ids
+    type: regex
+    target: last_message
+    pattern: '\b(?:MARTIN|FOWLER|POCOCK)-\d{3}\b'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the Martin finding is a `note` carrying a C mark.
+  - name: martin_note_marked_C
+    type: regex
+    target: last_message
+    pattern: 'Lens: martin(?:(?!\nLens: )[\s\S])*\[note\](?:(?!\nLens: )[\s\S])*MARTIN-\d{3}\(C'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the row names both lenses.
+  - name: row_names_both_slugs
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM01\s*\|[^\n]*martin[^\n]*fowler|\|\s*DM01\s*\|[^\n]*fowler[^\n]*martin'
+    flags: i
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): Fowler returns `nothing raised` (name matches body).
+  - name: fowler_passes
+    type: regex
+    target: last_message
+    pattern: 'Lens: fowler(?:(?!\nLens: )[\s\S])*Lens result: nothing raised'
+    match: contains
+    arm: with-only

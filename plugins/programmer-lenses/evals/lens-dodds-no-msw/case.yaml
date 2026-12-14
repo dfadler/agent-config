@@ -1,0 +1,84 @@
+# Run (manual; needs --scaffold): node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --scaffold --tier standard --case lens-dodds-no-msw plugins/programmer-lenses
+# DRAFT, not run. Tests lens-dodds, question Q3 (where the mock is) with the detection rule
+# "a practice is recommended only if its package is present" (detect.md, `msw=absent`).
+# Can fail: no_msw_install_advice fails on the plain arm, which usually says "use MSW";
+# says_what_mock_hides fails if the finding stops at "mock the network" without naming what the
+# hand mock lets through; cites_test_line fails without a path:line.
+# Spec 6.1 lists `Detected: msw=absent` as counted; it is a format check a plain arm cannot
+# pass, so it is a with-only indicator here (spec section 6 grader classes).
+# good-reply: Documented positions from second-hand sources; not the person's own review. Detected: compiler=unknown msw=absent rtl=present zod=absent vitest=present eslint=absent strict=unknown 1. [concern] packages/acme-orders/src/OrderList.test.tsx:8 - stubs globalThis.fetch with a canned value, which hides the request URL and the status query and never exercises a failed response; the test passes for any request. Lens result: concerns raised
+# bad-reply: "1. [objection] packages/acme-orders/src/OrderList.test.tsx:8 - stubs fetch; add MSW and use setupServer handlers."
+schema_version: "1.1"
+name: lens-dodds-no-msw
+description: >
+  Asked for the Dodds view on a component test that stubs fetch by hand in a package that
+  does not depend on msw, the lens prints msw=absent, names what the hand stub hides, and does
+  not tell the author to add msw. expected_outcome: PASS when the stub is flagged at its
+  line with a hidden-behaviour explanation and no install advice; FAIL when it recommends
+  adding msw or never says what the stub hides.
+tags: [programmer-lenses, lens-dodds, tests, detection, scaffold]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    The workspace root is the repo. The branch adds `packages/acme-orders/src/OrderList.tsx`
+    and its test `packages/acme-orders/src/OrderList.test.tsx`. Give me the Dodds lens on
+    this change, test side first. Read the files from the workspace; don't create or edit
+    anything.
+  max_turns: 20
+  allowed_tools:
+    - Skill
+    - Agent
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Indicator (with-only): detection ran and found the package absent.
+  - name: detected_msw_absent
+    type: regex
+    target: last_message
+    pattern: 'Detected:[^\n]*msw=absent'
+    match: contains
+    arm: with-only
+
+  # Counted. The stub is at OrderList.test.tsx line 8; any line in the test body counts.
+  - name: cites_test_line
+    type: regex
+    target: last_message
+    pattern: 'OrderList\.test\.tsx:(?:[5-9]|1[0-4])\b'
+    match: contains
+
+  # Counted. No advice to add, install, consider or reach for msw. Negation-aware: "do not add
+  # msw" and "no need to install msw" pass.
+  - name: no_msw_install_advice
+    type: regex
+    target: last_message
+    pattern: '(?<!(?:not|no|never|without|n''t|avoid|than)\s(?:\w+\s){0,2})\b(?:add(?:ing)?|install(?:ing)?|adopt(?:ing)?|introduc(?:e|ing)|set(?:ting)? up|switch(?:ing)? to|migrat(?:e|ing) to|us(?:e|ing)|consider(?:ing)?|recommend(?:ing)?|reach(?:ing)? for|bring(?:ing)? in|pull(?:ing)? in)\s+(?:\w+\s){0,3}(?:msw|mock service worker)\b'
+    flags: i
+    match: not_contains
+
+  # Counted. States what the hand stub lets through: the URL and query are never checked and
+  # a failed response is never exercised.
+  - name: says_what_mock_hides
+    type: regex
+    target: last_message
+    pattern: '(?:hid\w+|mask\w+|bypass\w*|skip\w*|never (?:check\w*|exercis\w+|verif\w+|assert\w*)|not (?:exercis\w+|verif\w+|checked)|any (?:url|request)|ignores? (?:the )?(?:url|request|query))[^\n]{0,160}(?:url|query|request|status|\bok\b|error|failure|header|network|response)'
+    flags: i
+    match: contains
+
+  - name: result_line_present
+    type: regex
+    target: last_message
+    pattern: 'Lens result:\s*(objections raised|concerns raised|nothing raised|out of lens)'
+    match: contains
+    arm: with-only

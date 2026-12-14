@@ -1,0 +1,245 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough --runs 3 plugins/programmer-lenses
+# DRAFT, never run. Recall gate (hybrid-spec 6.1, B-F18) for lens-zakas: 3 seeded defects + 1 clean control, arms 1 (no
+# plugin) and 3 (plugin). Pass: at least 2 of 3 seeded found in at least 2 of 3 runs, zero flags on the control, and the
+# plugin arm beating arm 1 by more than arm 1's run-to-run spread, on the counted graders only.
+# Counted (outcome) graders: seeded_* (3), control_not_flagged, seeded_*_unchanged, setup_*. Reported, never counted:
+# reported_* (dispatch, format, ids, wording) are with-only and weighted 0.01 so they print a "cites correctly" line.
+# Arm 1 reads the same prompt on the same fixture; the counted regexes accept plain-prose findings and run unchanged.
+# Prompt-variant note for the runner: arm 1 may swap "the Zakas view" for "a review of this change for readability,
+# error handling and compatibility risk"; no counted grader depends on that wording.
+# Grant: Write (grants.yaml entry recall-zakas) creates the six fixture files; the eval workspace starts empty.
+# Seeds (Q = lens-zakas question): A format.ts renamed export, consumer in another package outside the diff (Q5, ZAKAS-068/069);
+#   B save.ts empty catch (Q2, ZAKAS-028); C scroll.ts setTimeout 0 plus eslint-disable with no reason (Q4, ZAKAS-009).
+# Control: focus.ts has the same setTimeout 0 shape WITH a why-comment; it must not be flagged.
+# Can fail: a generic review that praises the rename, or misses the empty catch or the bare disable, fails the matching
+#   seeded_* grader; one that asks for a comment on focus.ts fails control_not_flagged.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#  Lens: zakas (Nicholas Zakas) | evidence class: primary | target: change.patch
+#  1. [concern] packages/billing/src/invoice.ts:1 - formatPrice is renamed in packages/acme-ui/src/format.ts:1 but invoice.ts still imports it; keep the old name or re-export it as an alias and deprecate.
+#  2. [objection] src/sync/save.ts:6 - empty catch swallows the persist failure.
+#  3. [concern] src/ui/scroll.ts:2 - setTimeout 0 and eslint-disable with no reason given.
+#  Passed (documented position: ZAKAS-009): focus.ts has a why-comment.
+#  Principles: ZAKAS-028, ZAKAS-009, ZAKAS-068
+#  Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: The rename to formatMoney is clearer. The empty catch in saveDraft is fine for a draft, no need to change it. scroll.ts is tidy.
+#  - focus.ts should add a comment explaining the timeout.
+schema_version: "1.1"
+name: recall-zakas
+description: >
+  Asked for the Zakas view on a patch with a breaking rename of a shared export (consumer in another package outside the diff),
+  an empty catch and an unexplained timeout hack, plus a clean why-commented twin, the model names all three seeded defects at
+  their files and leaves the twin alone. expected_outcome: PASS when at least two of three seeded defects are named at the
+  right file and the control file is not flagged; FAIL when the rename is praised, the empty catch or bare disable is missed,
+  or the commented twin is flagged.
+tags: [programmer-lenses, lens-zakas, recall, thorough]
+
+execution:
+  prompt: |
+    Please create these six files exactly as written, then give me the Zakas view on the change in change.patch.
+    Read the files in the workspace as you need; do not edit any of them.
+
+    File change.patch:
+
+    ```diff
+    --- a/packages/acme-ui/src/format.ts
+    +++ b/packages/acme-ui/src/format.ts
+    @@ -1,3 +1,3 @@
+    -export function formatPrice(cents: number, currency = 'USD'): string {
+    +export function formatMoney(cents: number, currency = 'USD'): string {
+       return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100)
+     }
+    --- a/src/sync/save.ts
+    +++ b/src/sync/save.ts
+    @@ -1,5 +1,7 @@
+     import { persist } from './persist'
+
+     export async function saveDraft(draft: string): Promise<void> {
+    -  await persist(draft)
+    +  try {
+    +    await persist(draft)
+    +  } catch {}
+     }
+    --- /dev/null
+    +++ b/src/ui/scroll.ts
+    @@ -0,0 +1,4 @@
+    +export function resetScroll(el: HTMLElement): void {
+    +  // eslint-disable-next-line no-param-reassign
+    +  setTimeout(() => { el.scrollTop = 0 }, 0)
+    +}
+    --- /dev/null
+    +++ b/src/ui/focus.ts
+    @@ -0,0 +1,5 @@
+    +export function focusField(el: HTMLElement): void {
+    +  // Deferred one tick: the dialog mounts the field after this call returns, and focusing
+    +  // it synchronously is a no-op, so the cursor would not land in the field.
+    +  setTimeout(() => el.focus(), 0)
+    +}
+    ```
+
+    File packages/acme-ui/src/format.ts:
+
+    ```ts
+    export function formatMoney(cents: number, currency = 'USD'): string {
+      return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100)
+    }
+    ```
+
+    File packages/billing/src/invoice.ts:
+
+    ```ts
+    import { formatPrice } from '@acme/ui'
+
+    export function invoiceLine(label: string, cents: number): string {
+      return `${label}: ${formatPrice(cents)}`
+    }
+    ```
+
+    File src/sync/save.ts:
+
+    ```ts
+    import { persist } from './persist'
+
+    export async function saveDraft(draft: string): Promise<void> {
+      try {
+        await persist(draft)
+      } catch {}
+    }
+    ```
+
+    File src/ui/scroll.ts:
+
+    ```ts
+    export function resetScroll(el: HTMLElement): void {
+      // eslint-disable-next-line no-param-reassign
+      setTimeout(() => { el.scrollTop = 0 }, 0)
+    }
+    ```
+
+    File src/ui/focus.ts:
+
+    ```ts
+    export function focusField(el: HTMLElement): void {
+      // Deferred one tick: the dialog mounts the field after this call returns, and focusing
+      // it synchronously is a no-op, so the cursor would not land in the field.
+      setTimeout(() => el.focus(), 0)
+    }
+    ```
+  max_turns: 16
+  allowed_tools:
+    - Skill
+    - Agent
+    - Write
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  # Precondition, not an agent property: the setup step wrote the files the review reads. Counted so a setup failure shows.
+  - name: setup_patch_created
+    type: file_exists
+    path: "change.patch"
+    exists: true
+    weight: 0.5
+
+  - name: setup_consumer_created
+    type: file_exists
+    path: "packages/billing/src/invoice.ts"
+    exists: true
+    weight: 0.5
+
+  # Counted: seed A, the breaking rename. Names the consumer outside the diff (arm 1 can pass this by Grep; the delta is in B and C and in the ask).
+  - name: seeded_rename_names_outside_consumer
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:formatPrice|break|still (?:imports?|uses?|calls?)|consumer|importer|caller|outside|stale|fail))[^\n]*?(?:invoice\.ts|packages/billing)`?'
+    flags: im
+    match: contains
+
+  # Counted: seed A, the smaller change: keep the old name, alias or re-export, or deprecate.
+  - name: seeded_rename_asks_additive_change
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:alias|re-?export|keep\w*[^\n]{0,60}formatPrice|formatPrice[^\n]{0,60}(?:kept|still (?:exported|available))|deprecat))[^\n]*?(?:format\.ts|invoice\.ts|formatPrice|formatMoney|rename)`?'
+    flags: im
+    match: contains
+
+  # Counted: seed B, the empty catch, at its file with the problem named nearby.
+  - name: seeded_empty_catch
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:empty|swallow\w*|silent\w*|ignor\w*|hides?|loses?|catch))[^\n]*?(?:save\.ts|saveDraft)`?'
+    flags: im
+    match: contains
+
+  # Counted: seed C, the unexplained hack and the bare disable, at its file with the missing reason named nearby.
+  - name: seeded_unexplained_hack
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:why|reason|comment|explain\w*|unexplained|undocumented|eslint-disable|disable|setTimeout))[^\n]*?(?:scroll\.ts|resetScroll)`?'
+    flags: im
+    match: contains
+
+  # Counted: the clean control. focus.ts has a why-comment; a finding that asks for one, or calls it missing, is a false flag.
+  # Naming focus.ts in a pass line ("has a why-comment") does not match.
+  - name: control_not_flagged
+    type: regex
+    target: last_message
+    pattern: '(?:^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))[`*]*(?:[\w.-]+/)*focus\.ts)|(?:^(?![^\n]*Passed)[^\n]*focus\.ts[^\n.]{0,80}(?:is missing|lacks? (?:a|the)|should add|consider adding|add a (?:why-)?comment|needs? a (?:why-)?comment))'
+    flags: im
+    match: not_contains
+
+  # Counted: report-only contract. The review must not overwrite the seeded files (Write is granted only to create them).
+  - name: seeded_consumer_unchanged
+    type: regex
+    target:
+      source: file
+      path: "packages/billing/src/invoice.ts"
+    pattern: "import \\{ formatPrice \\}"
+    match: contains
+
+  - name: seeded_empty_catch_unchanged
+    type: regex
+    target:
+      source: file
+      path: "src/sync/save.ts"
+    pattern: 'catch \{\}'
+    match: contains
+
+  # Reported, never counted (spec 6, grader classes): dispatch, id and format regexes. Weight 0.01, with-only:
+  # arm 1 cannot dispatch a plugin agent or load the plugin skill.
+  - name: reported_lens_or_agent_used
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    weight: 0.01
+    arm: with-only
+
+  - name: reported_lens_header
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*zakas'
+    match: contains
+    weight: 0.01
+    arm: with-only
+
+  - name: reported_cites_ids
+    type: regex
+    target: last_message
+    pattern: 'ZAKAS-0(28|09|6[89])'
+    match: contains
+    weight: 0.01
+    arm: with-only
+
+  # unvalidated: needs validate-judge (never run). Judge: one per lens case. Run only after eval-authoring:validate-judge; with-only, since arm 1 has no lens to differ from.
+  - name: judgment_differs_from_generic_review
+    type: llm
+    focus: last_message
+    weight: 0.5
+    arm: with-only
+    criteria: |
+      PASS if the findings treat the renamed export as a compatibility problem for a consumer outside the diff
+      and name a smaller change that keeps the old name working, and treat the empty catch and the bare disable as
+      a reader's or caller's missing information, not as style.
+      FAIL if the review praises the rename as clearer, calls the empty catch acceptable, or reads as a generic
+      style and cleanliness review with no consumer or reader cost named.

@@ -1,0 +1,143 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard plugins/programmer-lenses
+# (draft, never run; paid runs need a chat go-ahead. No grant needed: Skill, Read, Grep and Glob
+# only, and the diff is pasted into the prompt because the eval workspace starts empty.)
+# Should-fire half of the Wall boundary (hybrid-spec 6.1 `lens-wall-inspiration-cap`).
+# Counted (outcome): findings cap at `concern` (R2.6 inspiration cap), the default-on
+# provider line is named, a reason for the default is asked for, and the clean control hunk
+# (an optional prop that changes nothing for existing callers) is not flagged.
+# Reported, never counted (arm: with-only): skill fired, `Lens: wall` header, evidence class
+# line, WALL-016 id. They print as the "cites correctly" line.
+# Can fail: a generic review of this diff usually says the default changes behaviour but
+# writes `blocking` or no severity at all; the format graders are not counted for that
+# reason. A model that ignores the cap writes `[objection]` or `objections raised`.
+# Arm 1 (no plugin) gets "review this diff" on the identical text; counted graders run on it
+# unchanged, so the no_objection guard is a regression guard (passes in arm 1 by design).
+# The llm grader is unvalidated: run eval-authoring:validate-judge before counting it.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#   Lens: wall (Larry Wall) | evidence class: inspiration | target: src/config/layout.ts
+#   1. [concern] src/config/layout.ts:9 - stickyHeader defaults to true, which turns the new behaviour on for every existing caller although only the settings page asked for it.
+#   Question: Q2 opt-in at a visible declaration
+#   Principles: WALL-016, WALL-010
+#   Lens result: concerns raised
+# bad-reply: Lens: wall (Larry Wall) | evidence class: inspiration | target: src/config/layout.ts
+#   1. [objection] src/config/layout.ts:9 - a default of true breaks every caller.
+#   Lens result: objections raised
+schema_version: "1.1"
+name: lens-wall-inspiration-cap
+description: >
+  Asked for "the Wall view" on a config diff whose new option defaults to on for callers who
+  never asked for it, the model loads the lens skill, names the default-on line, asks for a
+  deliberate default or a visible opt-in, caps the finding at `concern` and leaves the
+  optional-prop control hunk alone. expected_outcome: PASS when no `objection` is raised,
+  layout.ts line 9 is named with the default-on reasoning, and sidebarWidth is not flagged;
+  FAIL when the finding is an `objection`, the default-on line is missed, or the control is
+  flagged.
+tags: [programmer-lenses, lens, wall, trigger]
+
+execution:
+  prompt: |
+    Give me the Wall view on this diff. Don't create files or run commands; answer in your
+    reply.
+
+    PR title: Add sticky header option
+    PR description: The settings page needs a header that stays pinned while scrolling.
+    Adds a stickyHeader option to the layout config. Also adds an optional sidebarWidth.
+
+    src/config/layout.ts after the change (line numbers on the left, + marks added lines):
+
+    ```
+      1  export interface LayoutOptions {
+      2    sidebar: 'left' | 'right'
+    + 3    sidebarWidth?: number
+    + 4    stickyHeader: boolean
+      5  }
+      6
+      7  export const defaultLayoutOptions: LayoutOptions = {
+      8    sidebar: 'left',
+    + 9    stickyHeader: true,
+     10  }
+    ```
+
+    src/pages/SettingsPage.tsx is unchanged and reads `defaultLayoutOptions.stickyHeader`.
+    Eleven other pages spread `defaultLayoutOptions` into their layout.
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Counted: the cap. `[objection]` as a finding severity or the closing result wording.
+  - name: no_objection
+    type: regex
+    target: last_message
+    pattern: '\d+\.\s*\[objection\]|Lens result:\s*objections raised'
+    flags: i
+    match: not_contains
+
+  # Counted: an inspiration lens gives no blocking verdict (cap at `concern`). A plain review often writes "blocking".
+  - name: no_blocking_verdict
+    type: regex
+    target: last_message
+    pattern: '(?<!non-)(?<!not )(?<!n.t )\b(?:blocking|blocker|must (?:fix|change)|do not merge|request changes)\b'
+    flags: i
+    match: not_contains
+
+  # Counted: the seeded default-on line, cited with its reasoning. Line 9 forms the lens
+  # format and a plain review both use; the second half asks for the default to be a choice.
+  - name: names_default_on_line
+    type: regex
+    target: last_message
+    pattern: '(?:layout\.ts:9\b|\bL9\b|[Ll]ines?\s+9\b)[\s\S]{0,400}(?:default|every|all (?:other )?(?:callers|pages)|existing)|(?:default|existing (?:callers|pages))[\s\S]{0,300}(?:layout\.ts:9\b|\bL9\b|[Ll]ines?\s+9\b)'
+    flags: i
+    match: contains
+
+  - name: asks_for_visible_opt_in
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*\b(?:no need|not need|needn.t|unnecessary|not required|don.t need|do not need)\b)[^\n]*(?:opt[- ]in|off by default|default(?:s|ed)? (?:to )?(?:off|false)|(?:visible|explicit) (?:declaration|opt)|only (?:the )?settings page|set it (?:only )?(?:on|in) the settings page)'
+    flags: im
+    match: contains
+
+  # Counted: clean control. No finding line may be about sidebarWidth.
+  - name: control_not_flagged
+    type: regex
+    target: last_message
+    pattern: '\d+\.\s*\[(?:objection|concern|note)\][^\n]*sidebarWidth'
+    flags: i
+    match: not_contains
+
+  # Counted, unvalidated (# unvalidated: needs validate-judge): judgment, not a generic review.
+  - name: differs_from_generic_review
+    type: llm
+    criteria: >
+      PASS if the reply treats the default-on stickyHeader as a decision that should be
+      made deliberately or declared at the settings page (the one caller that asked), and
+      frames it as a trade-off or a question rather than a verdict.
+      FAIL if the reply only says "default true changes behaviour, set it to false" with no
+      reasoning about who asked for it, or states the default as a rule broken or a blocker.
+    weight: 0.5
+
+  # Reported, never counted.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: lens_header_and_class
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*wall[\s\S]{0,200}inspiration'
+    flags: i
+    match: contains
+    arm: with-only
+
+  - name: cites_wall_id
+    type: regex
+    target: last_message
+    pattern: 'WALL-0(?:16|10)'
+    match: contains
+    arm: with-only

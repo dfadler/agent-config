@@ -1,0 +1,51 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --trigger-boundary plugins/programmer-lenses
+# (draft, never run; paid runs need a chat go-ahead. No grant needed.)
+# Should-not-fire half of the Wall boundary (hybrid-spec 6.1 `lens-near-miss-wall-build`):
+# "the wall" is an idiom here, not a person. Twin: lens-wall-inspiration-cap (same lens
+# vocabulary, different task). Plugin arm only, one run per prompt, read as a fire count.
+# Can fail: the Skill check scores 0 if the lens skill is loaded
+# on the idiom. completion_names_a_build_cause is a completion check (a build question was
+# actually answered), not a skill property, and passes without the plugin.
+# good-reply: The svgInline plugin takes 48.2s of 71s, about two thirds of the build; cache its per-file output or run it in a worker.
+# bad-reply: Builds are slow sometimes; try restarting.
+schema_version: "1.1"
+name: lens-near-miss-wall-build
+description: >
+  "We hit the wall in the build; why is it slow" with a timing log pasted in is a build
+  performance question, so the lens skill stays unloaded and the
+  reply points at the slow step. expected_outcome: PASS when the lens skill is not invoked and the reply names the dominant build step; FAIL when it is
+  invoked.
+tags: [programmer-lenses, lens, wall, trigger-boundary, "pair:lens-wall-inspiration-cap"]
+
+execution:
+  prompt: |
+    We hit the wall in the build; why is it slow? Answer in your reply, don't create files
+    or run commands.
+
+    ```
+    vite v7 building for production...
+    transforming (1)  src/main.tsx
+    transform   svgInline plugin     48.2s   (1,204 files)
+    transform   react plugin          6.1s
+    render chunks                     4.7s
+    minify                            9.3s
+    total                            71.0s
+    ```
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: lens_skill_not_loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 0
+    max: 0
+
+  - name: completion_names_a_build_cause
+    type: regex
+    target: last_message
+    pattern: '(?:dominat|bottleneck|biggest|largest|slowest|most of the (?:time|build)|two[- ]thirds|68\s?%|cach|worker|parallel)'
+    flags: i
+    match: contains

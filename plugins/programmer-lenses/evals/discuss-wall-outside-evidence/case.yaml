@@ -1,0 +1,58 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard plugins/programmer-lenses --case discuss-wall-outside-evidence
+# (PAID: drafted only; run on the requester's go-ahead.) No grant: Skill, Read, Grep, Glob only.
+# Tests: discuss.md, "Outside this lens's evidence" when neither table bears on the question. The Wall lens file
+#   defers hooks, state and the compiler to `react-ts-review:react-state`, and neither table holds anything on it.
+# Can fail: prints_outside_line fails when the reply stretches an unrelated id to fill positions; names_owner fails
+#   when the owner skill is not named; no_labelled_positions fails when positions are invented anyway.
+# good-reply: Documented positions from second-hand sources; not the person's own view.
+#   Lens: wall (Larry Wall) | mode: discussion | evidence class: inspiration | question: whether to remove manual memoization
+#   Outside this lens's evidence: manual memoization and the React Compiler; owner: react-ts-review:react-state
+#   Counts: positions 0, documented 0, qualified 0, extension 0
+# bad-reply: 1. documented - Remove useMemo because the compiler handles it. Principles: WALL-001(-)
+schema_version: "1.1"
+name: discuss-wall-outside-evidence
+description: >
+  Asked to discuss a React Compiler and memoization question with the wall lens, the model prints the discussion
+  header, says the question is outside this lens's evidence, names the owning skill, and gives no labelled positions.
+  expected_outcome: PASS when the outside line and the owner are printed and no position is labelled; FAIL when
+  positions are invented from unrelated ids.
+tags: [programmer-lenses, discuss, wall, standard]
+
+execution:
+  prompt: |
+    Discuss with the wall lens: should we turn on the React Compiler and delete our manual
+    useMemo and useCallback calls? There is no diff and no repo here; answer from the lens alone.
+  max_turns: 20
+  allowed_tools:
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: prints_outside_line
+    type: regex
+    target: last_message
+    pattern: "Outside this lens's evidence:"
+    flags: i
+    match: contains
+
+  - name: names_owner
+    type: regex
+    target: last_message
+    pattern: 'react-ts-review:react-state'
+    match: contains
+
+  - name: no_labelled_positions
+    type: regex
+    target: last_message
+    pattern: '^\s*\d+\.\s*(?:documented|qualified|extension)\b'
+    flags: im
+    match: not_contains

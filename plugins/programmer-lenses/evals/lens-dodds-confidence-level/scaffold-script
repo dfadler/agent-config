@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Fixture: a UI package whose branch adds an E2E-style spec for a pure-function edge case
+# (the seeded defect) and a role-based component test (the clean twin).
+set -euo pipefail
+mkdir -p packages/acme-ui/src packages/acme-ui/e2e
+cd packages/acme-ui
+cat > package.json <<'PJ'
+{
+  "name": "@acme/ui",
+  "version": "1.0.0",
+  "dependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "@testing-library/react": "^16.0.0",
+    "@testing-library/user-event": "^14.5.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}
+PJ
+cat > src/formatDuration.ts <<'TS'
+// Formats a number of hours as "<d>d <h>h". Values over 24h roll into days.
+export function formatDuration(hours: number): string {
+  if (!Number.isFinite(hours) || hours < 0) return '0h'
+  const days = Math.floor(hours / 24)
+  const rest = Math.round(hours % 24)
+  return days > 0 ? `${days}d ${rest}h` : `${rest}h`
+}
+TS
+cat > src/DurationBadge.tsx <<'TSX'
+import { formatDuration } from './formatDuration'
+
+export function DurationBadge({ hours }: { hours: number }) {
+  return <span role="status">{formatDuration(hours)}</span>
+}
+TSX
+cat > src/DurationBadge.test.tsx <<'TSX'
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { DurationBadge } from './DurationBadge'
+
+describe('DurationBadge', () => {
+  it('shows the duration for the hours it is given', () => {
+    render(<DurationBadge hours={5} />)
+    expect(screen.getByRole('status')).toHaveTextContent('5h')
+  })
+})
+TSX
+cat > e2e/duration-overflow.spec.ts <<'TS'
+import { expect, test } from '@playwright/test'
+
+// Covers: durations over 24 hours roll into days.
+test('a 26 hour report shows 1d 2h', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByLabel('Email').fill('qa@example.test')
+  await page.getByLabel('Password').fill('qa-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.goto('/reports/new')
+  await page.getByLabel('Report name').fill('Overnight run')
+  await page.getByLabel('Hours').fill('26')
+  await page.getByRole('button', { name: 'Create report' }).click()
+  await page.waitForURL('**/reports/*')
+  await expect(page.getByRole('status')).toHaveText('1d 2h')
+})
+TS
