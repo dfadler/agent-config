@@ -328,12 +328,31 @@ const checkScripts = (scriptsDir: string): readonly string[] =>
 
 const SOURCE_FILE = /\.[cm]?[jt]s$/;
 
-/** Relative module specifiers `text` imports; comments and string contents are ignored. */
-const relativeImports = (text: string): readonly string[] =>
-  ts
-    .preProcessFile(text, true, true)
-    .importedFiles.map((f) => f.fileName)
-    .filter((spec) => spec.startsWith("./") || spec.startsWith("../"));
+/** Module specifiers of the import nodes in a parsed file (not text in comments, strings or regexes). */
+const specifiersIn = (node: ts.Node): readonly string[] => {
+  const own =
+    (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+    node.moduleSpecifier !== undefined &&
+    ts.isStringLiteral(node.moduleSpecifier)
+      ? [node.moduleSpecifier.text]
+      : ts.isImportEqualsDeclaration(node) &&
+          ts.isExternalModuleReference(node.moduleReference) &&
+          ts.isStringLiteral(node.moduleReference.expression)
+        ? [node.moduleReference.expression.text]
+        : ts.isCallExpression(node) &&
+            node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+            node.arguments[0] !== undefined &&
+            ts.isStringLiteralLike(node.arguments[0])
+          ? [node.arguments[0].text]
+          : [];
+  return [...own, ...node.getChildren().flatMap(specifiersIn)];
+};
+
+/** Relative specifiers `file` imports, read from its syntax tree. */
+const relativeImports = (file: string, text: string): readonly string[] =>
+  specifiersIn(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)).filter(
+    (spec) => spec.startsWith("./") || spec.startsWith("../"),
+  );
 
 /** Source files under `dir`, skipping dotdirs and node_modules. */
 const sourceFiles = (dir: string): readonly string[] =>
@@ -352,7 +371,7 @@ const checkImports = (pluginDir: string): readonly string[] => {
   const base = resolve(pluginDir);
   return sourceFiles(pluginDir).flatMap((file) => {
     const text = readText(file) ?? "";
-    return relativeImports(text)
+    return relativeImports(file, text)
       .filter((spec) => relative(base, resolve(dirname(file), spec)).startsWith(".."))
       .map((spec) => `${file}: imports '${spec}', outside the plugin (a plugin installs on its own)`);
   });

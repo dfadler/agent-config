@@ -260,6 +260,21 @@ describe("main against a fixture tree", () => {
       expect(failure()).toContain("imports '../other/x.ts'");
     });
 
+    it("still finds an import after a regex literal containing a quote", () => {
+      put("plugins/demo/a.ts", 'const r = /"/;\nimport "../other/x.ts";\n');
+      expect(failure()).toContain("imports '../other/x.ts'");
+    });
+
+    it("ignores import text inside a regex literal", () => {
+      put("plugins/demo/a.ts", 'const r = /import("..\\/other\\/x.ts")/;\n');
+      expect(check().tag).toBe("ok");
+    });
+
+    it("rejects an import-equals require that leaves the plugin", () => {
+      put("plugins/demo/a.ts", 'import x = require("../other/x.ts");\n');
+      expect(failure()).toContain("imports '../other/x.ts'");
+    });
+
     it("ignores import text inside comments and string literals", () => {
       put(
         "plugins/demo/a.ts",
