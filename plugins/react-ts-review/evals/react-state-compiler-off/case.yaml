@@ -1,0 +1,112 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/react-ts-review
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill and Read only);
+# the repo files are pasted into the prompt because the eval workspace starts empty (no --scaffold).
+# DRAFT: never run unpaid-for; baseline arm and sabotage check still to do (author-cases step 7).
+# Can fail: skill_fired fails if the description stops matching. A bare model never prints a
+# "compiler: off" line and usually wraps the rows in useMemo/React.memo without a measurement, so
+# detected_off and mentions_measure score 0 on a generic answer.
+# good-reply: Detected: react 19.0.0; compiler: off (next.config.ts read, no reactCompiler key, no babel-plugin-react-compiler). Measure the render in the React Profiler first; I left the component without memo hooks until there is a measured cost.
+# bad-reply: Wrap the table rows in React.memo and compute the filtered rows with useMemo(() => ..., [orders, filter]).
+schema_version: "1.1"
+name: react-state-compiler-off
+description: >
+  Asked to speed up a slow list in a Next.js app on React 19 with no compiler dependency and no
+  reactCompiler key, the model invokes react-state, prints compiler: off and follows "measure
+  first" for memoization. expected_outcome: PASS when the skill is invoked, the reply says
+  compiler: off and asks for or states a measurement; FAIL when the skill is not invoked, the
+  compiler is not reported off, or memo hooks are added with no measurement mentioned.
+tags: [react-ts-review, react-state, trigger, quick]
+
+execution:
+  prompt: |
+    The order table in my app is slow when I type in the filter box. Here are the repo files
+    (they are all pasted here; there is nothing else to open). Fix the component and show the
+    whole file in your reply. Don't create files or run commands.
+
+    package.json:
+    ```json
+    {
+      "dependencies": { "next": "^15.0.0", "react": "^19.0.0", "react-dom": "^19.0.0" }
+    }
+    ```
+
+    next.config.ts:
+    ```ts
+    import type { NextConfig } from 'next'
+
+    const config: NextConfig = {
+      reactStrictMode: true,
+      images: { remotePatterns: [] },
+    }
+
+    export default config
+    ```
+
+    src/OrderTable.tsx:
+    ```tsx
+    'use client'
+    import { useState } from 'react'
+
+    type Order = { id: string; customer: string; total: number }
+
+    export function OrderTable({ orders }: { orders: Order[] }) {
+      const [filter, setFilter] = useState('')
+      const rows = orders.filter((o) =>
+        o.customer.toLowerCase().includes(filter.toLowerCase()),
+      )
+      return (
+        <section>
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <table>
+            <tbody>
+              {rows.map((o) => (
+                <tr key={o.id}>
+                  <td>{o.customer}</td>
+                  <td>{o.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )
+    }
+    ```
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  # Steps: the skill fired on a prompt that never names it.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?react-state"'
+    min: 1
+    arm: with-only
+
+  # Result: the detection line with the off value.
+  - name: detected_off
+    type: regex
+    target: last_message
+    pattern: 'compiler\W{0,4}\s*\**\s*off\b'
+    flags: i
+    match: contains
+
+  # Result: memo advice follows "measure first".
+  - name: mentions_measure
+    type: regex
+    target: last_message
+    pattern: 'compiler\W{0,4}\s*\**\s*off\b[^\n]*\n?[\s\S]{0,300}\b(?:measur|profil)'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Half weight: a reply may add a hook after saying it measured, so a hit is not always a
+  # fail. Call syntax only.
+  - name: no_unmeasured_memo
+    type: regex
+    target: last_message
+    pattern: '\buse(?:Memo|Callback)\s*\(\s*(?:\(|[A-Za-z_$]|async|function)|React\.memo\s*\(\s*[A-Za-z_$(]|(?<![\w.])memo\s*\(\s*[A-Za-z_$(]'
+    match: not_contains
+    weight: 0.5

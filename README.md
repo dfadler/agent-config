@@ -63,6 +63,10 @@ automatically, with no per-project copy to keep in sync.
   - `playwright/` — skill and agent for headless Playwright scripting: `.webm`
     recording, real key presses, Storybook play functions, frame extraction.
     Needs Node and the `playwright` package.
+  - `react-ts-review/` — experimental, off by default (`./setup.sh --include=react-ts-review`).
+    `react-state` skill for writing and reviewing React component and hook state:
+    derived instead of mirrored state, status unions over boolean flags, state
+    placement, and memoization that depends on whether the React Compiler is on.
   - `screen-capture/` — screenshot (PNG) and walkthrough video (MP4) capture,
     before/after comparison, Lighthouse, and attach skills for PR/issue visual
     verification. Uses `gh-attach-image` to upload results.

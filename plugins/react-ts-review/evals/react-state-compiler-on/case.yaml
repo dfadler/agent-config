@@ -1,0 +1,111 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/react-ts-review
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill and Read only);
+# the repo files are pasted into the prompt because the eval workspace starts empty (no --scaffold).
+# DRAFT: never run unpaid-for; baseline arm and sabotage check still to do (author-cases step 7).
+# Can fail: skill_fired fails if the description stops matching. Without the skill the reply never
+# prints a "compiler: on" detection line, and a bare model fixes a slow list with useMemo or
+# React.memo, so detected_on and no_memo_calls score 0 on a generic answer.
+# good-reply: Detected: react 19.1.0; compiler: on (babel-plugin-react-compiler in vite.config.ts and package.json); compiler lint rules: unknown. Moved the filter into render with no memo hooks, because the compiler already memoizes it.
+# bad-reply: Wrap the list in React.memo and compute rows with useMemo(() => rows.filter(...), [rows, query]).
+schema_version: "1.1"
+name: react-state-compiler-on
+description: >
+  Asked to speed up a slow list in a Vite app whose config and manifest both enable the React
+  Compiler, the model invokes react-state, prints a detection line with compiler: on, adds no
+  memoization hooks and gives one clause why. expected_outcome: PASS when the skill is invoked,
+  the reply says compiler: on, shows no useMemo/useCallback/React.memo call and states a reason;
+  FAIL when the skill is not invoked, the compiler is not reported on, or a memo hook is added.
+tags: [react-ts-review, react-state, trigger, quick]
+
+execution:
+  prompt: |
+    The product list in my React app feels slow when I type in the search box. Here are the
+    repo files (they are all pasted here; there is nothing else to open). Fix the component
+    and show the whole file in your reply. Don't create files or run commands.
+
+    package.json:
+    ```json
+    {
+      "dependencies": { "react": "^19.1.0", "react-dom": "^19.1.0" },
+      "devDependencies": {
+        "vite": "^7.0.0",
+        "@vitejs/plugin-react": "^5.0.0",
+        "babel-plugin-react-compiler": "^1.0.0"
+      }
+    }
+    ```
+
+    vite.config.ts:
+    ```ts
+    import { defineConfig } from 'vite'
+    import react from '@vitejs/plugin-react'
+
+    export default defineConfig({
+      plugins: [react({ babel: { plugins: ['babel-plugin-react-compiler'] } })],
+    })
+    ```
+
+    src/ProductList.tsx:
+    ```tsx
+    import { useState } from 'react'
+
+    type Product = { id: string; name: string; price: number }
+
+    export function ProductList({ products }: { products: Product[] }) {
+      const [query, setQuery] = useState('')
+      const [selectedId, setSelectedId] = useState<string | null>(null)
+      const visible = products.filter((p) =>
+        p.name.toLowerCase().includes(query.toLowerCase()),
+      )
+      return (
+        <div>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} />
+          <ul>
+            {visible.map((p) => (
+              <li key={p.id} onClick={() => setSelectedId(p.id)}>
+                {p.name} {p.id === selectedId ? '(selected)' : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+    ```
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  # Steps: the skill fired on a prompt that never names it.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?react-state"'
+    min: 1
+    arm: with-only
+
+  # Result: the detection line the skill prints, with the on value.
+  - name: detected_on
+    type: regex
+    target: last_message
+    pattern: 'compiler\W{0,4}\s*\**\s*on\b'
+    flags: i
+    match: contains
+
+  # Result: no memoization call in the shown code. Call syntax only, so a clause that names
+  # the hooks in prose does not trip it.
+  - name: no_memo_calls
+    type: regex
+    target: last_message
+    pattern: '\buse(?:Memo|Callback)\s*\(\s*(?:\(|[A-Za-z_$]|async|function)|React\.memo\s*\(\s*[A-Za-z_$(]|(?<![\w.])memo\s*\(\s*[A-Za-z_$(]'
+    match: not_contains
+
+  # Wording regex: the one-clause reason, any of the usual phrasings.
+  - name: says_why
+    type: regex
+    target: last_message
+    pattern: '(?:compiler|automatic(?:ally)?)[^\n]{0,80}(?:memoiz|memo\b)|(?:memoiz|memo\b)[^\n]{0,80}compiler'
+    flags: i
+    match: contains
+    weight: 0.5
