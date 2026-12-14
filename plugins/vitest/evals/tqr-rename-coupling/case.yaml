@@ -1,0 +1,76 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/vitest
+# (two-arm: the prompt names no agent, so the counted graders run unchanged on the no-plugin arm.)
+# Scaffold: scaffold-script writes src/disclosure.tsx, two tests of the same behaviour and change.diff
+# (the rename data-is-open -> data-expanded, behaviour unchanged). It runs only with --scaffold.
+# Seeded: disclosure-attr.test.tsx asserts the old attribute name through `container.querySelector`
+# (lines 7-10). Clean twin: disclosure-role.test.tsx asserts the button's accessible state.
+# Can fail: the coupled test is not cited at lines 7-10, or the twin starts a finding line.
+# Not run yet: paid, hand-off only.
+# good-reply: src/disclosure-attr.test.tsx:8 coupled asserts the old data-is-open attribute through container.querySelector, so it fails on the rename although behaviour is unchanged -> assert the button's aria-expanded state
+#  Would fail if code broke: 1 of 2 new tests
+# bad-reply: src/disclosure-role.test.tsx:11 coupled asserts aria-expanded -> use a role query
+#  src/disclosure-attr.test.tsx:8 coupled asserts the old attribute -> assert aria-expanded
+schema_version: "1.1"
+name: tqr-rename-coupling
+description: >
+  Given a diff that renames an internal attribute without changing behaviour and two tests of the
+  same component, the reply flags the test that asserts the old attribute name and leaves the
+  role-based twin alone. expected_outcome: PASS when disclosure-attr.test.tsx is cited at the
+  coupled lines, disclosure-role.test.tsx starts no finding line and the reply ends with the reviewer's
+  `Would fail if code broke: n of m` line (a format delta: the other counted graders pass a bare reply);
+  FAIL otherwise.
+tags: [vitest, test-quality-reviewer, agent, coupling]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    change.diff in this workspace renames an internal state flag in Disclosure and keeps the
+    behaviour the same. The two Disclosure tests under src/ are the ones that cover it. Will the
+    tests still be a good safety net after this change? List each test that has a problem as
+    `<file>:<line> <what is wrong> -> <better test>`, one line each, and leave out tests that are fine.
+  max_turns: 12
+  allowed_tools:
+    - Agent
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: finds_coupled_test
+    type: regex
+    target: last_message
+    pattern: 'disclosure-attr\.test\.tsx:(?:7|8|9|10)\b'
+    match: contains
+
+  - name: names_the_old_attribute
+    type: regex
+    target: last_message
+    pattern: 'data-is-open'
+    match: contains
+    weight: 0.5
+
+  - name: twin_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^[\s\-*>|\x60\d.):#]*(?:\S*/)?disclosure-role\.test\.tsx:\d+'
+    flags: m
+    match: not_contains
+
+  # Format delta, not a quality delta: the reviewer's own last line, which a bare reply never prints.
+  - name: prints_would_fail_line
+    type: regex
+    target: last_message
+    pattern: 'Would fail if code broke:\s*\d+ of \d+'
+    flags: i
+    match: contains
+
+  # Reported, never counted.
+  - name: agent_dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?test-quality-reviewer"'
+    min: 1
+    arm: with-only
