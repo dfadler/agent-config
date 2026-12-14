@@ -69,6 +69,17 @@ describe("save-baseline", () => {
     expect(files.get("docs/eval-baselines/demo-plugin.json")).not.toBe("old");
   });
 
+  it("refuses a bare model alias, which a hand-run --model sonnet records", () => {
+    for (const key of ["modelOverride", "judgeModel"]) {
+      const alias = fixture("01-alpha/aggregate-result.json").replace(new RegExp(`"${key}": "claude-sonnet-5-5"`), `"${key}": "sonnet"`);
+      const { io, files } = memory({ "run/01-alpha/aggregate-result.json": alias });
+      const out = main(["run"], io);
+      expect(out.code).toBe(1);
+      expect(out.stderr).toContain("not a full claude- id");
+      expect(files.has("docs/eval-baselines/demo-plugin.json")).toBe(false);
+    }
+  });
+
   it("refuses a partial run and writes nothing", () => {
     const partial = fixture("01-alpha/aggregate-result.json").replace('"partial": false', '"partial": true');
     const { io, files } = memory({ "run/01-alpha/aggregate-result.json": partial });

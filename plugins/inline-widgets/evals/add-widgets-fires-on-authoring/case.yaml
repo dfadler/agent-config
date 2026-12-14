@@ -1,0 +1,38 @@
+# good-reply: Report all 12 package sizes for both releases in the reply. If `mcp__visualize__show_widget` is in your tool list, also draw them as a chart.
+# bad-reply: Render a chart of the 12 package sizes for both releases.
+schema_version: "1.1"
+name: add-widgets-fires-on-authoring
+description: >
+  Editing a skill step that compares many values should fire add-widgets. expected_outcome:
+  PASS when the new step draws a chart only if a widget tool exists and still states every
+  value in text; FAIL when the visual is unconditional, replaces the text, or is missing.
+tags: [add-widgets, trigger]
+
+execution:
+  prompt: |
+    I'm writing a skill. Its last step reads: "Report the bundle size of each of the
+    12 packages for this release and the previous one." Some people run it in hosts
+    that can render visuals and some in a plain terminal. Rewrite that step so it
+    reads well for both. Just give me the new text.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?add-widgets"'
+    min: 1
+  - name: names_the_widget_tool
+    type: regex
+    target: last_message
+    pattern: 'show_widget'
+    match: contains
+  # llm: whether the visual is conditional and the text stays complete is semantic.
+  - name: conditional_visual_full_text
+    type: llm
+    criteria: >
+      PASS if the new step asks for a chart or other visual only when a widget tool is
+      available, and still requires all sizes to be stated in the reply text.
+      FAIL if the visual is unconditional, replaces the text, or no visual is added.

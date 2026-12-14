@@ -539,9 +539,6 @@ _add_worktree_core_fixture() {
   mkdir -p "$FAKE_REPO/plugins/scratch-guard/.claude-plugin"
   printf '{"name":"scratch-guard","version":"0.1.0","description":"fixture"}\n' \
     >"$FAKE_REPO/plugins/scratch-guard/.claude-plugin/plugin.json"
-  mkdir -p "$FAKE_REPO/plugins/read-guard/.claude-plugin"
-  printf '{"name":"read-guard","version":"0.1.0","description":"fixture"}\n' \
-    >"$FAKE_REPO/plugins/read-guard/.claude-plugin/plugin.json"
   mkdir -p "$FAKE_REPO/plugins/gh-publish-guide/.claude-plugin"
   printf '{"name":"gh-publish-guide","version":"0.1.0","description":"fixture"}\n' \
     >"$FAKE_REPO/plugins/gh-publish-guide/.claude-plugin/plugin.json"
@@ -710,7 +707,7 @@ assert 'foreign-stop' in cmds, cmds
 
 @test "hook registration: hooks are registered in exec form (command node + args), not shell form" {
   _add_worktree_core_fixture
-  run_setup_with --skip=scratch-guard,read-guard,gh-publish-guide
+  run_setup_with --skip=scratch-guard,gh-publish-guide
   assert_success
   run python3 -c "
 import json
@@ -732,7 +729,7 @@ json.dump({"hooks": {"PreToolUse": [{"matcher": "Edit|Write", "hooks": [
   {"type": "command", "command": "foreign-before"},
   {"type": "command", "command": sys.argv[2], "timeout": 7}]}]}}, open(sys.argv[1], "w"))
 PY
-  run_setup_with --skip=scratch-guard,read-guard,gh-publish-guide
+  run_setup_with --skip=scratch-guard,gh-publish-guide
   assert_success
   assert_output_contains "Migrated PreToolUse hook to exec form"
   run python3 -c "
@@ -749,7 +746,7 @@ assert len(hooks) == 2, hooks
 "
   [ "$status" -eq 0 ]
   before="$(cat "$HOME/.claude/settings.json")"
-  run_setup_with --skip=scratch-guard,read-guard,gh-publish-guide
+  run_setup_with --skip=scratch-guard,gh-publish-guide
   assert_success
   [ "$(cat "$HOME/.claude/settings.json")" = "$before" ]
 }
@@ -764,7 +761,7 @@ json.dump({"hooks": {"PreToolUse": [{"matcher": "Edit|Write", "hooks": [
   {"type": "command", "command": 'node "%s"' % p},
   {"type": "command", "command": "node", "args": [p]}]}]}}, open(sys.argv[1], "w"))
 PY
-  run_setup_with --skip=worktree-core,scratch-guard,read-guard,gh-publish-guide
+  run_setup_with --skip=worktree-core,scratch-guard,gh-publish-guide
   assert_success
   run python3 -c "
 import json
@@ -879,4 +876,108 @@ assert 'PreToolUse' not in d.get('hooks', {}), d
   assert_success
   refute_file_has "three.md" "$HOME/.claude/CLAUDE.md"
   [ ! -e "$HOME/.claude/agent-config.conventions" ]
+}
+
+# --- ~/.claude/agent-config.json (per-feature overrides) -------------------
+
+# The reader is Node; the fake repo gets the real one.
+install_features_reader() {
+  mkdir -p "$FAKE_REPO/scripts/ts"
+  cp "$REPO_ROOT/scripts/ts/features.ts" "$FAKE_REPO/scripts/ts/features.ts"
+  cp -R "$REPO_ROOT/scripts/ts/lib" "$FAKE_REPO/scripts/ts/lib"
+}
+
+write_features() {
+  mkdir -p "$HOME/.claude"
+  printf '%s\n' "$1" >"$HOME/.claude/agent-config.json"
+}
+
+@test "no agent-config.json: --list-features shows everything on and needs no Node" {
+  run_setup_with --list-features
+  assert_success
+  assert_output_contains "demo  on"
+  assert_output_contains "demo-plugin  on"
+  assert_output_contains "three  off"
+  refute_file_has "agent-config.json" <(echo "$output")
+}
+
+@test "agent-config.json turns off one plugin and one command, the rest stays linked" {
+  install_features_reader
+  write_features '{"features":{"plugin/demo-plugin":false,"command/demo":false}}'
+  run_setup_with --no-companions
+  assert_success
+  assert_output_contains "Skipping plugin (agent-config.json): demo-plugin"
+  [ ! -e "$HOME/.claude/skills/demo-plugin" ]
+  [ ! -e "$HOME/.claude/commands/demo.md" ]
+  grep -qF "@$FAKE_REPO/claude/conventions/one.md" "$HOME/.claude/CLAUDE.md"
+}
+
+@test "agent-config.json: --list-features and --plan reflect it" {
+  install_features_reader
+  write_features '{"features":{"plugin/demo-plugin":false,"convention/three":true,"convention/two":false}}'
+  run_setup_with --list-features
+  assert_success
+  assert_output_contains "demo-plugin  off (agent-config.json)"
+  assert_output_contains "three  on"
+  assert_output_contains "two  off"
+  run_setup_with --plan
+  assert_success
+  assert_output_contains "skip-plugin"
+  assert_output_contains "conventions/three.md"
+  refute_file_has "conventions/two.md" <(echo "$output")
+}
+
+@test "agent-config.json convention entries coexist with the saved conventions file" {
+  install_features_reader
+  mkdir -p "$HOME/.claude"
+  echo "three.md" >"$HOME/.claude/agent-config.conventions"
+  write_features '{"features":{"convention/one":false}}'
+  run_setup_with --no-companions
+  assert_success
+  grep -qF "conventions/three.md" "$HOME/.claude/CLAUDE.md"
+  refute_file_has "conventions/one.md" "$HOME/.claude/CLAUDE.md"
+}
+
+@test "a flag wins over agent-config.json" {
+  install_features_reader
+  write_features '{"features":{"plugin/demo-plugin":false,"convention/three":false}}'
+  run_setup_with --no-companions --include=three,demo-plugin,demo
+  assert_success
+  [ -L "$HOME/.claude/skills/demo-plugin" ]
+  grep -qF "conventions/three.md" "$HOME/.claude/CLAUDE.md"
+}
+
+@test "an unknown id in agent-config.json exits non-zero and links nothing" {
+  install_features_reader
+  write_features '{"features":{"plugin/not-real":false}}'
+  run_setup_with --no-companions
+  [ "$status" -ne 0 ]
+  assert_output_contains "plugin/not-real: no such plugin"
+  [ ! -e "$HOME/.claude/skills" ]
+}
+
+@test "doctor reports a feature agent-config.json turned off that is still linked" {
+  install_features_reader
+  run_setup_with --no-companions
+  assert_success
+  [ -L "$HOME/.claude/skills/demo-plugin" ]
+  write_features '{"features":{"plugin/demo-plugin":false}}'
+  run bash "$FAKE_REPO/scripts/check-companions.sh"
+  assert_output_contains "would unlink these"
+  assert_output_contains "demo-plugin"
+  run_setup_with --no-companions
+  run bash "$FAKE_REPO/scripts/check-companions.sh"
+  assert_output_contains "agent-config.json matches what is linked"
+}
+
+@test "doctor reports a convention agent-config.json turned off that is still included" {
+  install_features_reader
+  run_setup_with --no-companions
+  assert_success
+  write_features '{"features":{"convention/one":false}}'
+  run bash "$FAKE_REPO/scripts/check-companions.sh"
+  assert_output_contains "managed block"
+  run_setup_with --no-companions
+  run bash "$FAKE_REPO/scripts/check-companions.sh"
+  assert_output_contains "agent-config.json matches what is linked"
 }

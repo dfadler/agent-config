@@ -163,7 +163,8 @@ jobs:
             exit 7
           fi
           node scripts/ts/check-plugin-eval.ts \
-            --cli-exit "$cli" --threshold 1 --delta-floor 0.14 "${files[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+            --cli-exit "$cli" --threshold 1 --delta-floor 0.14 \
+            --baseline "docs/eval-baselines/$PLUGIN.json" "${files[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
           rc="${PIPESTATUS[0]}"
           if [ "$rc" -eq 7 ]; then
             echo "::error::Eval run was inconclusive (not a regression); see the result summary"

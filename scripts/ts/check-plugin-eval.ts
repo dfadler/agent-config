@@ -1,7 +1,7 @@
 // Plugin-eval result checker (#583), called by the plugin-evals workflow after
 // `claude plugin eval`. Decision record: docs/plugin-eval-ci.md (#436).
 //
-//   check-plugin-eval.ts --cli-exit N --threshold T [--delta-floor F] aggregate-result.json...
+//   check-plugin-eval.ts --cli-exit N --threshold T [--delta-floor F] [--baseline FILE] aggregate-result.json...
 //
 // Exit codes: 0 pass, 1 regression (valid run, CLI exit non-zero against the
 // threshold), 7 inconclusive (invalid run, so not a regression), 2 usage.
@@ -34,7 +34,7 @@ import { describeThrown } from "./lib/thrown.ts";
  */
 export const MIN_GATE_CASES = 16;
 
-const USAGE = `Usage: check-plugin-eval.ts [-h|--help] --cli-exit N --threshold T [--delta-floor F] RESULT.json...
+const USAGE = `Usage: check-plugin-eval.ts [-h|--help] --cli-exit N --threshold T [--delta-floor F] [--baseline FILE] RESULT.json...
 
 Decide pass / regression / inconclusive for a \`claude plugin eval\` run. The
 run-evals wrapper writes one result file per case, so pass every file of the
@@ -49,6 +49,10 @@ gates only its own cases.
                    verdicts come from diagnose() and only warn. all-runs-pass
                    (share of cases whose with-plugin runs all scored 1) is
                    reported alongside the mean score.
+  --baseline FILE  The plugin's committed docs/eval-baselines/<plugin>.json. Warns
+                   (never fails) when a result's model or judge model differs from
+                   it: the baseline and the delta floor need recalibrating. A
+                   missing or unreadable FILE is skipped.
   RESULT.json...   The run's aggregate-result.json files, one or more.
 
 Inconclusive (exit 7, not a regression): CLI exit 2, \`partial: true\`, any
@@ -149,6 +153,45 @@ const ungatedNotes = (doc: Record<string, unknown>): string =>
     )
     .join("");
 
+/** Warn when a result was run on a different model or judge model than the committed baseline. */
+const driftWarnings = (
+  docs: readonly { readonly doc: Record<string, unknown> }[],
+  baseline: unknown,
+): string => {
+  if (!isRecord(baseline)) return "";
+  const seen = (suiteKey: string): Set<string> =>
+    new Set(
+      docs.flatMap((d) => {
+        const v = isRecord(d.doc["suite"]) ? d.doc["suite"][suiteKey] : undefined;
+        return typeof v === "string" ? [v] : [];
+      }),
+    );
+  return (
+    [
+      ["model", "modelOverride"],
+      ["judgeModel", "judgeModel"],
+    ] as const
+  )
+    .flatMap(([key, suiteKey]) => {
+      const was = baseline[key];
+      const now = [...seen(suiteKey)];
+      return typeof was === "string" && now.some((m) => m !== was)
+        ? [
+            `warning: ${key} drifted: this run used ${now.join(", ")}, the committed baseline was recorded with ${was}. Recalibrate the baseline and the delta floor (save-baseline.ts).\n`,
+          ]
+        : [];
+    })
+    .join("");
+};
+
+const safeParse = (t: string): unknown => {
+  try {
+    return JSON.parse(t);
+  } catch {
+    return undefined;
+  }
+};
+
 const inconclusive = (why: string): Result<CliError, never> =>
   err(cliError(EXIT_PARTIAL, `inconclusive: ${why}`));
 
@@ -180,6 +223,7 @@ const decide = (
   threshold: string,
   floor: number | undefined,
   inputs: readonly Input[],
+  baseline: unknown,
 ): Result<CliError, string> => {
   if (cliExit === 2) return inconclusive("eval CLI exited 2 (invalid run)");
   // Name the file only when there is more than one to tell apart.
@@ -222,6 +266,7 @@ const decide = (
     verdictWarnings(diagnosis).join("") +
     (gate.warn ?? "") +
     docs.map((d) => ungatedNotes(d.doc)).join("") +
+    driftWarnings(docs, baseline) +
     reliabilityLine(pooled);
   if (gate.breach !== undefined) {
     return err(cliError(EXIT_FAILURE, `${warns}regression: ${gate.breach}`));
@@ -252,6 +297,7 @@ export const main: Main = (argv, _env, io) =>
           { name: "cli-exit", valued: true },
           { name: "threshold", valued: true },
           { name: "delta-floor", valued: true },
+          { name: "baseline", valued: true },
         ],
         minPositionals: 1,
       },
@@ -294,6 +340,10 @@ export const main: Main = (argv, _env, io) =>
               ),
             ),
           }));
+          const bp = p.flags["baseline"];
+          const bt = typeof bp === "string" ? io.readFile(bp) : undefined;
+          // Advisory only: a missing or unparseable baseline never changes the verdict.
+          const baseline: unknown = bt?.tag === "ok" ? safeParse(bt.value) : undefined;
           const failed = reads.flatMap((r) =>
             r.doc.tag === "err" ? [`${r.path}: ${r.doc.error.message}`] : [],
           );
@@ -304,6 +354,7 @@ export const main: Main = (argv, _env, io) =>
                 threshold,
                 floor,
                 reads.flatMap((r) => (r.doc.tag === "ok" ? [r.doc.value] : [])),
+                baseline,
               );
         }),
       );

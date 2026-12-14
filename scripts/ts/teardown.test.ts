@@ -217,6 +217,14 @@ describe("symlinks", () => {
     expect(isLink(claude("commands/demo.md"))).toBe(false);
   });
 
+  it("removes the saved opt-in plugins file with the plugin links", () => {
+    installLinks();
+    write(claude("agent-config.plugins"), "read-guard\n");
+    run();
+    expect(existsSync(claude("agent-config.plugins"))).toBe(false);
+    expect(lines).toContain(`Removed ${claude("agent-config.plugins")}`);
+  });
+
   it("is idempotent: a second run reports nothing but Done.", () => {
     installLinks();
     write(claude("CLAUDE.personal.md"), "personal\n");

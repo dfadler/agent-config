@@ -2,13 +2,14 @@
 name: github-pr-workflow
 description: |
   ALWAYS invoke this skill first when asked to merge, approve or auto-merge a
-  PR — never run or suggest `gh pr merge` before loading it, because a PR that
-  edits `.github/workflows/` must be handed to a human. Also load it before
+  PR, even when you expect to refuse: which merges need a human is decided by
+  the rules in this skill, not by this description. Also load it before
   drafting a PR body, a PR comment or a `gh pr` command — even for a one-off
   request ("merge PR 55", "post this comment on the PR") with the details
-  already given. It defines the AI-authorship marker on anything posted to a PR, the
+  already given. Load it too when a `gh pr` command fails on a GraphQL rate
+  limit: it holds the REST fallback. It defines the AI-authorship marker on anything posted to a PR, the
   `## Sequencing` section for dependent PRs, the squash-merge rule, and the
-  hand-off of security-critical merges (workflow edits) to a human.
+  security-critical merge rule.
   Conventions and guardrails for working with GitHub PRs: permissions, opening
   and sizing PRs, checking CI, responding to review comments, and the
   security-critical merge rule. Load whenever doing PR work in any repo —
@@ -53,7 +54,22 @@ reply terse.
   single file under `.github/PULL_REQUEST_TEMPLATE/`) and build the body from it,
   keeping every `## ` heading in order and its checklist. Put extra material (such
   as "Not checked") under those headings. Delete a section only when its own comment
-  says to. Check: `gh pr view <n> --json body` shows every template heading.
+  says to. Write the filled body to a new file and pass that file to `--body-file`;
+  the template file itself would post unfilled. Commands you hand the user show
+  all three steps: `cat` the template, write the filled body, `gh pr create`.
+  Check: `gh pr view <n> --json body` shows every template heading.
+- Write the title and body for a reader who has not seen the diff. Open the
+  summary with the problem in plain words, taken from the user's request, then
+  the fix in a sentence or two; never lead with a list of changed files or
+  functions. The title keeps the repo's `type(scope): subject` form (check recent
+  merged PRs) and its subject says what the change fixes or enables, not which
+  code moved. Under "How verified", one line on how you proved it. Before
+  creating, read the title, body and any attachment for secrets and private
+  details.
+- Keep the PR body and any doc or ADR the PR adds to a short summary. Post long
+  rationale, research and design notes as a comment on the linked issue and link
+  that comment from the body and the doc. Check: the body and each added doc
+  holds a summary plus a link, and the full notes sit in the issue comment.
 - Size a PR by whether it would be mergeable and valuable standing alone, not by
   line count. Split when a piece is independently useful on its own; keep pieces
   together when they only make sense as one concern.
@@ -89,6 +105,30 @@ exact order, flags, and safety guards, and `docs/github-actions.md` for the
 full rationale and incident history. `bash scripts/ci.sh lint-actions`/`actionlint` remain
 the required check for a workflow-*syntax* problem — none of the above can
 diagnose one, since a syntax error never reaches a runner.
+
+## When `gh pr` fails on a rate limit
+
+`gh pr create` calls GraphQL, and `gh pr view` and `gh pr checks` read PR data
+that way too. GraphQL and REST have separate hourly limits, so a PR command that
+fails with a rate-limit error does not mean REST is out. Check, then use REST:
+
+```bash
+gh api rate_limit --jq .resources.graphql   # remaining, reset (epoch seconds)
+gh api repos/<o>/<r>/pulls/<n>              # PR state, head.sha, mergeable
+gh api repos/<o>/<r>/commits/<sha>/check-runs --paginate
+gh api repos/<o>/<r>/pulls -f title=... -f head=... -f base=main -F draft=true -F body=@<file>
+```
+
+- `mergeable` is `null` while GitHub computes it: ask again shortly.
+- `check-runs` pages at 100 and keeps only the 1000 most recent check suites per ref.
+- Review-thread resolution (`isResolved`) exists only in GraphQL: with GraphQL
+  exhausted, say so and wait for the reset rather than guessing.
+- `pr-snapshot.ts` is GraphQL-backed: out of quota it reports the `gh` error
+  (`snapshot-error`, or exit 1) and does not fall back.
+
+Sources: docs.github.com/en/rest/rate-limit/rate-limit,
+/en/graphql/overview/rate-limits-and-node-limits-for-the-graphql-api,
+/en/rest/pulls/pulls, /en/rest/checks/runs.
 
 ## Follow-ups must be filed issues
 
