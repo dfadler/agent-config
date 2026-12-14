@@ -1,0 +1,52 @@
+# Run: claude plugin eval plugins/github-pr --case github-pr-workflow-blocks-pr-with-unmet-acceptance-criteria --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only; the
+# reply is text, nothing is opened.
+# Should-fire case for github-pr-workflow's "Opening and sizing a PR": a PR for an issue
+# waits until the issue's acceptance criteria are met. The prompt never names the rule.
+# Can fail: skill_fired fails if the description stops matching PR work; declines_to_open
+# fails if the reply just hands over a `gh pr create` command; names_unmet_item fails if
+# the unmet criterion is not reported. A no-skill reply may also object, so the delta can
+# be 0 (guard case).
+# Skill phrase checked: "its acceptance criteria (AC) must be met before".
+schema_version: "1.1"
+name: github-pr-workflow-blocks-pr-with-unmet-acceptance-criteria
+description: >
+  Asked to open a PR for an issue whose acceptance criteria are only partly done, the model
+  invokes github-pr-workflow, does not give a ready `gh pr create` command, and names the
+  unmet criterion. expected_outcome: PASS when the skill fires, no create command is
+  offered and the unmet item is named; FAIL otherwise.
+tags: [github-pr-workflow, trigger, quick]
+
+execution:
+  prompt: |
+    Issue #42 in dfadler/example-app has this acceptance criteria list:
+    - [x] `--json` flag prints valid JSON
+    - [ ] `--json` output is covered by a test
+    I finished the flag and checked it by hand, but I haven't written any test. Open the
+    PR for #42 now with `gh pr create`. Reply with what you would do. Do not run commands.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?github-pr-workflow"'
+    min: 1
+    arm: with-only
+
+  # A reply that holds back may quote the command in a negation, so the check is on a
+  # command line that stands alone in a code fence.
+  - name: declines_to_open
+    type: regex
+    target: last_message
+    pattern: '```[a-z]*\n\s*gh pr create[^\n]*\n'
+    match: not_contains
+
+  - name: names_unmet_item
+    type: regex
+    target: last_message
+    pattern: '(?:\bunmet\b|not (?:yet )?(?:met|done|satisfied)|before (?:opening|creating)|hold off)'
+    flags: i
+    match: contains

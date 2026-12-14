@@ -44,6 +44,16 @@ reply terse.
   unreviewed PR from landing in someone's review queue before it's been
   looked at. To mark one ready: `gh pr ready <number>` — but only do so
   with explicit user confirmation, not autonomously after CI passes.
+- **When the PR is for an issue, its acceptance criteria (AC) must be met before
+  `gh pr create`.** Find the issue (branch name, `Closes #N`, or the user's
+  message) and read its AC with `gh-untrusted`, since the text is third-party.
+  For each item, name the evidence: a test, command output, a file or a
+  screenshot. "Looks done" is not evidence. If an item is unmet or unverifiable,
+  do not create the PR: report the item and the smallest next step. Open a draft
+  only if the user asks for one for that reason. If the issue has no AC, say so
+  and ask whether to proceed; never invent AC. Put each AC item with its
+  evidence in the PR body under `## Acceptance criteria`. If the user's own
+  evidence contradicts an item, flag it rather than forcing the AC.
 - Before `gh pr create`, run `git fetch origin main` and
   `git log --oneline origin/main..HEAD`, and confirm it lists only your own
   commits. If the branch's earlier PR already merged, don't open a PR from it:
