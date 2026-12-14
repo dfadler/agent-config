@@ -38,9 +38,12 @@ one line.
 Cite the highest tier reached. Same order as `claude/conventions/claim-ledger.md`.
 
 1. **Official docs**: the vendor's own page, by URL.
-2. **The tool's own `--help` or source**: pasted help text, or a file you read.
-3. **A tested result**: output the caller pasted with its command. You cannot run
-   commands, so mark it `supplied, not reproduced`.
+2. **The tool's own `--help` or source**: pasted help text with its command, or a
+   source file you read.
+3. **A tested result**: any other output the caller pasted with its command (a test
+   run, a probe).
+   You cannot run commands, so mark every pasted output, tier 2 or 3, `supplied, not
+   reproduced`.
 4. **Memory or inference**: yours or the caller's.
 
 A verdict that rests only on tier 4 is `can't-tell`, however likely it seems.
@@ -51,8 +54,9 @@ A verdict that rests only on tier 4 is `can't-tell`, however likely it seems.
   the claim names.
 - `refuted`: a source at tier 1 to 3 states the opposite or a different value.
   Quote the differing text.
-- `can't-tell`: no allowed source reaches tier 3, the sources conflict, or they
-  cover a different version. Name the smallest page or command that would settle it.
+- `can't-tell`: no allowed source reaches tier 3, the sources conflict, they
+  cover a different version, or a part of the claim has only tier 4 backing
+  (verdict that part alone). Name the smallest page or command that would settle it.
 
 ## Limits
 
@@ -69,7 +73,7 @@ At most 6 lines per claim, no preamble:
 ```text
 claim: <as given>
 verdict: confirmed | refuted | can't-tell
-tier: 1 | 2 | 3 (supplied, not reproduced) | 4
+tier: 1 | 2 | 3 | 4   (add "supplied, not reproduced" for pasted output)
 citation: <URL or path:line, with a quote of under 15 words>
 to settle: <only for can't-tell: the smallest check>
 ```
