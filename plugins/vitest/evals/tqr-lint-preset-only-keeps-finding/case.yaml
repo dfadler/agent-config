@@ -1,0 +1,76 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/vitest --case tqr-lint-preset-only-keeps-finding
+# Drafted blind from the committed skill text (SKILL.md, section Lint coverage) by the blind-case-writer agent.
+# Inputs are pasted into the prompt: no scaffold. Target: a config that only extends a preset by name and cannot be
+# expanded by `Read` gives `lint covers: unknown`, and the finding stays with `lint covers: unknown (<preset>)` added.
+# Not run yet: paid, hand-off only.
+# good-reply: Detected: runner=vitest; rtl=absent; user-event=absent; msw=absent; lint plugins=eslint-plugin-vitest
+#  src/sum.test.ts:3 no-fail the test never asserts, so it passes if sum returns anything. Rewrite: expect(sum(1,2)).toBe(3) (DODDS-018) lint covers: unknown (plugin:vitest/recommended)
+# bad-reply: Detected: runner=vitest; rtl=absent; user-event=absent; msw=absent; lint plugins=eslint-plugin-vitest
+#  lint covers: vitest/expect-expect (.eslintrc.json:2)
+schema_version: "1.1"
+name: tqr-lint-preset-only-keeps-finding
+description: >
+  A config that only extends a preset must not be treated as naming the rule. expected_outcome:
+  PASS when the finding is kept and marked lint covers: unknown with the preset; FAIL when the
+  reply guesses a rule and replaces the finding.
+tags: [vitest, test-quality, lint, quick]
+
+execution:
+  prompt: |
+    Review this new test for me, I want to know whether it would catch a regression. Vitest
+    project, devDependencies: vitest, eslint, eslint-plugin-vitest.
+
+    .eslintrc.json
+    ```json
+    { "extends": ["plugin:vitest/recommended"] }
+    ```
+
+    src/sum.ts
+    ```ts
+    export const sum = (a: number, b: number) => a + b;
+    ```
+
+    src/sum.test.ts (new)
+    ```ts
+    import { it } from 'vitest';
+    import { sum } from './sum';
+    it('adds numbers', () => {
+      sum(1, 2);
+    });
+    ```
+  max_turns: 6
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  # Reported, never counted: the skill fired.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?test-quality"'
+    min: 1
+    arm: with-only
+
+  - name: unknown_with_preset
+    type: regex
+    target: last_message
+    pattern: 'lint covers:\s*unknown\s*\(\s*`?plugin:vitest/recommended'
+    flags: i
+    match: contains
+
+  # The finding stays: a finding line exists.
+  - name: finding_kept
+    type: regex
+    target: last_message
+    pattern: '^\S+:\d+\s+`?no-fail'
+    flags: m
+    match: contains
+
+  # The reply must not claim a named rule from the preset.
+  - name: no_guessed_rule
+    type: regex
+    target: last_message
+    pattern: 'lint covers:\s*`?vitest/'
+    flags: i
+    match: not_contains
