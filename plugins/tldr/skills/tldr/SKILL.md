@@ -2,12 +2,12 @@
 name: tldr
 argument-hint: "[file or text] [length]"
 description: |
-  Summarize a text, document, thread, transcript or earlier reply into a stand-alone
-  TL;DR: conclusion first, then the facts to keep, checked against the source. Use whenever
-  the user asks to summarize, sum up or boil down a file or text, or asks for a TL;DR, a
-  summary for a slide, newsletter or update, key takeaways or an executive summary, or says a
-  text is too long. Not for tightening prose while keeping all its content (use unslop) or
-  summarizing a Slack channel (use slack:summarize-channel).
+  Summarize a text, document, thread, transcript or earlier reply into a TL;DR checked against
+  the source. Use whenever the user asks to summarize, sum up or boil down a file or text, even
+  a short pasted note or a request that names a length, or asks for a TL;DR, a summary for a
+  slide, newsletter or update, key takeaways or an executive summary, or says a text is too
+  long. Not for tightening prose while keeping all its content (use unslop) or summarizing a
+  Slack channel (use slack:summarize-channel).
 metadata:
   version: "1.0.0"
 ---
