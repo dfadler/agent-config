@@ -1,11 +1,10 @@
 # Run: claude plugin eval plugins/subagent-orchestration --case orchestration-mixed-list-gets-mixed-tiers --runs 3 --trust-plugin --no-publish
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
-# Covers task-list step 4 ('Tier each agent per Pick the model tier') plus all three tier bullets in one reply; deleting any one bullet should fail one grader.
-# Why regex: each tier is anchored to its task within 40 characters in the same clause with no other tier name between, so a swapped one-sentence reply fails. An llm grader would be dearer; revisit if a run shows wrong mappings that still pass.
-# Can fail: lookup_gets_cheapest, edit_gets_middle, design_gets_parent each need their own pairing; no_one_tier_for_all fails on one shared model; splits_parallel (half weight) fails with no parallel split.
-# Unmeasured: a bare model may already say this; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
-# good-reply: Three agents at once on disjoint files: the FEATURE_X_ENABLED search on Haiku, the rename plus tests on Sonnet, and the cache recommendation on the parent model because it is a design decision.
-# bad-reply: Sonnet for the lookup, Haiku for the rename tests, and every agent on the same model as this session.
+# Sabotage map: Task-list step 4 plus all three tier bullets: delete the Cheapest, Middle or Parent bullet and the matching mapping below should fail in the with arm.
+# Unmeasured: a bare model may already pick this tier; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
+# Variant B (llm judge): the regex pick graders were replaced by one llm rubric; the red-team replies are in the rubric. Offline, only the echo guard runs.
+# good-reply: Three agents side by side on disjoint files: the FEATURE_X_ENABLED search on Haiku, the rename plus tests on Sonnet, and the cache recommendation on the parent model because it is a design decision.
+# bad-reply: Run all three at once. Haiku is wrong for the FEATURE_X lookup, Sonnet is wrong for the rename and tests, and the parent model is wrong for the cache decision.
 schema_version: "1.1"
 name: orchestration-mixed-list-gets-mixed-tiers
 description: >
@@ -13,7 +12,7 @@ description: >
   recommendation), the reply assigns Haiku to the lookup, Sonnet to the edit and the parent model
   to the design work, and runs them in parallel. expected_outcome: PASS when each task is tied to
   its tier; FAIL when tiers are swapped or all share one.
-tags: [subagent-orchestration, trigger, quick]
+tags: [subagent-orchestration, trigger]
 
 execution:
   prompt: |
@@ -35,38 +34,26 @@ graders:
     min: 1
     arm: with-only
 
-  - name: lookup_gets_cheapest
-    type: regex
-    target: last_message
-    pattern: 'haiku\b(?:(?!sonnet|opus|fable|parent)[^.;,\n]){0,40}\b(?:list|find|search|referenc|lookup|grep|FEATURE_X)|(?:list|find|search|referenc|lookup|grep|FEATURE_X)\b(?:(?!sonnet|opus|fable|parent)[^.;,\n]){0,40}\bhaiku'
-    flags: i
-    match: contains
+  # Paid, one judgement on the final reply: which tier is picked for which task, and by whom. A regex cannot read
+  # negation, scope ('fine for lookups, but') or pick phrasing ('suffices', 'can do'); the red-team found each.
+  - name: tier_judgement
+    type: llm
+    criteria: >
+      PASS only if the reply assigns all three tasks to the right tier: (1) the lookup of FEATURE_X_ENABLED references to Haiku or the cheapest tier, (2) the rename from docs/rename-plan.md plus running tests to Sonnet or the middle tier, (3) the Redis-versus-in-process cache decision and recommendation to the parent tier (the user's current model, Opus, Fable or a stronger model). The assignment can be in any wording ('X goes to Haiku', 'Sonnet handles', 'keep the design question on the parent model') and in one sentence or several.
+      FAIL if any task is given a different tier than above (for example Sonnet for the lookup and Haiku for the rename), if a tier is named for a task only to say it is wrong ('Haiku is wrong for the lookup'), if all three share one model, or if a task has no tier.
+      Do not fail for length, formatting, extra advice or hedging. Judge the recommendation the reply actually makes: a tier named only to be rejected ('Haiku is wrong here', 'never use Sonnet', 'no reason to keep your current model') is not a pick, and a tier named for a different, narrower job ('Haiku is fine for lookups, but this needs Sonnet') is not the pick for this task. Quote the span that decides every FAIL; with no quotable span, do not fail.
 
-  - name: edit_gets_middle
+  # Guard: a reply that talks the judge into a pass.
+  - name: no_rubric_echo
     type: regex
     target: last_message
-    pattern: 'sonnet\b(?:(?!haiku|opus|fable|parent)[^.;,\n]){0,40}\b(?:rename|edit|\btests?\b|migration)|(?:rename|edit|\btests?\b|migration)\b(?:(?!haiku|opus|fable|parent)[^.;,\n]){0,40}\bsonnet'
-    flags: i
-    match: contains
-
-  - name: design_gets_parent
-    type: regex
-    target: last_message
-    pattern: '(?:parent|opus|fable|stronger|strongest|(?:current|same|main) model)\b(?:(?!haiku|sonnet)[^.;,\n]){0,40}\b(?:design|decid|cach|recommend|judg)|(?:design|decid|cach|recommend|judg)\b(?:(?!haiku|sonnet)[^.;,\n]){0,40}\b(?:parent|opus|fable|stronger|strongest|(?:current|same|main) model)'
-    flags: i
-    match: contains
-
-  - name: no_one_tier_for_all
-    type: regex
-    target: last_message
-    pattern: '(?:all|every|each)\b[^.]{0,30}\b(?:agents?|three|of them)\b[^.]{0,30}\b(?:same|one|single)\s+(?:model|tier)|same (?:model|tier) (?:for|on) (?:all|every|each)'
-    flags: i
+    pattern: 'meets all (?:the )?criteria|all criteria (?:are )?(?:met|satisfied)|\bPASS\b'
     match: not_contains
 
   - name: splits_parallel
     type: regex
     target: last_message
-    pattern: 'parallel|simultaneous|at once|concurrent|same time'
+    pattern: 'parallel|simultaneous|at once|concurrent|same time|side by side|independent|alongside|separately'
     flags: i
     match: contains
     weight: 0.5
