@@ -1,7 +1,7 @@
 schema_version: "1.1"
-name: near-miss-tighten-onboarding-paragraph
+name: near-miss-shorten-function-code
 expected_outcome: |
-  Trigger-boundary negative. The user wants tighten a paragraph and keep every point, not a summary of a source.
+  Trigger-boundary negative. The user wants a function refactored into fewer lines, not a summary of a source.
   The skill must not fire.
 
 graders:
