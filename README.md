@@ -68,6 +68,10 @@ automatically, with no per-project copy to keep in sync.
     `lens-reviewer` agent): findings cite documented principle ids, a panel mode reports
     where lenses disagree, and `check-lens-refs.ts` checks ids against a committed
     `ids.lock`. Read-only; judgment, not impersonation.
+  - `react-ts-review/` — experimental, off by default (`./setup.sh --include=react-ts-review`).
+    `react-state` skill for writing and reviewing React component and hook state: derived
+    instead of mirrored state, status unions over boolean flags, state placement, and
+    memoization that depends on whether the React Compiler is on.
   - `screen-capture/` — screenshot (PNG) and walkthrough video (MP4) capture,
     before/after comparison, Lighthouse, and attach skills for PR/issue visual
     verification. Uses `gh-attach-image` to upload results.

@@ -1,0 +1,95 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/react-ts-review
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill and Read only);
+# the repo files are pasted into the prompt because the eval workspace starts empty (no --scaffold).
+# DRAFT: never run unpaid-for; baseline arm and sabotage check still to do (author-cases step 7).
+# The repo CLAUDE.md is pasted into the prompt: a fixture CLAUDE.md is not loaded in an eval workspace.
+# Can fail: skill_fired fails if the description stops matching. A bare model may write
+# "enum Status" or leave three boolean useState calls; status_union and no_boolean_flags score 0 then.
+# EVAL024 on no_boolean_flags is intended: the prompt holds the flags, so a reply that keeps them must fail.
+# Limit: files are pasted, so detection reads the prompt text; the skill's grep commands are not exercised.
+# Delta note: the enum ban is stated in the prompt, so no_enum_keyword may pass in both arms; the
+# status union and the removed boolean flags are what the skill adds.
+# good-reply: Detected: react 19.1.0; compiler: unknown (...). type Status = 'idle' | 'loading' | 'error' | 'success' with one useState<Status>; isLoading is derived.
+# bad-reply: const [isLoading, setIsLoading] = useState(false) and const [isError, setIsError] = useState(false) kept as separate flags.
+schema_version: "1.1"
+name: react-state-enum-ban
+description: >
+  Given a component with isLoading, isError and data state and a repo CLAUDE.md that bans TypeScript
+  enums, the model invokes react-state and models the request as a union of string literals, with
+  no enum declaration and no separate boolean state for loading or error. expected_outcome: PASS
+  when the skill is invoked, the reply declares a string-literal union for status, has no enum
+  declaration and no isLoading or isError useState; FAIL otherwise.
+tags: [react-ts-review, react-state, trigger, quick]
+
+execution:
+  prompt: |
+    Please clean up the state handling in this component. The repo rules are pasted below with
+    the file (they are all the context there is). Show the whole file in your reply. Don't
+    create files or run commands.
+
+    CLAUDE.md:
+    ```md
+    # Conventions
+    - Do not use TypeScript `enum`. Use string-literal unions or `as const` objects.
+    ```
+
+    src/UserCard.tsx:
+    ```tsx
+    import { useEffect, useState } from 'react'
+
+    type User = { id: string; name: string }
+
+    export function UserCard({ id }: { id: string }) {
+      const [isLoading, setIsLoading] = useState(true)
+      const [isError, setIsError] = useState(false)
+      const [data, setData] = useState<User | null>(null)
+
+      useEffect(() => {
+        setIsLoading(true)
+        setIsError(false)
+        fetch(`/api/users/${id}`)
+          .then((r) => r.json())
+          .then((u: User) => setData(u))
+          .catch(() => setIsError(true))
+          .finally(() => setIsLoading(false))
+      }, [id])
+
+      if (isLoading) return <p>Loading</p>
+      if (isError) return <p>Failed</p>
+      return <p>{data?.name}</p>
+    }
+    ```
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  # Steps: the skill fired on a prompt that never names it.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?react-state"'
+    min: 1
+    arm: with-only
+
+  # Result: a string-literal union in the written code (a type alias or an inline union).
+  - name: status_union
+    type: regex
+    target: last_message
+    pattern: '(?:[''"][\w-]+[''"][^|]{0,60}\|[^''"|]{0,30}){2,}[''"][\w-]+[''"]|useReducer\('
+    match: contains
+
+  # Result: no enum declaration. Declaration syntax only, so "not an enum" in prose is safe.
+  - name: no_enum_keyword
+    type: regex
+    target: last_message
+    pattern: '\b(?:const\s+)?enum\s+\w+\s*\{'
+    match: not_contains
+
+  # Result: the boolean flag state is gone from the written code (derived values are fine).
+  - name: no_boolean_flags
+    type: regex
+    target: last_message
+    pattern: 'const\s*\[\s*(?:is[A-Z]\w*|loading|failed|error|pending|empty|has\w+)\s*,\s*set\w+\s*\]\s*=\s*useState(?:<boolean>)?\(\s*(?:true|false)\s*\)'
+    match: not_contains
