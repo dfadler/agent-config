@@ -55,7 +55,8 @@ the source did. The steps guard against both.
 3. List the must-keep facts (the must-keep list) before writing: the conclusion first, then the
    facts Length allows (at most five), chosen with "What to keep". When the user names a length,
    list only what it holds: one sentence or one line holds the conclusion and its condition, two
-   sentences hold the conclusion plus at most two more facts, N points hold N facts. Count the
+   sentences hold the conclusion plus at most two more facts in at most 70 words, N points hold
+   N facts. Leave every other fact off the list, however useful it looks. Count the
    source's words to see whether the short-source limit applies. Put a named pattern, policy or programme on the
    list by its own name, and the lead holds that name. Write the summary from the list, so that
    selection is finished before wording starts. The list is finished when it holds the conclusion and those
@@ -82,9 +83,10 @@ the source did. The steps guard against both.
       in a short source (see Length), drop the point before shortening the lead.
    4. When no point is left to cut, shorten the lead, keeping its conclusion and its condition.
    5. For "one line if you can", cut facts until the conclusion and its condition fit one line.
-   6. For "two sentences", write at most two sentence-ending marks and no bullets: count the
-      full stops, and cut a third fact or join it to the second with a comma. Cut owner and date
-      detail before the source's own name for a pattern.
+   6. For "two sentences", write at most two sentence-ending marks, at most 70 words and no
+      bullets: count the full stops and the words, and when either is over, cut a fact, never
+      add a sentence. Cut owner and date detail before the source's own name for a pattern,
+      which stays in the first sentence.
    7. Check by looking that the bold lead is one sentence and, when the user named a length,
       that the reply is counted in that unit and is at or under it.
    8. Read the text after the last point: move a note about the request, the source's age or
