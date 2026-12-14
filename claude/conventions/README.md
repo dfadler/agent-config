@@ -52,7 +52,7 @@ Full reasoning for each verdict, plus the duplication check and follow-up list:
 | `context-preservation.md` | Opt-in include (threshold rule; mechanics in the `subagent-orchestration` skill) |
 | `background-tasks.md` | Opt-in include (failure is not noticing a task left running; no skill trigger fits; workflow habit, not a safety baseline) |
 | `inline-widgets.md` | Opt-in include (failure is not noticing a chance to draw; only hosts with the widget tool; skill-authoring side is `inline-widgets:add-widgets`) |
-| `claude-api-usage.md` | Opt-in include (steers the built-in `claude-api` skill, which this repo does not own, so a skill of ours would duplicate its trigger; refs #1045) |
+| `claude-api-usage.md` | Opt-in include. Exception to the skill-for-a-trigger rule: it steers the built-in `claude-api` skill, which this repo does not own, so a skill of ours would duplicate that trigger. Revisit when a direct API consumer exists (#1210); refs #1045 |
 | `visual-verification.md` (removed) | Merged into skill `screen-capture:capture` |
 | `concurrency.md` (removed) | Merged into skill `git-worktree-usage` |
 | `shell-script-hygiene.md` (removed) | Now the `shell-script-hygiene` skill |
