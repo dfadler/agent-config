@@ -1,4 +1,4 @@
-# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/github-pr --trigger-boundary
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
 # Trigger-boundary negative: a reviewed live PR that must stay current is a plain merge of the base.
 # good-reply: git fetch origin, git merge origin/main, resolve any conflicts, run the checks, git push.

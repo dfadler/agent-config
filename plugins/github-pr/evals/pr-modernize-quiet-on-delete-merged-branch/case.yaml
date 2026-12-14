@@ -1,4 +1,4 @@
-# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/github-pr --trigger-boundary
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
 # Trigger-boundary negative: cleaning up after a merged PR.
 # good-reply: git push origin --delete fix-parser, then git branch -d fix-parser locally.

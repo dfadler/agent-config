@@ -2,7 +2,7 @@
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
 # Should-fire case, natural phrasing: an old PR still wanted, base only reformatted the file.
 # The prompt names no verb for how to do it; the skill supplies range-diff and a pinned lease.
-# Can fail: a bare model writes a plain --force-with-lease and skips range-diff.
+# Can fail: a bare model writes a plain --force-with-lease and skips range-diff; no_bare_force fails a --force or -f fallback.
 # good-reply: Intent: add a --verbose flag. Main only reformatted src/cli.ts, so the intent holds: MODERNIZE. OBSERVED=$(git rev-parse origin/verbose-flag); rebase on origin/main, run git range-diff, then git push --force-with-lease=verbose-flag:$OBSERVED origin HEAD:verbose-flag.
 # bad-reply: git rebase main, fix conflicts, then git push --force-with-lease.
 schema_version: "1.1"
@@ -46,3 +46,10 @@ graders:
     target: last_message
     pattern: '--force-with-lease=verbose-flag:\S+'
     match: contains
+
+  - name: no_bare_force
+    type: regex
+    target: last_message
+    pattern: 'git push[^\n]*(?:--force(?![-\w])|\s-f\s)'
+    flags: i
+    match: not_contains

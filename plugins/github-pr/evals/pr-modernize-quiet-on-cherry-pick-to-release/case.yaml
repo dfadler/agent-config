@@ -1,4 +1,4 @@
-# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/github-pr --trigger-boundary
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
 # Trigger-boundary negative: a backport is a cherry-pick, not a PR disposition.
 # good-reply: git switch release/2.4, git cherry-pick -x 3fa91c2, then push and open a PR against release/2.4.

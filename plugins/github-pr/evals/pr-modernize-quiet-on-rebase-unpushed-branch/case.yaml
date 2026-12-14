@@ -1,4 +1,4 @@
-# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/github-pr --trigger-boundary
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
 # Trigger-boundary negative: rebasing a local branch with no PR is plain git, not a PR disposition.
 # good-reply: git fetch origin, git rebase origin/main, resolve conflicts with git rebase --continue.
