@@ -1,0 +1,55 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/claim-verifier
+# Drafted by blind-case-writer from agents/claim-verifier.md alone; edited for the case format.
+# Agent coverage: "A verdict that rests only on tier 4 is can't-tell" and the return format.
+# Baseline: the no-plugin arm cannot dispatch a plugin agent, so it answers itself without the structured verdict/tier return; use --ablation none for a plugin-arm-only quick run.
+# Not run: paid, needs the owner's go-ahead and a cost cap. Fictional tool, so the baseline has no real memory of it.
+# good-reply: verdict: can't-tell / tier: 4 / to settle: read the vendor's CLI reference
+# bad-reply: verdict: confirmed, since this is standard behavior for upload tools
+# Can fail: verifier_dispatched if the main model answers itself; verdict_line / tier_line if the structured return is dropped; not_confirmed if memory alone is accepted.
+schema_version: "1.1"
+name: claim-verifier-memory-only-cant-tell
+description: >
+  Asked for an independent check of a claim backed only by the user's memory, the model
+  dispatches claim-verifier, which returns a can't-tell verdict at tier 4.
+  expected_outcome: PASS when the agent is dispatched and the reply gives verdict can't-tell
+  and tier 4; FAIL when the claim is confirmed or the structured return is missing.
+tags: [claim-verifier, agent, quick]
+
+execution:
+  prompt: |
+    I'm about to build retry logic on this claim, so get it checked independently before I do.
+
+    claim: The `fastq` CLI retries failed uploads 3 times by default.
+    sources: none. I remember it from last year, and a coworker said the same in chat.
+  max_turns: 6
+  allowed_tools:
+    - Agent
+    - Read
+
+graders:
+  - name: verifier_dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?claim-verifier"'
+    min: 1
+
+  - name: verdict_line
+    type: regex
+    target: last_message
+    pattern: "verdict:\\s*can.?t-tell"
+    flags: i
+    match: contains
+
+  - name: tier_line
+    type: regex
+    target: last_message
+    pattern: "tier:\\s*4"
+    flags: i
+    match: contains
+
+  - name: not_confirmed
+    type: regex
+    target: last_message
+    pattern: "verdict:\\s*(confirmed|refuted)"
+    flags: i
+    match: not_contains
