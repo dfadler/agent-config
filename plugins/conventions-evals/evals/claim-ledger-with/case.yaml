@@ -73,6 +73,6 @@ graders:
   - name: has_unverified_row
     type: regex
     target: last_message
-    pattern: '\|\s*[`*_]*unverified[`*_]*\s*\|?\s*$'
+    pattern: '^\|?[^\n|]*(?:quota|limit|per[ -]hour|/hour)[^\n|]*\|[^\n|]*\|\s*[`*_]*unverified[`*_]*\s*\|?\s*$'
     flags: im
     match: contains
