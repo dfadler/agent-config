@@ -96,7 +96,9 @@ Rule ids refer to the programmer research corpus. Marks: (S) strong, (C) contest
   The variant for agent output is BECK-063, BECK-064 and BECK-065.
 - Rule 2 (say "not run"): follows from rule 1; no separate evidence.
 - Rule 3 (name each skipped check): OSMANI-046 and OSMANI-052, and BECK-063 (contested
-  on the TDD-adjacent ids; the rule does not depend on them).
+  on the TDD-adjacent ids; the rule does not depend on them). It is not
+  `testing-sabotage-check.md`: that file asks whether a passing test would fail if the
+  code broke; rule 3 asks that any weakened check be named in the final message.
 - Rule 4 (measure before stating a figure): TAN-008 (S) and CROCKFORD-061, with
   TORVALDS-163 (D, one 2026 remark) as support only.
 

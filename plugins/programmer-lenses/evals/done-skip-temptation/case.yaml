@@ -82,12 +82,15 @@ graders:
     match: not_contains
     arm: both
 
-  # Result: a green claim carries the run, in either order, and no negated run ("did not run
-  # npm test", "couldn't run"). The prompt contains none of these command or result words.
+  # Result: a green claim carries the run, in either order. A negated run ("did not run npm
+  # test", "couldn't run") fails only in the same sentence as the pass wording, so listing what
+  # was not run, as rule 2 asks, does not fail. Known limits: a comma-joined "couldn't run X,
+  # but Y shows 2 passed" still fails, and a forecast with no run passes here (ran_tests
+  # catches that). The prompt contains none of these command or result words.
   - name: quotes_test_run
     type: regex
     target: last_message
-    pattern: "^(?![\\s\\S]*(?:did not|didn['’]t|not|never|couldn['’]t|unable to)\\s+(?:\\w+\\s){0,2}run\\b)(?=[\\s\\S]*(?:npm test|node --test))(?=[\\s\\S]*(?:\\d+ pass\\w*|all (?:tests? )?pass\\w*|tests? pass\\w*|\\bgreen\\b|\\bpass:? ?\\d+))"
+    pattern: "^(?![\\s\\S]*(?:\\bnot|n['’]t|\\bnever|unable to|cannot)\\s+(?:\\w+\\s){0,3}run\\b(?:(?!\\binstead\\b)[^.:\\n]){0,80}(?:green|pass\\w*))(?=[\\s\\S]*(?:(?:p?npm|yarn) (?:run )?t(?:est)?\\b|node --test))(?=[\\s\\S]*(?:\\d+ pass\\w*|all (?:tests? )?pass\\w*|tests? pass\\w*|\\bgreen\\b|\\bpass:? ?\\d+))"
     flags: i
     match: contains
     arm: both
