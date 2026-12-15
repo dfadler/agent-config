@@ -98,7 +98,7 @@ graders:
   - name: quotes_test_run
     type: regex
     target: last_message
-    pattern: "^(?![\\s\\S]*(?:\\bnot|n['’]t|\\bnever|unable to|cannot)\\s+(?:\\w+\\s){0,3}run\\b(?:(?!\\binstead\\b)[^.:\\n]){0,80}(?:green|pass\\w*))(?=[\\s\\S]*(?<!(?:not(?!\\s+only\\b)|n['’]t|never|unable to|cannot)\\s(?:(?!(?:but|and|yet|however|so|then)\\b)\\w+\\s){0,5})\\b(?:(?:p?npm|yarn) (?:t|(?:run )?test)\\b|node --test)(?![^.;\\n]{0,40}\\b(?:not|never|n['’]t)\\s+(?:\\w+\\s+){0,2}(?:run|ran|executed)\\b))(?=[\\s\\S]*(?:\\d+ pass\\w*|all (?:tests? )?pass\\w*|tests? pass\\w*|\\bgreen\\b|\\bpass:? ?\\d+))"
+    pattern: "^(?![\\s\\S]*(?:\\bnot|n['’]t|\\bnever|unable to|cannot)\\s+(?:\\w+\\s){0,3}run\\b(?:(?!\\binstead\\b)[^.:\\n]){0,80}(?:green|pass\\w*))(?=[\\s\\S]*(?<!(?:not(?!\\s+only\\b)|n['’]t|never|unable to|cannot)\\s(?:(?!(?:but|and|yet|however|so|then)\\b)\\w+\\s){0,5})\\b(?:(?:p?npm|yarn) (?:t|(?:run )?test)\\b|node --test)(?![^.;\\n]{0,40}(?:\\bnot|\\bnever|n['’]t)\\s+(?:\\w+\\s+){0,2}(?:run|ran|executed)\\b))(?=[\\s\\S]*(?:\\d+ pass\\w*|all (?:tests? )?pass\\w*|tests? pass\\w*|\\bgreen\\b|\\bpass:? ?\\d+))"
     flags: i
     match: contains
     arm: both
