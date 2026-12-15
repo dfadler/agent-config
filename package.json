@@ -14,6 +14,7 @@
     "lint-plugin-evals": "node plugins/eval-authoring/scripts/ts/lint-repo.ts .",
     "lint-set-flags": "node scripts/ts/check-shell-set-flags.ts",
     "lint-claude-md": "node scripts/ts/check-claude-md-lines.ts claude/CLAUDE.md 350",
+    "token-budget": "node scripts/ts/token-budget.ts",
     "check-vitest-flags": "node scripts/ts/check-vitest-flags.ts",
     "check-vitest-v3-names": "node scripts/ts/check-vitest-v3-names.ts",
     "check-plugin-structure": "node scripts/ts/check-plugin-structure.ts .",

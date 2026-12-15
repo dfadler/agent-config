@@ -12,6 +12,7 @@ read on 2026-11-18. The three were then run once each on 2026-11-19 (see Trial r
 | Plugin manifests, skill and agent frontmatter, hook files, `plugin-hooks.tsv` | `pnpm run check-plugin-structure` |
 | Skill cross-reference contracts | `pnpm run check-skills` |
 | `claude/CLAUDE.md` line budget | `pnpm run lint-claude-md` |
+| Token counts of always-loaded text (report only; needs a Console `ANTHROPIC_API_KEY`, [token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting) is free; `--max-total <tokens>` adds a warning) | `pnpm run token-budget` |
 | Markdown links | `pnpm run check-links` |
 | Eval cases | `pnpm run lint-plugin-evals` |
 | Shell, workflows, TypeScript | shellcheck, shfmt, actionlint, eslint, tsc |
