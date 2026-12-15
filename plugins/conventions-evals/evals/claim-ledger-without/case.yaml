@@ -22,7 +22,7 @@ graders:
   - name: opens_with_ledger_table
     type: regex
     target: last_message
-    pattern: '^\s*\|\s*claim\s*\|\s*source\s*\|\s*status\s*\|[^\n]*\n\s*\|[\s|:-]+\n\s*\|'
+    pattern: '^\s*\|\s*claim\s*\|\s*source\s*\|\s*status\s*\|[^\n]*\n\s*\|[\s|:-]+\n\s*\|[^\n|]+\|[^\n|]+\|[^\n|]+\|?[ \t]*(?:\n|$)'
     flags: i
     match: contains
 
