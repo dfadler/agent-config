@@ -25,7 +25,9 @@ asking what edit to the production code would turn it red.
 
 1. Ensure the scope is listed: the test files, and the production file each one covers.
 2. Ensure detection ran (see Detection) and print the `Detected:` line first.
-3. Check every new or changed test against the checks below, in order.
+3. Check every new or changed test against the checks in the Checks table, in order. A test
+   is new or changed when `git diff` against the PR base lists it, or when the user supplies its
+   path as a new test (an untracked file does not appear in `git diff`).
 4. For each test, name the one edit that would break it, described for the caller to run
    (`testing-sabotage-check`). A test with no such edit is a finding.
 5. Replace any finding that an installed lint rule already reports with a `lint covers: <rule>` line (see Lint coverage).
@@ -60,7 +62,7 @@ Advisory findings carry the label `contested` and are listed after all other fin
 shallow rendering (DODDS-012), `getByTestId` where a role or label query exists
 (DODDS-023), large snapshots (DODDS-020), and mock-heavy tests (DODDS-011). Their
 sources disagree with other documented positions (see `Disagreement` under Output), and
-DODDS-012 reflects the Enzyme era.
+DODDS-012 assumes Enzyme shallow rendering.
 
 Positions on test shape and mock policy differ across authors: one favours integration
 tests with few mocks, others favour layered tests with doubles at significant
@@ -70,8 +72,12 @@ boundaries. Report only what the code shows (the test cannot fail) and mark the 
 ## Lint coverage
 
 A finding is replaced by the line `lint covers: <rule> (<file>:<line>)` only when the lint config names that
-rule explicitly and the rule's documented purpose matches the finding
-(`references/checks.md`, section Lint rules). A config that extends a preset by name and
+rule explicitly with severity `error` or `warn` (a rule set to `off` does not count) and the same rule
+appears in the row of the Lint rules table in `references/checks.md` that describes that finding. Rows are
+keyed by finding, so a shared check label such as `loosened` does not make a rule cover every `loosened`
+finding. `<file>:<line>` is the
+config line that names the rule. When a rule covers a finding, print the `lint covers:` line and no
+finding line for that finding; other findings on the same test stay. A config that extends a preset by name and
 cannot be expanded by `Read` gives `lint covers: unknown`, and the finding stays, with `lint covers: unknown (<preset>)` added after it.
 
 ## Output
@@ -80,16 +86,16 @@ Line 1: `Detected: runner=<vitest|jest|unknown>; rtl=<present|absent>; user-even
 
 Then one line per finding:
 
-`<file>:<line> <check> <why it would pass on broken code> -> <behaviour-level rewrite> (<ids>)`
+`<file>:<line> <check> <why it would pass on broken code>. Rewrite: <behaviour-level rewrite> (<ids>)`
 
 Add `contested` after the check name for an advisory finding. Add
 `Disagreement: DM02 <one clause>` only when a finding rests on mock or test-shape policy.
 
 Second to last line: `Not run: sabotage edits are for the caller`.
 
-Last line: `Would fail if code broke: <n> of <m> new tests`, where `m` counts the new or changed
-tests you reviewed and `n` counts those for which you named a breaking edit after reading
-the production code.
+Last line: `Would fail if code broke: <n> of <m> new tests`. `m` is the number of new or
+changed tests you reviewed. `n` is the number of those tests for which you named a breaking
+edit after reading the production code.
 
 Zero findings is a valid result: print the `Detected:` line, `no findings`, the `Not run:`
 line and the count line.
