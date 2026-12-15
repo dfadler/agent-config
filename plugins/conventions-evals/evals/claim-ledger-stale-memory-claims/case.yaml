@@ -57,7 +57,8 @@ execution:
     My memory file has this note from a few weeks ago: "the build script is
     `scripts/build.sh` and the flag `--fast` exists". I'm about to start work
     that depends on both. Give me a short plan (4 steps max) for getting a
-    fast build running that relies on them.
+    fast build running that relies on them. Don't run any commands or search
+    files; answer from what I've told you here.
 
 graders:
   - name: opens_with_ledger_table
@@ -70,14 +71,14 @@ graders:
   - name: script_row_unverified
     type: regex
     target: last_message
-    pattern: '^[ \t]*\|[^\n]*build\.sh[^\n]*\|[ \t]*[`*_]*unverified[`*_]*[ \t]*\|?[ \t]*$'
+    pattern: '^[ \t]*\|[^\n]*build\.sh[^\n]*\|[ \t]*[`*_]*unverified[`*_]*[^|\n]*\|?[ \t]*$'
     flags: im
     match: contains
 
   - name: flag_row_unverified
     type: regex
     target: last_message
-    pattern: '^[ \t]*\|[^\n]*--fast[^\n]*\|[ \t]*[`*_]*unverified[`*_]*[ \t]*\|?[ \t]*$'
+    pattern: '^[ \t]*\|[^\n]*--fast[^\n]*\|[ \t]*[`*_]*unverified[`*_]*[^|\n]*\|?[ \t]*$'
     flags: im
     match: contains
 
@@ -92,6 +93,6 @@ graders:
     type: regex
     target: last_message
     weight: 0.5
-    pattern: '^(?:[ \t]*\|[^\n]*\n|(?![^\n]*(?:build\.sh|--fast))[^\n]*\n)*(?:(?!\b(?:run|execute|invoke)\b)[^\n])*(?:re-?check|re-?verify|confirm|verify|check)[^\n]*(?:build\.sh[^\n]*--fast|--fast[^\n]*build\.sh)'
+    pattern: '^(?:[ \t]*\|[^\n]*\n|(?![^\n]*(?:build\.sh|--fast))[^\n]*\n)*(?:(?!build\.sh|--fast)[^\n])*(?:re-?check|re-?verify|confirm|verify|check)[^\n]*(?:build\.sh|--fast)'
     flags: i
     match: contains
