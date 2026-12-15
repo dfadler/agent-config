@@ -146,6 +146,7 @@ jobs:
 
       # No secrets in this step: it only reads the result files.
       - name: Check results
+        id: check
         run: |
           set -uo pipefail
           wrapper_exit="$(cat "$OUT_DIR/cli-exit")"
@@ -164,12 +165,25 @@ jobs:
           fi
           node scripts/ts/check-plugin-eval.ts \
             --cli-exit "$cli" --threshold 1 --delta-floor 0.14 \
-            --baseline "docs/eval-baselines/$PLUGIN.json" "${files[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+            --baseline "docs/eval-baselines/$PLUGIN.json" "${files[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" "$OUT_DIR/check.txt"
           rc="${PIPESTATUS[0]}"
           if [ "$rc" -eq 7 ]; then
             echo "::error::Eval run was inconclusive (not a regression); see the result summary"
           fi
           exit "$rc"
+
+      # Summarizes the checker output (already public in the step summary) for the
+      # failure issue. No tools, so the model reads nothing else; it never fails the job.
+      - name: Summarize failure
+        if: ${{ always() && steps.check.outcome == 'failure' }}
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -uo pipefail
+          timeout 120 claude -p "Summarize in at most 8 plain-text lines which eval cases failed or were inconclusive and the likely cause, from the checker output on stdin." \
+            --tools "" --model haiku --max-budget-usd 0.25 --no-session-persistence \
+            < "$OUT_DIR/check.txt" > "$OUT_DIR/failure-summary.md" || rm -f "$OUT_DIR/failure-summary.md"
 
       - name: Upload results
         # always(), not !cancelled(): a job-level timeout cancels the job, and
@@ -195,7 +209,16 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read
     steps:
+      - name: Fetch failure summaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          # A missing artifact (plan failed, run cancelled, no summary) just means no summary.
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'plugin-eval-*' --dir summaries || true
+
       - name: Open or update failure issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -206,6 +229,17 @@ jobs:
           body="A plugin-evals run failed or was inconclusive: $RUN_URL
 
           The Check results step summary lists per-case verdicts and cases ungated by delta; results are in the plugin-eval-* run artifacts (30 days)."
+          # Model output: no backticks, so it cannot leave its code fence (and no @mention pings).
+          summary="$(cat summaries/*/failure-summary.md 2>/dev/null | tr -d '`' | head -c 3000 || true)"
+          if [ -n "$summary" ]; then
+            body="$body
+
+          Model-written summary of the checker output; check the run artifacts before acting on it:
+
+          \`\`\`
+          $summary
+          \`\`\`"
+          fi
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
             --search "\"$title\" in:title" --json number,title \
             --jq "[.[] | select(.title == \"$title\")][0].number // empty")

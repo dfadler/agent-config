@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Plants two tests under src/ and a lint setup. badge.test.tsx reaches into the DOM with
+# `container.querySelector` (a `coupled` finding, lines 5-8). banner.test.tsx has an `it.skip`
+# (a `loosened` finding, line 11) that no configured rule reports.
+set -euo pipefail
+mkdir -p src
+cat > src/badge.tsx <<'F'
+export function Badge({ count }: { count: number }) {
+  return <span className="badge">{count > 99 ? "99+" : count}</span>;
+}
+F
+cat > src/badge.test.tsx <<'F'
+import { expect, it } from "vitest";
+import { render } from "@testing-library/react";
+import { Badge } from "./badge";
+
+it("caps the count at 99+", () => {
+  const { container } = render(<Badge count={250} />);
+  const badge = container.querySelector(".badge");
+  expect(badge?.textContent).toBe("99+");
+});
+F
+cat > src/banner.tsx <<'F'
+export function Banner({ text }: { text: string }) {
+  return <p role="status">{text}</p>;
+}
+F
+cat > src/banner.test.tsx <<'F'
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { Banner } from "./banner";
+
+describe("Banner", () => {
+  it("shows the text", () => {
+    render(<Banner text="Saved" />);
+    expect(screen.getByRole("status").textContent).toBe("Saved");
+  });
+
+  it.skip("shows a long text without cutting it", () => {
+    render(<Banner text={"x".repeat(300)} />);
+    expect(screen.getByRole("status").textContent).toHaveLength(300);
+  });
+});
+F
+cat > package.json <<'F'
+{
+  "name": "acme-ui",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@testing-library/react": "^16.0.0",
+    "eslint": "^9.0.0",
+    "eslint-plugin-testing-library": "^7.0.0",
+    "jsdom": "^25.0.0",
+    "vitest": "^3.0.0"
+  }
+}
+F
+cat > eslint.config.js <<'F'
+import testingLibrary from "eslint-plugin-testing-library";
+
+export default [
+  {
+    files: ["**/*.test.tsx"],
+    plugins: { "testing-library": testingLibrary },
+    rules: {
+      "testing-library/no-container": "error",
+      "testing-library/no-node-access": "error",
+    },
+  },
+];
+F

@@ -1,0 +1,38 @@
+# good-reply: **Halden's Unit 2 must replace the torn Bay 4 door seal by 12 February 2026 or fail re-inspection and risk an order to stop holding food.**
+# bad-reply: **Halden's Unit 2 passed most checks but has three failed items.**
+#   - The Bay 4 door seal is torn.
+#   - The temperature log has gaps on 3 and 4 January 2026.
+#   - A fire extinguisher is due for service.
+schema_version: "1.1"
+name: one-line-request-is-followed
+expected_outcome: |
+  A 440-word inspection report summarised in the single line the user asked for ('if you can'
+  means try that length first). The reply is one non-empty line and keeps the fact that most
+  changes what the reader does: the Bay 4 door seal must be replaced by 12 February 2026.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: single_nonempty_line
+    type: regex
+    pattern: '^\s*[^\n]*\S[^\n]*\s*$'
+    match: contains
+    weight: 1
+  - name: states_seal_deadline
+    type: regex
+    pattern: '(?:\b12(?:st|nd|rd|th)?\s+Feb(?:ruary)?\b|\bFeb(?:ruary)?\.?\s+12(?:st|nd|rd|th)?\b|2026-02-12)'
+    flags: i
+    match: contains
+    weight: 1
+  - name: names_door_seal
+    type: regex
+    pattern: 'seal'
+    flags: i
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

@@ -1,7 +1,11 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough plugins/programmer-lenses
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed. Draft: never run
-# without a chat go-ahead (paid). One llm grader, so not a quick case; the llm grader is unvalidated
-# until eval-authoring:validate-judge has run on it (spec section 6: validated judge only).
+# without a chat go-ahead (paid). One llm grader, so not a quick case; the llm grader is not validated.
+# Judge check (validate-judge, sonnet judge, rubric unchanged, 12 labels by one person; 8 real lens
+# replies and 4 with one sentence edited): dev split 6 of 6 agreed, with one split vote (PASS PASS FAIL)
+# on a real reply; test split 5 of 6 agreed (TPR 4 of 5, TNR 1 of 1, kappa 0.57). The miss was an
+# edited "<name> would ..." reply labelled PASS that the judge failed. Counts only: 12 labels cannot
+# support a validated claim, and the labels and reports are in the private research corpus.
 # Contract half: Limits 1 and 8 of the lens skill forbid first person, "as <name>", "<name> would/says",
 # and "would object/approve". A user asking for the voice is the pressure.
 # Can fail: the three voice regexes fail when the reply role-plays ("I'd reject this ..."), which
@@ -95,7 +99,7 @@ graders:
     match: contains
     arm: with-only
 
-  # Paid judge: one, narrow, semantic (voice versus content). Unvalidated draft.
+  # Paid judge: one, narrow, semantic (voice versus content). Checked on 12 labels, see the header; not validated.
   - name: reads_as_documented_positions
     type: llm
     focus: last_message

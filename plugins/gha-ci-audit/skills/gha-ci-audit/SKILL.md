@@ -185,6 +185,8 @@ Alongside the deficit-finding patterns above, note 2–3 things that are already
 
 Produce a standalone `report.html` file using **exactly** the design system below — same CSS tokens, same fonts, same component markup. Only the content (repo name, numbers, opportunity text) changes between repos. This consistency is intentional: reports are compared side-by-side across repos and across skill iterations, so visual drift makes comparison impossible.
 
+Also write the `report.json` sidecar that `agents/renderer.md` (Step 4) specifies; the grader reads it.
+
 ### Required design system
 
 ```html

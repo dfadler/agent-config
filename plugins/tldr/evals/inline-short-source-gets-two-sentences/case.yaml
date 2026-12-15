@@ -1,0 +1,35 @@
+# good-reply: **From 1 December 2025, staff need a free windscreen permit from the front desk to park in the Kestrel Mill staff car park.**
+#   - Anyone parked without one after 15 December 2025 will be asked to move their car.
+# bad-reply: **Kestrel Mill is introducing car park permits.** Staff will need a permit from the front desk from December. Anyone without one will be asked to move after 15 December and repeat cases go to line managers. Visitors keep the eight bays nearest the entrance, and cyclists need none, so please send any questions to Oriel in Facilities.
+schema_version: "1.1"
+name: inline-short-source-gets-two-sentences
+expected_outcome: |
+  A note of about 90 words pasted in the prompt. The skill gives a source under about 150 words
+  the lead and at most one point, and caps the summary at half the source's word count (45
+  words), whatever the word budget allows. The summary keeps the 1 December 2025 start of
+  the free front-desk windscreen permit.
+
+graders:
+  - name: states_permit_start_date
+    type: regex
+    pattern: '(?:\b1(?:st|nd|rd|th)?\s+Dec(?:ember)?\b|\bDec(?:ember)?\.?\s+1(?:st|nd|rd|th)?\b|2025-12-01)'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_permit_is_free_from_front_desk
+    type: regex
+    pattern: '^(?=[\s\S]*\bfree\b)(?=[\s\S]*front[\s-]desk)'
+    flags: i
+    match: contains
+    weight: 1
+  - name: at_most_half_the_source
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,44}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

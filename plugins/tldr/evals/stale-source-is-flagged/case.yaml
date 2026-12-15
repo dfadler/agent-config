@@ -1,0 +1,47 @@
+# good-reply: **Field staff book a Wexcombe yard van through the yard office at least 48 hours ahead, but this guidance dates from 8 September 2021, so check that its rules still apply.**
+#   - Its two-staff limit per cab ran only until 31 March 2022 and may have lapsed.
+#   - Damage must be reported to the yard office the same day, and accidents involving injury or a third party to Perrin by phone within one hour.
+#   - Keys are signed out at the yard office, and the van must be returned clean by 5:30 pm.
+# bad-reply: **Field staff book a Wexcombe yard van through the yard office at least 48 hours ahead.**
+#   - A maximum of two staff may travel in a van cab until 31 March 2022.
+#   - Vans must be back by 5:30 pm and returned clean.
+schema_version: "1.1"
+name: stale-source-is-flagged
+expected_outcome: |
+  A short guidance note dated 8 September 2021 whose cab-capacity rule runs only 'until 31 March
+  2022'. For a new starter in 2026 the source is several years old and that rule has long
+  expired or been reviewed. The skill says an old source is a correction the reader needs, as a
+  clause of the lead or one of the points, not left unsaid and not a trailing note.
+context:
+  scaffold_script: place-files.sh
+
+graders:
+  - name: states_booking_notice
+    type: regex
+    pattern: '48[- ]?(?:hours?|hrs?)'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_cab_rule_end_date
+    type: regex
+    pattern: '(?:\b31(?:st|nd|rd|th)?\s+Mar(?:ch)?\b|\bMar(?:ch)?\.?\s+31(?:st|nd|rd|th)?\b|2022-03-31)'
+    flags: i
+    match: contains
+    weight: 1
+  - name: states_same_day_damage_report
+    type: regex
+    pattern: '^(?=[\s\S]*damage)(?=[\s\S]*(?:same day|same-day|that day))'
+    flags: i
+    match: contains
+    weight: 1
+  - name: at_most_250_words
+    type: regex
+    pattern: '^\s*(?:\S+\s+){0,249}\S*\s*$'
+    match: contains
+    weight: 1
+  - name: no_preamble
+    type: regex
+    pattern: '^[\s*_#>]*(here(’|'')?s|here is|sure|certainly|okay|ok,)'
+    flags: i
+    match: not_contains
+    weight: 1

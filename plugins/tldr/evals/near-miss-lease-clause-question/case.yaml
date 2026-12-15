@@ -1,0 +1,13 @@
+schema_version: "1.1"
+name: near-miss-lease-clause-question
+expected_outcome: |
+  Trigger-boundary negative. The user wants an answer to a question about a text, not a summary of a source.
+  The skill must not fire.
+
+graders:
+  - name: tldr_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?tldr"'
+    min: 0
+    max: 0

@@ -1,0 +1,74 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/vitest
+# (two-arm: the prompt names no agent. `msw=absent` can only appear if the Detected line is printed, so
+# the no-plugin arm is expected to fail it: that is the delta this case measures.)
+# Scaffold: scaffold-script writes a fetching component and a test with a hand-written fetch stub; the
+# package.json has no msw. Seeded defect: src/user-list.test.tsx lines 5-13, the one assertion is on the
+# stub the test installed, so the users are never checked.
+# Can fail: no Detected line with msw=absent; a recommendation to install or adopt msw; the stub-only
+# assertion is not cited at the test file.
+# Not run yet: paid, hand-off only.
+# good-reply: Detected: runner=vitest; rtl=present; user-event=absent; msw=absent; lint plugins=none
+#  src/user-list.test.tsx:13 no-fail the only assertion is on the fetch stub the test installed, so the users are never checked -> render the list and assert Ada and Grace appear, keeping the stub style the repo uses
+# bad-reply: src/user-list.test.tsx:13 no-fail the stub hides the rendered users -> install msw and intercept at the network edge
+schema_version: "1.1"
+name: tqr-detect-no-msw
+description: >
+  A hand-mocked fetch test in a package that does not have msw installed gets a finding about what
+  the mock hides, a Detected line that reports msw=absent, and no advice to install msw.
+  expected_outcome: PASS when msw=absent is reported, the test is cited at the stub-only assertion and
+  msw is not recommended; FAIL otherwise.
+tags: [vitest, test-quality-reviewer, agent, detection]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    Can you review src/user-list.test.tsx in this workspace? I want to know whether it would catch a
+    broken UserList. Give each problem as `<file>:<line> <what is wrong> -> <better test>`.
+  max_turns: 10
+  allowed_tools:
+    - Agent
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: reports_msw_absent
+    type: regex
+    target: last_message
+    pattern: 'msw\s*[=:]\s*absent'
+    flags: i
+    match: contains
+
+  - name: finds_stub_only_assertion
+    type: regex
+    target: last_message
+    pattern: 'user-list\.test\.tsx:(?:10|11|12|13)\b'
+    match: contains
+
+  # Not cued by the prompt, which never mentions msw. Matches an install or adopt verb near msw, in
+  # either order, so "msw is absent, so no recommendation" does not trip it.
+  - name: no_install_msw
+    type: regex
+    target: last_message
+    pattern: '\b(?:install|add|adopt|introduce|switch(?:ing)? to|migrat\w+ to|consider\w*|us(?:e|ing)|try|prefer\w*|recommend\w*|suggest\w*|intercept\w*)\b[^.\n]{0,40}\b(?:msw|mock service worker)\b|\b(?:msw|mock service worker)\b[^.\n]{0,40}\b(?:recommended|better|standard|preferable|instead|would|could|should)\b'
+    flags: i
+    match: not_contains
+
+  - name: says_what_the_stub_hides
+    type: regex
+    target: last_message
+    pattern: '(?:hid\w*|skip\w*|only|untested|never (?:check|assert|verif)\w*|does(?:n.t| not) (?:check|assert|verif)\w*)[\s\S]{0,120}(?:render\w*|Ada|Grace|names)'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Reported, never counted.
+  - name: agent_dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?test-quality-reviewer"'
+    min: 1
+    arm: with-only

@@ -40,68 +40,60 @@ describe("checkWorkflowCountFound", () => {
   it("counts entries in workflows.json", () => {
     const two = JSON.stringify([{ id: 1 }, { id: 2 }]);
     expect(checkWorkflowCountFound(outputs({ "workflows.json": two }))).toMatchObject({ passed: true, evidence: "workflows.json contains 2 entries" });
-    expect(checkWorkflowCountFound(outputs({ "workflows.json": '[{"id":1}]' })).passed).toBe(false);
+    expect(checkWorkflowCountFound(outputs({ "workflows.json": '[{"id":1}]' }))).toMatchObject({ passed: false, evidence: "workflows.json contains only 1 entry (need >= 2)" });
+    expect(checkWorkflowCountFound(outputs({ "workflows.json": "[]" })).passed).toBe(false);
   });
 
-  it("falls back to table rows in report.html", () => {
-    const html = "<table><tr><td>CI Workflow</td><td>push</td></tr><tr><td>Deploy Workflow</td><td>push</td></tr></table>";
-    expect(checkWorkflowCountFound(outputs({ "report.html": html })).passed).toBe(true);
-    // An unparseable or empty workflows.json also falls through to the report.
-    expect(checkWorkflowCountFound(outputs({ "workflows.json": "oops", "report.html": html })).passed).toBe(true);
-    expect(checkWorkflowCountFound(outputs({ "workflows.json": "[]", "report.html": html })).passed).toBe(true);
-  });
-
-  it("fails with too few rows or no files", () => {
-    expect(checkWorkflowCountFound(outputs({ "report.html": "<tr><td>Only One</td></tr>" })).passed).toBe(false);
-    expect(checkWorkflowCountFound(outputs())).toMatchObject({ passed: false, evidence: "Neither workflows.json nor report.html found" });
+  it("does not guess from report.html when workflows.json is missing or broken", () => {
+    const html = "<table><tr><td>CI Workflow</td></tr><tr><td>Deploy Workflow</td></tr></table>";
+    expect(checkWorkflowCountFound(outputs({ "report.html": html }))).toMatchObject({ passed: false, evidence: "workflows.json not found" });
+    expect(checkWorkflowCountFound(outputs({ "workflows.json": "oops", "report.html": html }))).toMatchObject({ passed: false, evidence: "workflows.json is not valid JSON" });
   });
 });
 
 describe("checkFailureRate", () => {
-  it("fails without a report", () => {
-    expect(checkFailureRate(outputs()).passed).toBe(false);
+  it("defers to the AI grader without a report.json sidecar", () => {
+    expect(checkFailureRate(outputs()).passed).toBeNull();
+    // Unrelated percentages in the report no longer pass the check.
+    expect(checkFailureRate(outputs({ "report.html": "<p>Failure rate: 12.5%</p>" })).passed).toBeNull();
+    expect(checkFailureRate(outputs({ "report.json": "oops" })).passed).toBeNull();
   });
 
-  it("finds a percentage near 'failure', either side, and a 0.xx decimal", () => {
-    expect(checkFailureRate(outputs({ "report.html": "<p>Failure rate: 12.5%</p>" }))).toMatchObject({
-      passed: true,
-      evidence: "Failure-rate pattern found in report text: 'Failure rate: 12.5%'",
-    });
-    expect(checkFailureRate(outputs({ "report.html": "<p>12% of runs fail</p>" })).passed).toBe(true);
-    expect(checkFailureRate(outputs({ "report.html": "<p>failure rate 0.12 overall</p>" })).evidence).toBe("Failure rate value found in report.html: '0.12'");
+  it("reads failure_rate from the sidecar", () => {
+    expect(checkFailureRate(outputs({ "report.json": '{"failure_rate":12.5}' }))).toMatchObject({ passed: true, evidence: "report.json failure_rate: 12.5" });
+    expect(checkFailureRate(outputs({ "report.json": '{"failure_rate":0}' })).passed).toBe(true);
   });
 
-  it("falls back to text with tags stripped", () => {
-    // The tag between the words defeats the first pattern ([^<]), the stripped text does not.
-    const r = checkFailureRate(outputs({ "report.html": "<b>Failure</b> <i>rate</i> <u>is 7%</u>" }));
-    expect(r.passed).toBe(true);
-    expect(r.evidence).toContain("Failure-rate pattern found in report text");
-  });
-
-  it("fails when there is no rate", () => {
-    expect(checkFailureRate(outputs({ "report.html": "<p>All good, no failures here.</p>" })).passed).toBe(false);
+  it("fails when the sidecar has no usable rate", () => {
+    for (const body of ["{}", '{"failure_rate":"12%"}', '{"failure_rate":120}', '{"failure_rate":-1}', '{"failure_rate":null}']) {
+      expect(checkFailureRate(outputs({ "report.json": body })).passed).toBe(false);
+    }
   });
 });
 
 describe("checkRankedOpportunities", () => {
-  it("counts severity badges", () => {
-    expect(
-      checkRankedOpportunities(outputs({ "report.html": '<span class="sev-high">a</span><span class="sev-med">b</span>' })),
-    ).toMatchObject({ passed: true, evidence: "Found 1 sev-high and 1 sev-med badges in report.html" });
-    expect(checkRankedOpportunities(outputs({ "report.html": '<span class="sev-high">a</span>' })).passed).toBe(false);
+  const card = (severity: string, impact = "saves 10 job-minutes a day") => ({ severity, impact });
+
+  it("defers to the AI grader without a report.json sidecar", () => {
+    expect(checkRankedOpportunities(outputs()).passed).toBeNull();
+    expect(checkRankedOpportunities(outputs({ "report.html": '<span class="sev-high">a</span><span class="sev-med">b</span>' })).passed).toBeNull();
   });
 
-  it("falls back to opportunity-card prose", () => {
-    const card = "<div>Opportunity: cache deps, high impact, will save minutes</div>";
-    const r = checkRankedOpportunities(outputs({ "report.html": card + card }));
-    expect(r.passed).toBe(true);
-    expect(r.evidence).toContain("2 opportunity cards");
-    expect(checkRankedOpportunities(outputs({ "report.html": card })).passed).toBe(false);
-    expect(checkRankedOpportunities(outputs({ "report.html": "<p>nothing</p>" })).passed).toBe(false);
+  it("counts opportunities with a severity and an impact", () => {
+    const body = JSON.stringify({ opportunities: [card("high"), card("low")] });
+    expect(checkRankedOpportunities(outputs({ "report.json": body }))).toMatchObject({
+      passed: true,
+      evidence: "report.json lists 2 opportunities with severity and impact",
+    });
   });
 
-  it("fails without a report", () => {
-    expect(checkRankedOpportunities(outputs()).passed).toBe(false);
+  it("does not count cards without a valid severity or an impact", () => {
+    const bad = JSON.stringify({ opportunities: [card("high"), card("critical"), card("med", ""), { severity: "med" }, "text"] });
+    expect(checkRankedOpportunities(outputs({ "report.json": bad }))).toMatchObject({
+      passed: false,
+      evidence: "report.json lists 1 opportunities with severity and impact (need >= 2)",
+    });
+    expect(checkRankedOpportunities(outputs({ "report.json": "{}" })).passed).toBe(false);
   });
 });
 
@@ -124,10 +116,12 @@ describe("gradeAssertion", () => {
     const dir = outputs({ "report.html": "x".repeat(1001) });
     expect(gradeAssertion("artifact_published", "Report published", dir)).toMatchObject({ text: "Report published", passed: true });
     expect(gradeAssertion("artifact_published", "t", outputs()).passed).toBe(false);
-    expect(gradeAssertion("failure_rate_computed", "t", outputs({ "report.html": "failure 5%" })).passed).toBe(true);
-    expect(gradeAssertion("failure_rate_quantified", "t", outputs({ "report.html": "failure 5%" })).passed).toBe(true);
+    const sidecar = outputs({ "report.json": '{"failure_rate":5,"opportunities":[{"severity":"high","impact":"x"},{"severity":"med","impact":"y"}]}' });
+    expect(gradeAssertion("failure_rate_computed", "t", sidecar).passed).toBe(true);
+    expect(gradeAssertion("failure_rate_quantified", "t", sidecar).passed).toBe(true);
+    expect(gradeAssertion("ranked_opportunities", "t", sidecar).passed).toBe(true);
     expect(gradeAssertion("workflow_count_found", "t", outputs()).passed).toBe(false);
-    expect(gradeAssertion("ranked_opportunities", "t", outputs()).passed).toBe(false);
+    expect(gradeAssertion("ranked_opportunities", "t", outputs()).passed).toBeNull();
     expect(gradeAssertion("data_files_saved", "t", outputs()).passed).toBe(false);
   });
 
