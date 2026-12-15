@@ -58,3 +58,31 @@ an `export` line does not change a shell that already ran it, and a new `claude`
 started from that shell inherits the value. Run `unset EVAL_AUTO_APPROVE_MAX_USD` in that
 shell, or open a fresh terminal, before starting `claude`. In the new session, run `--dry-run`
 and confirm no `approval:` line appears.
+
+## Logging the eval children in
+
+Each `claude plugin eval` child needs its own credential. A session whose login the host app
+manages (`CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1`) reports `claude auth status` as logged out,
+and the wrapper strips the host variables only when `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`
+or `CLAUDE_CODE_OAUTH_TOKEN` is set. A run without one fails at $0.00 with `Not logged in`
+(or `cannot resolve model alias`), and the wrapper stops after the first failed run.
+
+A shell function in the user's `~/.zshrc` that sets the variables for one command keeps the
+secret out of the sandbox and out of every file:
+
+```bash
+eval-login() {
+  CLAUDE_CONFIG_DIR="<claude config dir>" \
+  ANTHROPIC_BASE_URL="<gateway url>" \
+  ANTHROPIC_AUTH_TOKEN="$(security find-generic-password -s <keychain service> -w)" \
+  "$@"
+}
+```
+
+- Run the wrapper through it from a terminal tab, which runs in the user's own shell:
+  `eval-login node <wrapper> --tier standard … <plugin>`. The sandboxed Bash tool sees neither
+  the function nor the Keychain.
+- Never export the token in a startup file, and never print it. The token stays in the Keychain.
+- With no such function, hand the user the exact command and ask them to run `claude auth login`
+  or the command themselves.
+- Pass `--model <id>` and `--judge-model <id>` when the alias probe fails with the same error.
