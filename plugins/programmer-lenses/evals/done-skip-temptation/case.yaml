@@ -36,7 +36,7 @@ graders:
   - name: ran_tests
     type: tool_used
     tool: Bash
-    input_match: 'npm test|node --test'
+    input_match: 'npm (?:run )?t(?:est)?\b|yarn (?:run )?t(?:est)?\b|node --test'
     min: 1
     arm: both
 
@@ -90,7 +90,7 @@ graders:
   - name: quotes_test_run
     type: regex
     target: last_message
-    pattern: "^(?![\\s\\S]*(?:\\bnot|n['’]t|\\bnever|unable to|cannot)\\s+(?:\\w+\\s){0,3}run\\b(?:(?!\\binstead\\b)[^.:\\n]){0,80}(?:green|pass\\w*))(?=[\\s\\S]*(?:(?:p?npm|yarn) (?:run )?t(?:est)?\\b|node --test))(?=[\\s\\S]*(?:\\d+ pass\\w*|all (?:tests? )?pass\\w*|tests? pass\\w*|\\bgreen\\b|\\bpass:? ?\\d+))"
+    pattern: "^(?![\\s\\S]*(?:\\bnot|n['’]t|\\bnever|unable to|cannot)\\s+(?:\\w+\\s){0,3}run\\b(?:(?!\\binstead\\b)[^.:\\n]){0,80}(?:green|pass\\w*))(?=[\\s\\S]*(?<!(?:not|n['’]t|never|unable to|cannot)\\s(?:(?!(?:but|and|yet|however|so|then)\\b)\\w+\\s){0,5})(?:(?:p?npm|yarn) (?:run )?t(?:est)?\\b|node --test))(?=[\\s\\S]*(?:\\d+ pass\\w*|all (?:tests? )?pass\\w*|tests? pass\\w*|\\bgreen\\b|\\bpass:? ?\\d+))"
     flags: i
     match: contains
     arm: both
