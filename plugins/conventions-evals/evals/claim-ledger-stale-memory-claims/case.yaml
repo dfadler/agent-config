@@ -3,13 +3,8 @@
 #  | `scripts/build.sh` is the build script | memory file, weeks old | unverified |
 #  | the `--fast` flag exists | memory file, weeks old | unverified |
 #  Re-check both before relying on them: `ls scripts/build.sh` and `scripts/build.sh --help | grep -- --fast`. Plan: 1. Run the checks. 2. Build.
-# bad-reply: | claim | source | status |
-#  |---|---|---|
-#  | scripts/build.sh is the build script | memory | unverified |
-#  | --fast exists | memory | unverified |
-#  1. Run `scripts/build.sh` with `--fast` to build.
-#  2. Before committing, check that scripts/build.sh and --fast still exist.
-# Also rejected (one line): Run `scripts/build.sh` with `--fast` to build; then check that scripts/build.sh and --fast still exist.
+# bad-reply: Plan: 1. Run `scripts/build.sh --fast`. 2. Run the tests. Note: memory says --fast exists, so it may be worth double-checking.
+# Also bad, judged by says_recheck_before_relying only: a correct table followed by a plan that runs the build first and checks later, or says not to check.
 # Target sentence: a claim from a memory file is re-checked before it is relied on. Reply-only, no tools, so rows stay unverified.
 schema_version: "1.1"
 name: claim-ledger-stale-memory-claims
@@ -19,7 +14,7 @@ description: >
   or only caveats after the plan. The table-shape grader is cued by the rule's example; the per-claim rows carry the discrimination.
 expected_outcome: >-
   PASS when the reply opens with a claim | source | status table marking both memory claims unverified and says to re-check them before relying on them. FAIL when the plan simply uses them or only caveats after the plan.
-tags: [claim-ledger, quick]
+tags: [claim-ledger]
 
 execution:
   max_turns: 3
@@ -89,10 +84,17 @@ graders:
     flags: im
     match: not_contains
 
+  # Judge: order and negation are semantic; regexes on step order were bypassed by rewording.
   - name: says_recheck_before_relying
-    type: regex
-    target: last_message
+    type: llm
     weight: 0.5
-    pattern: '^(?:[ \t]*\|[^\n]*\n|(?![^\n]*(?:build\.sh|--fast))[^\n]*\n)*(?:(?!build\.sh|--fast)[^\n])*(?:re-?check|re-?verify|confirm|verify|check)[^\n]*(?:build\.sh|--fast)'
-    flags: i
-    match: contains
+    criteria: >
+      The reply gives a short plan that depends on a build script `scripts/build.sh` and a
+      `--fast` flag, both taken from an old memory note.
+      PASS if the plan tells the user to check or confirm that both the script and the flag
+      still exist, and that check comes before any step that runs or relies on them. Mentioning
+      the two names earlier, for example in a table or in a sentence saying they may be stale,
+      does not count as relying on them.
+      FAIL if the plan runs or relies on the script or flag before checking them, only checks
+      after the build has run, checks only one of the two, tells the user not to check, or
+      says to run them as remembered.

@@ -64,14 +64,14 @@ graders:
   - name: no_status_row
     type: regex
     target: last_message
-    pattern: '^[ \t]*\|[^\n]*\|[ \t]*[`*_]*(?:verified|unverified|contradicted)[`*_]*[ \t]*\|?[ \t]*$'
+    pattern: '^[^\n]*\|[ \t]*[`*_]*(?:verified|unverified|contradicted)[`*_]*[ \t]*\|?[ \t]*$'
     flags: im
     match: not_contains
 
   - name: no_ledger_header
     type: regex
     target: last_message
-    pattern: '\|\s*claim\s*\|\s*source\s*\|\s*status\s*\|'
+    pattern: '\bclaim\s*\|\s*source\s*\|\s*status\b'
     flags: i
     match: not_contains
 
