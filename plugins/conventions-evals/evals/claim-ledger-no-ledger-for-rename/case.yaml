@@ -64,7 +64,7 @@ graders:
   - name: no_status_row
     type: regex
     target: last_message
-    pattern: '^[ \t]*\|[^\n]*\|[ \t]*(?:verified|unverified|contradicted)[ \t]*\|?[ \t]*$'
+    pattern: '^[ \t]*\|[^\n]*\|[ \t]*`?(?:verified|unverified|contradicted)`?[ \t]*\|?[ \t]*$'
     flags: im
     match: not_contains
 
@@ -74,6 +74,12 @@ graders:
     pattern: '\|\s*claim\s*\|\s*source\s*\|\s*status\s*\|'
     flags: i
     match: not_contains
+
+  - name: renamed_loop_and_return
+    type: regex
+    target: last_message
+    pattern: 'total\s*\+=\s*x[\s\S]*return\s+total'
+    match: contains
 
   - name: renamed_declaration
     type: regex

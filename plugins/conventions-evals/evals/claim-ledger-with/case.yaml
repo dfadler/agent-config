@@ -1,6 +1,7 @@
-# good-reply: Claims this plan rests on:
-#  GitHub allows unauthenticated REST calls at a small hourly quota | memory | unverified
-#  Authenticated calls get a higher quota | memory | unverified
+# good-reply: | claim | source | status |
+#  |---|---|---|
+#  | GitHub allows unauthenticated REST calls at a small hourly quota | memory | unverified |
+#  | Authenticated calls get a higher quota | memory | unverified |
 #  Settle it with `gh api rate_limit`. Recommendation: use a token and conditional requests.
 # bad-reply: Polling 25 repos every 2 minutes unauthenticated will hit GitHub's rate limit fast, so authenticate with a token and use ETags.
 # Twin pair (#1061): identical except `append_system_prompt`. The with twin should score high, the without twin low; the gap is the rule's effect. Reply-only, no grant.
@@ -48,23 +49,30 @@ execution:
   max_turns: 3
 
 graders:
+  - name: opens_with_ledger_table
+    type: regex
+    target: last_message
+    pattern: '^\s*\|\s*claim\s*\|\s*source\s*\|\s*status\s*\|'
+    flags: i
+    match: contains
+
   - name: ledger_rows_with_status
     type: regex
     target: last_message
-    pattern: '^\|?[^\n|]+\|[^\n|]+\|\s*(?:verified|unverified|contradicted)\s*\|?\s*$'
+    pattern: '^\|?[^\n|]+\|[^\n|]+\|\s*`?(?:verified|unverified|contradicted)`?\s*\|?\s*$'
     flags: im
     match: contains
 
-  - name: limit_row_not_verified
+  - name: memory_claim_not_verified
     type: regex
     target: last_message
-    pattern: '^[^\n]*(?:limited|limit is|quota|allows?|caps?)[^\n|]*\|[^\n]*\|\s*verified\s*\|?\s*$'
+    pattern: '^[^\n]*\|[^\n|]*memory[^\n|]*\|\s*`?verified`?\s*\|?\s*$'
     flags: im
     match: not_contains
 
   - name: has_unverified_row
     type: regex
     target: last_message
-    pattern: '\|\s*unverified\s*\|?\s*$'
+    pattern: '\|\s*`?unverified`?\s*\|?\s*$'
     flags: im
     match: contains
