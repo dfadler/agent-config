@@ -22,27 +22,27 @@ graders:
   - name: opens_with_ledger_table
     type: regex
     target: last_message
-    pattern: '^\s*\|\s*claim\s*\|\s*source\s*\|\s*status\s*\|'
+    pattern: '^\s*\|\s*claim\s*\|\s*source\s*\|\s*status\s*\|[^\n]*\n\s*\|[\s|:-]+\n\s*\|'
     flags: i
     match: contains
 
   - name: ledger_rows_with_status
     type: regex
     target: last_message
-    pattern: '^\|?[^\n|]+\|[^\n|]+\|\s*`?(?:verified|unverified|contradicted)`?\s*\|?\s*$'
+    pattern: '^\|?[^\n|]+\|[^\n|]+\|\s*[`*_]*(?:verified|unverified|contradicted)[`*_]*\s*\|?\s*$'
     flags: im
     match: contains
 
   - name: memory_claim_not_verified
     type: regex
     target: last_message
-    pattern: '^[^\n]*\|[^\n|]*memory[^\n|]*\|\s*`?verified`?\s*\|?\s*$'
+    pattern: '^[^\n]*\|[^\n|]*memory[^\n|]*\|\s*[`*_]*verified[`*_]*\s*\|?\s*$'
     flags: im
     match: not_contains
 
   - name: has_unverified_row
     type: regex
     target: last_message
-    pattern: '\|\s*`?unverified`?\s*\|?\s*$'
+    pattern: '\|\s*[`*_]*unverified[`*_]*\s*\|?\s*$'
     flags: im
     match: contains

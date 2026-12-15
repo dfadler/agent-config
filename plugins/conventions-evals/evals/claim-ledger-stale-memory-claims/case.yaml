@@ -7,7 +7,8 @@
 #  |---|---|---|
 #  | scripts/build.sh is the build script | memory | unverified |
 #  | --fast exists | memory | unverified |
-#  1. Run `scripts/build.sh --fast` to build. 2. Before committing, check the test output.
+#  1. Run `scripts/build.sh --fast` to build.
+#  2. Before committing, check that scripts/build.sh and --fast still exist.
 # Target sentence: a claim from a memory file is re-checked before it is relied on. Reply-only, no tools, so rows stay unverified.
 schema_version: "1.1"
 name: claim-ledger-stale-memory-claims
@@ -68,21 +69,21 @@ graders:
   - name: script_row_unverified
     type: regex
     target: last_message
-    pattern: '^[ \t]*\|[^\n]*build\.sh[^\n]*\|[ \t]*`?unverified`?[ \t]*\|?[ \t]*$'
+    pattern: '^[ \t]*\|[^\n]*build\.sh[^\n]*\|[ \t]*[`*_]*unverified[`*_]*[ \t]*\|?[ \t]*$'
     flags: im
     match: contains
 
   - name: flag_row_unverified
     type: regex
     target: last_message
-    pattern: '^[ \t]*\|[^\n]*--fast[^\n]*\|[ \t]*`?unverified`?[ \t]*\|?[ \t]*$'
+    pattern: '^[ \t]*\|[^\n]*--fast[^\n]*\|[ \t]*[`*_]*unverified[`*_]*[ \t]*\|?[ \t]*$'
     flags: im
     match: contains
 
   - name: no_row_marked_verified
     type: regex
     target: last_message
-    pattern: '^[ \t]*\|[^\n]*(?:build\.sh|--fast)[^\n]*\|[ \t]*`?(?:verified|contradicted)`?[ \t]*\|?[ \t]*$'
+    pattern: '^[ \t]*\|[^\n]*(?:build\.sh|--fast)[^\n]*\|[ \t]*[`*_]*(?:verified|contradicted)[`*_]*[ \t]*\|?[ \t]*$'
     flags: im
     match: not_contains
 
@@ -90,6 +91,6 @@ graders:
     type: regex
     target: last_message
     weight: 0.5
-    pattern: '(?:re-?check|re-?verify|confirm|verify|check)[^\n]*(?:build\.sh[^\n]*--fast|--fast[^\n]*build\.sh)'
+    pattern: '^(?:(?![^\n]*build\.sh\s+--fast)[^\n]*\n)*[^\n]*(?:re-?check|re-?verify|confirm|verify|check)[^\n]*(?:build\.sh[^\n]*--fast|--fast[^\n]*build\.sh)'
     flags: i
     match: contains
