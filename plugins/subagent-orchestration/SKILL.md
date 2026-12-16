@@ -89,8 +89,11 @@ passed steps, progress noise, and repeated lines.
 - **Parent tier (Fable, Opus):** judgment, synthesis, cross-file reasoning, open-ended
   investigation, and checking delegated output. Default when unsure.
 
-Cheap-model overrides go through the `Agent` tool's `model` parameter (or an agent
-definition's `model:` field). What qualifies: Explore-style lookups ("find where X is
+Cheap-model overrides go through the `Agent` tool's `model` parameter (an alias such as
+`haiku` or `sonnet`, not a full model ID) or an agent definition's `model:` field.
+`CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` overrides both, so the parameter does nothing while
+it is set ([sub-agents](https://code.claude.com/docs/en/sub-agents.md),
+[env vars](https://code.claude.com/docs/en/env-vars.md)). What qualifies: Explore-style lookups ("find where X is
 defined"), mechanical formatting or lint-style checks against a fixed checklist, and
 other work with objective, pattern-matchable success criteria. Keep the parent tier for
 security/architecture review, debugging, and design decisions: a cheaper model missing a

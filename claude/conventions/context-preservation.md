@@ -18,8 +18,9 @@ Delegating also saves cost, not only context. On the top-tier model (Fable, Opus
 that needs no deep reasoning goes to a cheaper one through the `Agent` tool's `model`
 parameter: `haiku` for lookups, reads and condensing output; `sonnet` for
 well-specified edits, test runs and drafting. Judgment, design and root-cause debugging
-stay on the main model, which also checks what comes back before relying on it. Never
-delegate a step whose failure is costly and hard to spot (deletes, pushes, publishing).
+stay on the main model, which also checks what comes back before relying on it. Keep
+a step whose failure is costly and hard to spot (deletes, pushes, publishing) on the main
+model.
 
 Small, bounded work (a single-file edit, a quick lookup) stays in the main context.
 For routing between a direct answer, one `Agent` call, and a `Workflow`, and for the
