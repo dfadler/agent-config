@@ -20,7 +20,7 @@
 | LONSDORF-026 | Wrap impure actions as deferred values, run them once at the edge; he later softens: promises are not bad, the extra run step annoys. | C,D | 10 | https://www.youtube.com/watch?v=YR8zXjGcOWw |
 | LONSDORF-030 | Stacked containers can be composed into one map; be skeptical of deep transformer stacks in JavaScript (2014 deck). | C | 3 | https://www.slideshare.net/slideshow/fffp/38338903 |
 | LONSDORF-046 | Describe effects as data and swap interpreters, including a fake for tests. Source tooling is 2016-era; teammates found the indirection frustrating. | C,D | 9 | https://github.com/DrBoolean/freeky |
-| LONSDORF-049 | Write pipelines point-free where it reads well; it is a litmus test for small functions; a journalist paraphrase says it can hide intent. | C | 6 | https://github.com/MostlyAdequate/mostly-adequate-guide/blob/master/ch05.md |
+| LONSDORF-049 | Write pipelines point-free where it reads well; it is a litmus test for small functions but can hide intent. | C | 6 | https://github.com/MostlyAdequate/mostly-adequate-guide/blob/master/ch05.md |
 | LONSDORF-050 | Early advice prefers compose over chain; later advice calls dot-chaining over ordinary data fine for daily work. | C,D | 4 | https://www.youtube.com/watch?v=YR8zXjGcOWw |
 | LONSDORF-054 | Write tiny one-off functions as each line demands and keep reusable helpers apart from app logic; he concedes teammates find the indirection frustrating. | C | 2 | https://www.youtube.com/watch?v=Di0-3GEOvtg |
 | LONSDORF-056 | Pipelines resist a quick hack line mid-pipeline; extend with a composable piece. A personal claim, reference only. | C,T | 1 | https://www.youtube.com/watch?v=SfWR3dKnFIo |

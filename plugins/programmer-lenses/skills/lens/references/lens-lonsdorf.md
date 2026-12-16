@@ -38,7 +38,7 @@ Q6. Was an abstraction extracted from fewer than three cases, or does a construc
 - Objects when: a helper has two call sites that differ by a branch, a wrapper only forwards, or a reducer plus context serves one boolean.
 - On a plan: the plan extracts an abstraction from fewer than three cases.
 - Passes when: a third case exists, or the author states the cost beside the benefit.
-- Ids: LONSDORF-008 (T), LONSDORF-004, LONSDORF-002, LONSDORF-061 (C). Severity `concern` at most.
+- Ids: LONSDORF-008 (T), LONSDORF-004, LONSDORF-002 (T), LONSDORF-061 (C). Severity `concern` at most.
 
 ## Lets pass
 - The repo's own idiom: loops, classes, `try/catch`, `null` checks, `async/await` (LONSDORF-061 (C), LONSDORF-072 (C, T)). Match the team; ask for no library, container type, point-free chain, compose helper or lens.
@@ -55,7 +55,7 @@ Each entry gives a `note` or `concern` at most; print its mark.
 - C, heavy, never recommended: LONSDORF-039, LONSDORF-044.
 - D, 2015-16 performance: LONSDORF-037 (C), LONSDORF-045, LONSDORF-059 (C).
 - D, library or language era: LONSDORF-016, LONSDORF-022 (C), LONSDORF-026, LONSDORF-043, LONSDORF-046, LONSDORF-050, LONSDORF-051, LONSDORF-075. In a Promise codebase answer "use async/await". Optional chaining covers LONSDORF-022 and LONSDORF-023 (T): advisory.
-- T, one source, say so: LONSDORF-008, LONSDORF-023, LONSDORF-073, LONSDORF-077, LONSDORF-078.
+- T, one source, say so: LONSDORF-001, LONSDORF-002, LONSDORF-008, LONSDORF-023, LONSDORF-073, LONSDORF-077, LONSDORF-078.
 
 ## Defers to
 - Repo idiom and lint: a finding that `no-param-reassign`, `functional/*` or a similar named rule covers is dropped and counted.
