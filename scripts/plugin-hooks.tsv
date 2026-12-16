@@ -25,3 +25,4 @@ Stop	-	collab-retro	collab-retro/scripts/ts/incident-nudge-hook.ts	-
 PreToolUse	Bash	gh-publish-guide	gh-publish-guide/scripts/ts/protected-remote-hook.ts	-
 PreToolUse	Read|Grep|Glob|Bash	read-guard	read-guard/scripts/ts/read-guard-hook.ts	-
 PreToolUse	ExitPlanMode|Bash	decision-gate	decision-gate/scripts/ts/decision-gate-hook.ts	-
+UserPromptSubmit	-	decision-gate	decision-gate/scripts/ts/concern-check-hook.ts	-
