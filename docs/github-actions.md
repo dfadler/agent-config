@@ -198,7 +198,7 @@ increasing cost:
 5. **Local reproduction (`act`, via Docker) or SSH-into-the-runner
    (`mxschmitt/action-tmate`)** — last resort, and neither can diagnose a
    workflow-*syntax* error or a run that never reaches a runner (`actionlint`
-   is the required check for that; it never gets far enough to help there).
+   is the check to run for that; it never gets far enough to help there).
    For an in-progress run's actual runtime behavior: `act` doesn't guarantee
    parity with a real hosted runner (secrets handling and service containers
    are the usual divergence points) — lower value here, since every workflow

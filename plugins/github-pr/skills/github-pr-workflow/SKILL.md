@@ -113,7 +113,7 @@ for local reproduction (`act`) or a guarded, temporary `action-tmate` step as a
 last resort — see the `github-pr:pr-checks` skill (Step 2) for the
 exact order, flags, and safety guards, and `docs/github-actions.md` for the
 full rationale and incident history. `bash scripts/ci.sh lint-actions`/`actionlint` remain
-the required check for a workflow-*syntax* problem — none of the above can
+the check to run for a workflow-*syntax* problem — none of the above can
 diagnose one, since a syntax error never reaches a runner.
 
 ## When `gh pr` fails on a rate limit
