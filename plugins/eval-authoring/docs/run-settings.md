@@ -79,9 +79,10 @@ eval-login() {
 }
 ```
 
-- Run the wrapper through it from a terminal tab, which runs in the user's own shell:
-  `eval-login node <wrapper> --tier standard … <plugin>`. The sandboxed Bash tool sees neither
-  the function nor the Keychain.
+- Run the wrapper through it: `eval-login node <wrapper> --tier standard … <plugin>`. Check first
+  that it works: `eval-login claude auth status` should print `"loggedIn": true` where plain
+  `claude auth status` prints `false`. A terminal tab runs in the user's own shell and always sees
+  the function; the sandboxed Bash tool sees it only when the shell it starts loads that startup file.
 - Never export the token in a startup file, and never print it. The token stays in the Keychain.
 - With no such function, hand the user the exact command and ask them to run `claude auth login`
   or the command themselves.
