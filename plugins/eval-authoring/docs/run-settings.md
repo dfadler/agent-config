@@ -63,12 +63,14 @@ and confirm no `approval:` line appears.
 
 Each `claude plugin eval` child needs its own credential. A session whose login the host app
 manages (`CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1`) reports `claude auth status` as logged out,
-and the wrapper strips the host variables only when `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`
-or `CLAUDE_CODE_OAUTH_TOKEN` is set. A run without one fails at $0.00 with `Not logged in`
-(or `cannot resolve model alias`), and the wrapper stops after the first failed run.
+and the wrapper strips the host variables only when `ANTHROPIC_AUTH_TOKEN` or
+`ANTHROPIC_API_KEY` is set (`evalChildEnv` in `run-evals.ts`). A run without one fails at $0.00
+with `Not logged in` (or `cannot resolve model alias`). In one observed run the wrapper stopped
+after the first failed run; do not rely on that, and read the first run's output before
+waiting on the rest.
 
 A shell function in the user's `~/.zshrc` that sets the variables for one command keeps the
-secret out of the sandbox and out of every file:
+secret out of every file and out of the shell's own environment:
 
 ```bash
 eval-login() {
@@ -83,6 +85,9 @@ eval-login() {
   that it works: `eval-login claude auth status` should print `"loggedIn": true` where plain
   `claude auth status` prints `false`. A terminal tab runs in the user's own shell and always sees
   the function; the sandboxed Bash tool sees it only when the shell it starts loads that startup file.
+- The token reaches the command and the eval children it starts, so the function protects the
+  token at rest, not from that command. Run it from a terminal tab to keep the token out of the
+  sandboxed Bash tool; from the Bash tool, the command and its children hold it.
 - Never export the token in a startup file, and never print it. The token stays in the Keychain.
 - With no such function, hand the user the exact command and ask them to run `claude auth login`
   or the command themselves.
