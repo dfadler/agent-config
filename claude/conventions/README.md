@@ -49,6 +49,7 @@ Full reasoning for each verdict, plus the duplication check and follow-up list:
 | `why-question-shape.md` | Opt-in include |
 | `prefer-real-chrome.md` | Opt-in include (advisory; the deny rule it names is the enforced form) |
 | `user-evidence-over-spec.md` | Opt-in include (must fire before the premise is trusted; no skill trigger fits) |
+| `claim-ledger.md` | Opt-in include (failure is not noticing a claim is deciding a direction; no skill trigger fits; extends `cite-platform-claims.md`) |
 | `context-preservation.md` | Opt-in include (threshold rule; mechanics in the `subagent-orchestration` skill) |
 | `background-tasks.md` | Opt-in include (failure is not noticing a task left running; no skill trigger fits; workflow habit, not a safety baseline) |
 | `inline-widgets.md` | Opt-in include (failure is not noticing a chance to draw; only hosts with the widget tool; skill-authoring side is `inline-widgets:add-widgets`) |
