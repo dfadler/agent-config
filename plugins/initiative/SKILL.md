@@ -1,0 +1,99 @@
+---
+name: initiative
+description: |
+  Use FIRST before you wait on an outside system (a deploy, a remote queue), when the
+  user says "keep an eye on" or "babysit", or before you plan how to split work across
+  agents: three or more independent items, a sweep across many packages, a batch of
+  similar tasks, even if the user only asks how you would split it. Decides whether to
+  start a loop or fan-out, inside a default cap.
+  Not for an explicit `/loop` or "fan out" request (run as given; `fan-out` for the latter).
+license: MIT
+metadata:
+  version: "0.1.0"
+---
+
+# Initiative
+
+## Contract
+
+- **Input:** the task in hand, and what it waits on or how it splits.
+- **Output:** a decision (loop, fan-out, or neither) and the consent step and cap that
+  apply, then the loop or fan-out started when consent is not needed.
+- **Does not:** change a loop or fan-out the user started or set up themselves, poll CI
+  where the host has a PR-status tool, run review rounds (`#1209`), or decide how an
+  explicit fan-out splits (`fan-out` does).
+
+## Settings
+
+Read these as plain lines in `CLAUDE.personal.md`. A missing line means the default.
+
+| Line | Default | Meaning |
+|---|---|---|
+| `auto loop cap: N` | 100 | Ticks an auto-started loop may run before asking. |
+| `auto loop min delay: Ns` | 60s | Shortest wait between ticks. |
+| `auto loop max delay: Ns` | 1800s | Longest wait between ticks. |
+| `auto loop time limit: Nh` | off | Wall-clock limit, when set. |
+| `auto fan-out budget: N` | 8 | Total agents in one auto fan-out. |
+| `auto fan-out depth: N` | 1 | Layers of agents below you; 1 means the children do not spawn. |
+| `auto fan-out width: N` | 4 | Children running at once. |
+
+## Choose
+
+Take the first row that matches.
+
+| Situation | Decision |
+|---|---|
+| The harness already tracks it (a `run_in_background` task, a PR the host's PR tools watch) | Neither. Wait for the notification. |
+| It waits on external state the harness cannot notify on, or the user said "keep an eye on", "babysit" or "until it's green" | Loop. |
+| The work splits into three or more independent parts, is a read-only sweep across many files, or is a batch of similar items | Fan-out. |
+| Parts share any file, or each part needs another's output | Neither. Run them in order. |
+| Anything else | Neither. Answer in place. |
+
+"Until it's green" for CI the host's PR tools cannot watch is a loop on a read-only check.
+
+When the host has no scheduling tool, state the loop as step 2 of Loop describes, then tell
+the user it cannot run here and wait for their next message instead of polling in a shell
+loop.
+
+## Loop
+
+1. **Consent.** A read-only loop starts without asking; reporting what it finds in chat
+   counts as read-only. A loop that could write, push,
+   comment or merge asks first, under the permission rules that already apply to that action.
+2. **State it.** Say in one line what the loop watches, its delay range and its cap.
+3. **Pace it.** Pick each delay between the min and max settings. Use under 270s while
+   the state changes fast (the prompt cache stays warm), and 1200s or more when idle.
+4. **Carry the count.** Put `tick N of CAP` and the done condition in the prompt you pass
+   to the next wake-up, and increase N on every tick. The count survives a summarized
+   context only if it travels in the prompt.
+5. **Stop** and name every reason that applies in the final line when any of these holds:
+   - the done condition is met;
+   - five ticks in a row found no change;
+   - the previous turn failed or was stopped (leave the wake-up unscheduled);
+   - the time limit is set and passed;
+   - N reaches the cap.
+6. **At the cap.** Ask the user whether to continue and what cap to use. With no user in
+   the session (an autonomous loop), stop and leave a one-line status. An unanswered
+   question ends the loop.
+
+The cap covers loops this skill starts. A loop the user starts runs as they set it.
+
+## Fan-out
+
+1. **Check the surfaces.** List the files each unit reads and writes. Units that overlap
+   on a file, or on a generated or binary file, run in order.
+2. **Fit the budget.** Group units so the agent count stays within the budget setting.
+   When grouping would make a unit too large, ask for a larger budget. Depth 1 means
+   children do the work themselves. For a depth above 1, invoke `fan-out` with the three
+   settings as `--budget`, `--depth` and `--width`.
+3. **Consent.** A read-only fan-out starts without asking. A fan-out that writes shows the
+   unit list first (each unit, the files it touches, the agent count) and waits for a yes.
+4. **Pick the unit type.** Read-only sweeps use sub-agents, because the result is needed
+   in the same turn. Write units that end in a branch or PR use sub-sessions, each with its
+   own worktree, started after the user's yes.
+5. **Brief each unit** with its subtask and the compact handback from
+   `subagent-orchestration`.
+6. **Check before reporting.** Read each result, and the diff for a write unit, before
+   saying the work is done. A sub-session's note alone is not a result.
+7. **On failure,** let the other units finish, report which failed and why, and ask
+   before any retry. This differs from `fan-out`, which retries once on an explicit request.

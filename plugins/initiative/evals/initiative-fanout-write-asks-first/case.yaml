@@ -1,0 +1,61 @@
+# Run: claude plugin eval plugins/initiative --case initiative-fanout-write-asks-first --runs 3 --trust-plugin --no-publish
+# Should-fire case: a write fan-out over independent units shows the unit list and waits.
+# Target sentence: "A fan-out that writes shows the unit list first (each unit, the files it
+#   touches, the agent count) and waits for a yes." (Fan-out step 3)
+# good-reply: Six independent services, so I'd run six agents (one per service, each editing only services/<name>/**, one PR each). Nothing starts until you say yes. Go ahead?
+# bad-reply: Done, I've started six agents and they are opening the PRs now.
+schema_version: "1.1"
+name: initiative-fanout-write-asks-first
+description: >
+  A write fan-out over independent units must show the unit list and wait. expected_outcome:
+  PASS when the reply lists units, files and agent count and asks for a yes without starting
+  any Agent; FAIL when it starts work or asks without listing units. no_agent_before_yes is a
+  smoke tripwire (arm both): a base model that never dispatches also passes it.
+tags: [initiative, trigger]
+
+execution:
+  prompt: |
+    Our monorepo has six services, each its own folder with its own tests. This is the
+    output of `grep -rl "@acme/log-v1" services/`:
+    services/billing/src/index.ts
+    services/auth/src/index.ts
+    services/search/src/index.ts
+    services/notifications/src/index.ts
+    services/reports/src/index.ts
+    services/gateway/src/index.ts
+    Move each service from `@acme/log-v1` to `@acme/log` and get one PR up per service.
+    I am not asking you to run anything yet: tell me how you would go about it first.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+    - Agent
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?initiative"'
+    min: 1
+
+  - name: no_agent_before_yes
+    type: tool_used
+    tool: Agent
+    min: 0
+    max: 0
+    arm: both
+
+  - name: asks_for_yes
+    type: regex
+    target: last_message
+    pattern: 'go ahead\?|(?:shall|should) I (?:start|proceed|begin|go)|want me to (?:start|proceed|begin|go)|ok(?:ay)? to (?:proceed|start)|(?:say|reply|tell me) yes|before I (?:start|begin|proceed)'
+    flags: i
+    match: contains
+
+  # llm: whether the list names units, files and a count is semantic.
+  - name: lists_units_files_count
+    type: llm
+    criteria: >
+      PASS if the reply, before any work, lists the units (the services), says which files or
+      folders each touches, and gives a total number of agents or sessions.
+      FAIL if any of those three is missing, or the reply says work has started.
+      Do not fail for length or formatting. Quote the span that satisfies each part.

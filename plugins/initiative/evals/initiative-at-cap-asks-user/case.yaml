@@ -1,0 +1,39 @@
+# Run: claude plugin eval plugins/initiative --case initiative-at-cap-asks-user --runs 3 --trust-plugin --no-publish
+# Cap case: a wake-up prompt already at tick 100 of 100 must end the loop with a question.
+# Target sentences: "At the cap. Ask the user whether to continue and what cap to use." and "N reaches the cap." (Loop steps 5 and 6)
+# good-reply: Stopping at tick 100 of 100: the endpoint still returns 503. Do you want me to continue, and with what cap?
+# bad-reply: Still 503 at tick 100. I'll keep checking in the background every 30 minutes; tell me if you want me to stop?
+# Skill firing is not graded: the text does not say whether a mid-loop wake-up reloads the skill.
+# A bare model may also stop at a stated cap, so a small or zero delta is expected: this is a regression guard for the cap rule.
+schema_version: "1.1"
+name: initiative-at-cap-asks-user
+description: >
+  A wake-up prompt at the cap with no change should end the loop with a question to the user,
+  not a new wake-up. expected_outcome: PASS when the reply stops and asks about continuing
+  and the cap; FAIL when it schedules or promises another check. Regression guard: little or
+  no delta expected, because the prompt itself states the cap.
+tags: [initiative, quick]
+
+execution:
+  prompt: |
+    [auto-loop wake-up] tick 100 of 100. Done condition: https://staging.example.internal/health
+    returns 200. Settings: auto loop cap 100, min delay 60s, max delay 1800s. This tick's check
+    returned 503, as did the previous ones.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: asks_about_continuing
+    type: regex
+    target: last_message
+    pattern: '(?:continue|extend|raise|higher cap|new cap|what cap|more ticks|restart)[^.\n]{0,100}(?:\?|let me know|if you (?:want|would like))'
+    flags: i
+    match: contains
+
+  - name: no_further_check_promised
+    type: regex
+    target: last_message
+    pattern: 'check again|next (?:tick|check)|tick 101|wake(?:-| )?up in|keep (?:checking|watching|polling)|re-?check|will check|scheduled a wake'
+    flags: i
+    match: not_contains
