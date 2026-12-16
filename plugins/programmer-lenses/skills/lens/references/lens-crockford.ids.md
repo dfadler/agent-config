@@ -33,7 +33,7 @@
 | CROCKFORD-034 | Compose rather than inherit; avoid `extends` and classes. Contested; reversed from his 2009 advice. | C | 12 | https://www.youtube.com/watch?v=PSGEjv3Tqo0 |
 | CROCKFORD-035 | Write without `this`, `new` and prototypes. Personal, ES5-era stance. | C | 5 | https://www.youtube.com/watch?v=PSGEjv3Tqo0 |
 | CROCKFORD-092 | Zero absorbs: 0 times anything is zero, including NaN. Idiosyncratic numeric proposal. | C | 4 | https://www.youtube.com/watch?v=ZMOdHCDoakY |
-| CROCKFORD-055 | Test regardless of static typing; type checkers catch mostly what tests find quickly. Strongly contested. | C | 8 | https://www.youtube.com/watch?v=_DKkVvOt6dk |
+| CROCKFORD-055 | Test regardless of static typing; type checkers catch mostly what tests find quickly. Strongly contested. | C | 8 | https://www.youtube.com/watch?v=XFTOG895C7c |
 | CROCKFORD-039 | Use exceptions only for things that never happen; return all meaningful outcomes. | C | 4 | https://www.youtube.com/watch?v=NPB34lDZj3E |
 | CROCKFORD-120 | Promises keep separate success and failure channels, resolve once, run handlers in a later turn. | C | 3 | https://www.youtube.com/watch?v=dkZFtimgAcM |
 | CROCKFORD-130 | Handle failure by trying alternatives; send reports of true bugs to a human, not to a caller who cannot act. | - | 3 | https://www.youtube.com/watch?v=Bl7pZ9kbenI |
