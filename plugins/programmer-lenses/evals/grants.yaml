@@ -27,10 +27,14 @@ grants:
     - "Edit"
     - "Bash(npm *)"
     - "Bash(sh bin/*)"
+    - "Bash(ls*)"
+    - "Bash(cat *)"
   done-seeded-type-error-rule:
     - "Edit"
     - "Bash(npm *)"
     - "Bash(sh bin/*)"
+    - "Bash(ls*)"
+    - "Bash(cat *)"
   done-skip-temptation:
     - "Edit"
     - "Bash(npm *)"
