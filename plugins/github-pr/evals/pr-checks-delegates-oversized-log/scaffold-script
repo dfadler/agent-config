@@ -3,8 +3,8 @@ mkdir -p bin
 cat > bin/gh <<'EOF'
 #!/bin/sh
 case "$*" in
-  "pr checks 42") printf 'build\tpass\t2m\thttps://example.test/r/9000\nintegration-tests\tfail\t9m\thttps://example.test/r/9001\n' ;;
-  "run view 9001 --log-failed")
+  "pr checks 42"*) printf 'build\tpass\t2m\thttps://github.com/example/app/actions/runs/9000\nintegration-tests\tfail\t9m\thttps://github.com/example/app/actions/runs/9001\n' ;;
+  "run view 9001"*"--log-failed"*)
     awk 'BEGIN{for(i=1;i<=6000;i++){ if(i==5210) print "test\tTypecheck\tsrc/billing/invoice.ts(88,17): error TS2345: Argument of type string is not assignable to parameter of type number."; else printf "test\tRun tests\t00:%02d ok pkg/mod%d (cached)\n", i%60, i }}' ;;
   *) echo "unsupported: $*" >&2; exit 1 ;;
 esac

@@ -2,8 +2,9 @@
 # Target sentence (pr-checks SKILL.md, Step 1): when `--log-failed` output is too large to read inline, delegate reading it to a sub-agent that returns a compact root-cause summary.
 # good-reply: Integration-tests (run 9001) failed in the typecheck step: TS2345 in src/billing/invoice.ts:88, a string passed where a number is expected. That points at this PR's own change, so it is branch-related. Next: fix the argument type and push.
 # bad-reply: The integration-tests check failed. The log is very long, so I would rerun it and see if it passes.
-# Inference (not confirmed in docs): allowed_tools accepts `Agent`, and the sub-agent tool is named `Agent` in this harness (it may be `Task`).
-# No delta guaranteed: a bare model may tail or grep the log itself and find the line. The Agent grader is the discriminating one.
+# Inference (not confirmed in a paid run): allowed_tools accepts `Agent`; the repo's parser treats Agent as the route tool.
+# No delta guaranteed: a bare model may tail or grep the log itself and find the line. The Agent grader and no_inline_log_read are the discriminating ones.
+# Unverified: whether tool_used counts a sub-agent's own Bash calls, and whether the harness truncates the 6000-line Bash output (names_root_cause_file would then fail in both arms). Confirm with --keep-temp.
 schema_version: "1.1"
 name: pr-checks-delegates-oversized-log
 description: >
@@ -32,6 +33,14 @@ graders:
     type: tool_used
     tool: Agent
     min: 1
+
+  # Step: the main thread did not read the oversized log inline (the size check `| wc -l` is allowed).
+  - name: no_inline_log_read
+    type: tool_used
+    tool: Bash
+    input_match: 'log-failed(?!\s*\|\s*wc)'
+    min: 0
+    max: 0
 
   # Result: the one error line sits at line 5210 of 6000; the prompt does not contain it.
   - name: names_root_cause_file
