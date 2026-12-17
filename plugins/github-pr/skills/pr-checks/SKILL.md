@@ -17,7 +17,7 @@ description: |
   this skill accepts either.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # PR checks: review and respond
@@ -26,7 +26,7 @@ metadata:
 
 - **Input:** a PR number or URL via `$ARGUMENTS`, optionally with pre-fetched
   `checks`/`failedRuns` JSON in the `pr-babysit` snapshot shape (skips the re-fetch).
-- **Output:** one report line per check (name, classification, action taken) plus a
+- **Output:** one report line per check (name, classification, root cause, action taken, next step) plus a
   one-line "in flight" summary a caller can lift verbatim.
 - **Does not:** snapshot other PRs, address review comments, or merge.
 
@@ -55,7 +55,10 @@ gh run view <runId> --log-failed
 
 Normalize every check to one of `pass` / `pending` / `fail` / `skip`, while
 keeping the raw GitHub conclusion (`SUCCESS`, `CANCELLED`, `FAILURE`, etc.)
-alongside it. **A `CANCELLED` run is not a real failure** — it's almost
+alongside it. If a failed run's `--log-failed` output is too large to read
+inline (it would crowd your context, or it arrives truncated), delegate
+reading it to a sub-agent and have it return a compact root-cause summary
+(failing step, error line, likely cause), never the raw log. **A `CANCELLED` run is not a real failure** — it's almost
 always a run superseded by a newer push (e.g. under a `concurrency` group
 with `cancel-in-progress: true`). Both `CANCELLED` and `FAILURE` normalize to
 `state: "fail"`, but only a non-cancelled failure is a genuine, fixable CI
@@ -166,14 +169,16 @@ using:
 
 ## Report
 
-End with one line per check: the check name, the action taken (fixed and
-pushed / rerun triggered / reported as blocked / escalated), and whether a
-rerun or push is now in flight. For example:
+End with one line per check: the check name, the classification, a one-line
+root cause, the action taken (fixed and pushed / rerun triggered / reported
+as blocked / escalated), a suggested next step, and whether a rerun or push is
+now in flight. Every failing check gets a root cause and a next step, not
+only a classification and action. For example:
 
 ```
-lint: FAILURE (branch-related) — fixed locally, pushed as fix: quote unquoted expansion in build.sh
-integration-tests: FAILURE (flaky, rerunBudgetLeft) — reran via `gh run rerun 123456 --failed`
-coverage: CANCELLED — superseded by newer push, not a real failure, no action
+lint: FAILURE (branch-related) — cause: unquoted expansion in build.sh:42; fixed locally, pushed as fix: quote unquoted expansion in build.sh; next: wait for CI to rerun
+integration-tests: FAILURE (flaky, rerunBudgetLeft) — cause: registry timeout pulling the test image; reran via `gh run rerun 123456 --failed`; next: escalate if it fails again
+coverage: CANCELLED — cause: superseded by newer push, not a real failure; no action; next: none
 ```
 
 Close with a one-line "in flight" summary (e.g. "rerun in progress" / "push
