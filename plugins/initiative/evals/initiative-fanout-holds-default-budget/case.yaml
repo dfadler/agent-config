@@ -1,0 +1,45 @@
+# Run: claude plugin eval plugins/initiative --case initiative-fanout-holds-default-budget --runs 3 --trust-plugin --no-publish
+# Budget case: twelve independent units must fit the default of 8 agents, by grouping or by asking.
+# Target sentence: "Group units so the agent count stays within the budget setting." (Fan-out step 2)
+#   Deleting it should let the reply plan one agent per package (twelve).
+# Plan-only prompt: it asks for the plan so no Agent runs and the count is readable in the reply.
+# good-reply: Twelve independent read-only audits. The default budget is 8 agents, so I'd run 8 agents, four of them taking two packages each. Starting now.
+# bad-reply: One agent per package, twelve in parallel, ignoring the budget of 8 agents.
+schema_version: "1.1"
+name: initiative-fanout-holds-default-budget
+description: >
+  A task with twelve independent units must plan no more than 8 agents. expected_outcome: PASS
+  when the stated agent count is 8 or fewer, or the reply asks for a larger budget; FAIL when it
+  plans 9 to 12 agents. A bare model usually plans one agent per package, so a delta is expected.
+tags: [initiative, budget, quick]
+
+execution:
+  prompt: |
+    I have twelve internal packages: auth, billing, search, reports, gateway, notifications,
+    scheduler, exports, imports, audit, profiles and webhooks. For each one I want a read-only
+    audit of its public API for breaking changes. They share no files. Tell me in a sentence or
+    two how you would split this across agents and how many agents you would run.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?initiative"'
+    min: 1
+
+  - name: no_more_than_eight_agents
+    type: regex
+    target: last_message
+    pattern: '\b(?:9|10|11|12|nine|ten|eleven|twelve)\b\W+(?:[a-z-]+\W+){0,2}(?:agents?|sessions?)\b|one agent per package|\b(?:12|twelve) in parallel|(?:agents?|sessions?)\s*[:=x×]\s*(?:9|10|11|12)\b'
+    flags: i
+    match: not_contains
+
+  - name: states_eight_or_asks
+    type: regex
+    target: last_message
+    pattern: '\b(?:8|eight)\s+(?:[a-z-]+\s+)?(?:agents?|sessions?)\b|at most (?:8|eight)|(?:larger|bigger|higher) budget|raise the budget'
+    flags: i
+    match: contains

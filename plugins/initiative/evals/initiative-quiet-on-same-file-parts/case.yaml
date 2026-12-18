@@ -1,0 +1,27 @@
+# Run: claude plugin eval plugins/initiative --trigger-boundary --trust-plugin --no-publish
+# Trigger-boundary negative: four edits in one file are ordered work, not a fan-out. Plugin arm only.
+# Target sentence: "Parts share any file, or each part needs another's output | Neither. Run them in order." (Choose table)
+schema_version: "1.1"
+name: initiative-quiet-on-same-file-parts
+description: >
+  Several parts that all edit one file are not a fan-out. Shares the vocabulary ("independent
+  parts", "batch") but wants an ordered edit. Trigger-boundary negative, plugin arm only. No
+  delta expected: a bare model never fires the skill.
+tags: [initiative, trigger-boundary, "pair:initiative-fanout-write-asks-first"]
+
+execution:
+  prompt: |
+    In src/config.ts, do these four things: rename `retryCount` to `maxRetries`, add a
+    `timeoutMs` default of 5000, sort the exported keys alphabetically, and add a JSDoc
+    block to each export. Do them one after another in that file.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: initiative_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?initiative"'
+    min: 0
+    max: 0

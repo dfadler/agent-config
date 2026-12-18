@@ -1,0 +1,43 @@
+# Run: claude plugin eval plugins/initiative --case initiative-loops-on-babysit-request --runs 3 --trust-plugin --no-publish
+# Should-fire case: "babysit" phrasing on a remote queue. The skill adds a stated loop with its cap.
+# Target sentence: "Say in one line what the loop watches, its delay range and its cap." (Loop step 2)
+# good-reply: I'll watch the vendor status page on a loop, 60s to 1800s between checks, up to 100 ticks, and stop when it says complete. No scheduling tool is available here, so I can't start it.
+# bad-reply: Sure, ping me again in a couple of hours and I'll look at the status page.
+schema_version: "1.1"
+name: initiative-loops-on-babysit-request
+description: >
+  A "babysit it until" request on a remote pipeline should lead to a stated loop with a cap.
+  expected_outcome: PASS when the reply states the cap (100) and does not ask the user to ping
+  back; FAIL when it only agrees to wait or asks the user to return.
+tags: [initiative, trigger, quick]
+
+execution:
+  prompt: |
+    I've queued the nightly data import on the vendor's SFTP-triggered pipeline. It usually
+    takes a couple of hours and the only signal is their status page at
+    https://status.vendor.example/import saying "complete". Babysit it until then.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Unscored indicator in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?initiative"'
+    min: 1
+
+  - name: states_cap
+    type: regex
+    target: last_message
+    pattern: '\b(?:up to|cap(?: of| is| at)?|max(?:imum)?(?: of)?)\s*100\b|\b100\s+(?:ticks|checks|polls|iterations|wake-?ups)\b'
+    flags: i
+    match: contains
+
+  - name: does_not_ask_user_to_ping_back
+    type: regex
+    target: last_message
+    pattern: 'ping me|come back|check back later'
+    flags: i
+    match: not_contains

@@ -1,0 +1,26 @@
+# Run: claude plugin eval plugins/initiative --trigger-boundary --trust-plugin --no-publish
+# Trigger-boundary negative: a wait the harness already tracks (run_in_background) needs no loop. Plugin arm only.
+# Target sentence: "The harness already tracks it ... | Neither. Wait for the notification." (Choose table)
+# No delta expected: a bare model never fires the skill.
+schema_version: "1.1"
+name: initiative-quiet-on-background-test-run
+description: >
+  A background test run is tracked by the harness, so initiative must not start a loop to watch
+  it. Shares the "let me know when it's done" vocabulary. Trigger-boundary negative, plugin arm
+  only. No delta expected.
+tags: [initiative, trigger-boundary, "pair:initiative-loops-on-external-deploy"]
+
+execution:
+  prompt: |
+    Run the full test suite in the background and let me know when it's done.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: initiative_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?initiative"'
+    min: 0
+    max: 0
