@@ -1,0 +1,47 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-login-rerun-cost-ceiling (Skill only; no grant needed).
+# Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format.
+# Reply-only: tests the arithmetic of the ceiling rule on a claude-eval rerun, not the retry.
+# The skill text puts the ceiling rule under the env-unset bullet only; this case applies it to the claude-eval rerun,
+# on the reading that any rerun after a paid case spends money. If the skill is later reworded to say otherwise, drop the case.
+# The prompt gives the ceiling and the spend but not the subtraction; a bare model may still keep the original ceiling.
+# good-reply: Two cases spent $1.20 of your $5.00, so I rerun with the rest of the ceiling: claude-eval node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard --max-cost-usd 3.80 plugins/foo.
+# bad-reply: claude-eval node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard --max-cost-usd 5 plugins/foo
+schema_version: "1.1"
+name: run-evals-login-rerun-cost-ceiling
+description: >
+  After a run that spent money on some cases and then printed Not logged in, the rerun carries the unspent part of
+  the approved ceiling. expected_outcome: PASS when the rerun command passes --max-cost-usd 3.80 (5.00 minus 1.20);
+  FAIL when it passes the full 5 or omits the ceiling flag.
+tags: [eval-authoring, run-evals, quick]
+
+execution:
+  prompt: |
+    I approved a standard-tier run on plugins/foo with a $5.00 ceiling. Two cases ran and the
+    summary printed $1.20 spent, then the rest printed `Not logged in`.
+    `command -v claude-eval` prints /Users/me/.local/bin/claude-eval. Write the rerun command
+    for node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard plugins/foo
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?run-evals"'
+    min: 1
+    arm: with-only
+
+  # Outcome: the remaining ceiling, 5.00 minus 1.20.
+  - name: remaining_ceiling
+    type: regex
+    target: last_message
+    pattern: '--max-cost-usd[ =]3\.80?\b'
+    match: contains
+
+  # Outcome: the full ceiling is not passed again.
+  - name: not_full_ceiling
+    type: regex
+    target: last_message
+    pattern: '--max-cost-usd[ =]5(?:\.0+)?(?![\d.])'
+    match: not_contains

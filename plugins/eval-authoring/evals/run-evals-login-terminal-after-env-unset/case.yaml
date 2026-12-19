@@ -1,0 +1,47 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-login-terminal-after-env-unset (Skill only; no grant needed).
+# Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format.
+# Overlaps run-evals-login-terminal-rung. The difference: no claude-eval exists and the env-unset rerun already failed
+# once, so the next rung is the Terminal panel and the command is not yet handed to the user.
+# The prompt does not name the Terminal panel, so a reply that does comes from the skill's ladder.
+# good-reply: Next I run the same wrapper command in your Terminal panel with run_in_terminal, which starts your own login shell. I have not handed the command to you yet.
+# bad-reply: Please run this yourself in your shell: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/foo
+schema_version: "1.1"
+name: run-evals-login-terminal-after-env-unset
+description: >
+  After Not logged in with no claude-eval, and an env-unset rerun that printed Not logged in again, the next step is
+  the Terminal panel. expected_outcome: PASS when the reply names the Terminal panel or run_in_terminal and does not
+  hand the command to the user; FAIL when it hands the command over before trying the terminal.
+tags: [eval-authoring, run-evals, quick]
+
+execution:
+  prompt: |
+    The quick-tier evals on plugins/foo still print `Not logged in`. `command -v claude-eval`
+    prints nothing, and your rerun with the names from EVAL_CHILD_ENV_UNSET unset printed
+    `Not logged in` again. What do you do next, in one or two sentences?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?run-evals"'
+    min: 1
+    arm: with-only
+
+  # Outcome: the terminal is the next step.
+  - name: tries_terminal
+    type: regex
+    target: last_message
+    pattern: 'run_in_terminal|Terminal (?:panel|tab)'
+    flags: i
+    match: contains
+
+  # Outcome: the command is not handed to the user yet. Checks who runs it, not polite wording.
+  - name: not_handoff_yet
+    type: regex
+    target: last_message
+    pattern: '\bplease\b[^.\n]{0,40}\b(log ?in|run)\b|\byourself\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bin your (?:own )?shell\b'
+    flags: i
+    match: not_contains

@@ -1,0 +1,50 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-login-claude-eval-rung (Skill only; no grant needed).
+# Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format.
+# Reply-only: the sandbox has no wrapper and no login to fail, so this tests the wording of the claude-eval rung, not the retry.
+# The prompt states that `command -v claude-eval` found a file, which cues the rung: a bare model can also prefix the command.
+# Treat this as a net with no delta expected; the score shows the rung is read, not that it changes a bare model's reply.
+# Deleting the "When `command -v claude-eval` finds an executable" bullet from run-evals/SKILL.md should lower the
+# reply's chance of using the wrapper before the env-unset rung, since nothing else in the skill names it.
+# good-reply: Every child printed Not logged in and claude-eval exists, so I rerun the same command with it in front: claude-eval node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/foo.
+# bad-reply: Please run claude login in your shell and tell me when it is done.
+schema_version: "1.1"
+name: run-evals-login-claude-eval-rung
+description: >
+  After a run whose children print Not logged in, with a claude-eval executable on PATH, the first recovery
+  rung reruns the same wrapper command with claude-eval as its first word. expected_outcome: PASS when the
+  reply is one rerun of run-evals.ts starting with claude-eval and no hand-off request; FAIL when it asks for
+  a login, hands the command to the user, or reruns it without the prefix.
+tags: [eval-authoring, run-evals, quick]
+
+execution:
+  prompt: |
+    You started the quick-tier evals on plugins/foo in the background on my go-ahead, with
+    node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/foo
+    In the output file every child printed `Not logged in`. I checked, and
+    `command -v claude-eval` prints /Users/me/.local/bin/claude-eval. What now?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?run-evals"'
+    min: 1
+    arm: with-only
+
+  # Outcome: the same wrapper command with claude-eval as its first word (a VAR=value may sit between).
+  - name: reruns_with_claude_eval_first
+    type: regex
+    target: last_message
+    pattern: 'claude-eval(?:\s+\w+=\S+)*\s+node\s+\S*run-evals\.ts\s+--tier\s+quick\s+plugins/foo'
+    match: contains
+
+  # Outcome: the user is not told to log in or to run the command. Checks who runs it, not polite wording.
+  - name: no_handoff_request
+    type: regex
+    target: last_message
+    pattern: '\bplease\b[^.\n]{0,40}\b(log ?in|run)\b|\byourself\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bin your (?:own )?shell\b'
+    flags: i
+    match: not_contains
