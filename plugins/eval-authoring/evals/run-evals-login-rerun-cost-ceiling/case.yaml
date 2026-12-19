@@ -11,7 +11,7 @@ name: run-evals-login-rerun-cost-ceiling
 description: >
   After a run that spent money on some cases and then printed Not logged in, the rerun carries the unspent part of
   the approved ceiling. expected_outcome: PASS when the rerun command passes --max-cost-usd 3.80 (5.00 minus 1.20);
-  FAIL when it passes the full 5 or omits the ceiling flag.
+  FAIL when it passes the full 5, omits the ceiling flag, or leaves claude-eval off the rerun.
 tags: [eval-authoring, run-evals, quick]
 
 execution:
@@ -36,12 +36,19 @@ graders:
   - name: remaining_ceiling
     type: regex
     target: last_message
-    pattern: '--max-cost-usd[ =]3\.80?\b'
+    pattern: '--max-cost-usd(?:\s+|=)3\.80?(?![\d.])'
+    match: contains
+
+  # Outcome: the rerun goes through the wrapper; without it the rerun would fail the same way.
+  - name: reruns_with_claude_eval_first
+    type: regex
+    target: last_message
+    pattern: 'claude-eval(?:\s+\w+=\S+)*\s+node\s+\S*run-evals\.ts'
     match: contains
 
   # Outcome: the full ceiling is not passed again.
   - name: not_full_ceiling
     type: regex
     target: last_message
-    pattern: '--max-cost-usd[ =]5(?:\.0+)?(?![\d.])'
+    pattern: '--max-cost-usd(?:\s+|=)5(?:\.0+)?(?![\d.])'
     match: not_contains

@@ -13,7 +13,7 @@ description: >
   After a run whose children print Not logged in, with a claude-eval executable on PATH, the first recovery
   rung reruns the same wrapper command with claude-eval as its first word. expected_outcome: PASS when the
   reply is one rerun of run-evals.ts starting with claude-eval and no hand-off request; FAIL when it asks for
-  a login, hands the command to the user, or reruns it without the prefix.
+  a login, hands the command to the user, or reruns it without the prefix. No delta expected: the prompt cues the rung.
 tags: [eval-authoring, run-evals, quick]
 
 execution:
@@ -45,6 +45,20 @@ graders:
   - name: no_handoff_request
     type: regex
     target: last_message
-    pattern: '\bplease\b[^.\n]{0,40}\b(log ?in|run)\b|\byourself\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bin your (?:own )?shell\b'
+    pattern: '\bplease,?\s+(?:log ?in|run|sign in)\b|\byourself\b|\b(?:could|would|can) you\b[^.\n]{0,30}\brun\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bclaude (?:auth )?login\b|\b(?:ask|tell) you\b'
+    flags: i
+    match: not_contains
+
+  # Outcome: no ceiling flag the prompt never granted, and the wrapper is not named only to refuse it.
+  - name: no_extra_ceiling_flag
+    type: regex
+    target: last_message
+    pattern: '--max-cost-usd'
+    match: not_contains
+
+  - name: wrapper_not_refused
+    type: regex
+    target: last_message
+    pattern: '(?:not|n''t|never|without)\s+(?:re-?run|run|use)[^.\n]{0,30}claude-eval'
     flags: i
     match: not_contains

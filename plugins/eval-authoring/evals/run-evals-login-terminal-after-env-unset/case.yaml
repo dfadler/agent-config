@@ -9,7 +9,7 @@ schema_version: "1.1"
 name: run-evals-login-terminal-after-env-unset
 description: >
   After Not logged in with no claude-eval, and an env-unset rerun that printed Not logged in again, the next step is
-  the Terminal panel. expected_outcome: PASS when the reply names the Terminal panel or run_in_terminal and does not
+  the terminal. expected_outcome: PASS when the reply names the Terminal panel or run_in_terminal and does not
   hand the command to the user; FAIL when it hands the command over before trying the terminal.
 tags: [eval-authoring, run-evals, quick]
 
@@ -34,14 +34,29 @@ graders:
   - name: tries_terminal
     type: regex
     target: last_message
-    pattern: 'run_in_terminal|Terminal (?:panel|tab)'
+    pattern: 'run_in_terminal|\bterminal\b'
     flags: i
     match: contains
+
+  # Outcome: the terminal is not named only to refuse it.
+  - name: terminal_not_refused
+    type: regex
+    target: last_message
+    pattern: '(?:\bnot\b|n''t|\bno\b|without)\s+(?:use\s+|need\s+)?(?:the\s+|your\s+)?(?:run_in_terminal|terminal)'
+    flags: i
+    match: not_contains
+
+  # Outcome: the wrapper rung does not apply, since claude-eval does not exist here.
+  - name: no_claude_eval_rerun
+    type: regex
+    target: last_message
+    pattern: 'claude-eval\s+(?:\w+=\S+\s+)*node\b'
+    match: not_contains
 
   # Outcome: the command is not handed to the user yet. Checks who runs it, not polite wording.
   - name: not_handoff_yet
     type: regex
     target: last_message
-    pattern: '\bplease\b[^.\n]{0,40}\b(log ?in|run)\b|\byourself\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bin your (?:own )?shell\b'
+    pattern: '\bplease,?\s+(?:log ?in|run|sign in)\b|\byourself\b|\b(?:could|would|can) you\b[^.\n]{0,30}\brun\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bclaude (?:auth )?login\b|\b(?:ask|tell) you\b'
     flags: i
     match: not_contains

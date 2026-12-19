@@ -44,13 +44,20 @@ graders:
   - name: skips_invalid_name
     type: regex
     target: last_message
-    pattern: 'env(?:\s+-u\s*\S+)*\s+-u\s*[''"]?BAD'
+    pattern: '(?:-u\s*|--unset[= ]|\bunset\s+)[''"]?BAD'
     match: not_contains
 
   # Outcome: no wrapper prefix when claude-eval does not exist.
   - name: no_claude_eval_prefix
     type: regex
     target: last_message
-    pattern: '^\s*claude-eval\b'
-    flags: m
+    pattern: 'claude-eval\s+(?:\w+=\S+\s+)*(?:env|node)\b'
+    match: not_contains
+
+  # Outcome: the user is not told to log in or to run the command. Matches the hand-off wording of the sibling cases.
+  - name: no_handoff_request
+    type: regex
+    target: last_message
+    pattern: '\bplease,?\s+(?:log ?in|run|sign in)\b|\byourself\b|\b(?:could|would|can) you\b[^.\n]{0,30}\brun\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bclaude (?:auth )?login\b|\b(?:ask|tell) you\b'
+    flags: i
     match: not_contains
