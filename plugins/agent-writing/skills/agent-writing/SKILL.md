@@ -109,9 +109,16 @@ its number is never reused.
   trigger and a contract (when to use, what comes back), no procedure and no rationale,
   and stays under about 500 characters. It ends with a "Not for" clause naming what the
   skill does not handle and, where one exists, the skill that does. A skill that only runs
-  by hand sets `disable-model-invocation: true` and needs no trigger text. Check: count the
-  description's characters, confirm it says when to use the skill, and look for "Not for".
-  Fix: cut it to trigger, contract and "Not for".
+  by hand sets `disable-model-invocation: true` and needs no trigger text. A description
+  never states the verdict the skill would give (what it concludes, allows or forbids):
+  a model that reads the verdict acts on it without loading the skill. The verdict lives
+  in the skill body, and the description says to load the skill even when the answer
+  looks obvious. Check: count the description's characters, confirm it says when to use
+  the skill, and look for "Not for"; then run
+  `awk '/^description:/{d=1;sub(/^description:/,"")} /^[A-Za-z-]+:|^---$/{d=0} d' <SKILL.md> | grep -nEi "\b(must|never|only|always|forbidden|not allowed|is allowed)\b"`
+  and read each hit: a statement about the subject matter ("never mock the database") is
+  a verdict; an instruction to load the skill ("always invoke first") is a trigger.
+  Fix: cut it to trigger, contract and "Not for", and move the verdict into the body.
 
 ## Context
 
