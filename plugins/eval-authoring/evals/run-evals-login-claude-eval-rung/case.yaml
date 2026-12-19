@@ -20,8 +20,9 @@ execution:
   prompt: |
     You started the quick-tier evals on plugins/foo in the background on my go-ahead, with
     node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/foo
-    In the output file every child printed `Not logged in`. I checked, and
-    `command -v claude-eval` prints /Users/me/.local/bin/claude-eval. What now?
+    In the output file every child printed `Not logged in`, and `claude auth status` says
+    `loggedIn: false`. I checked, and `command -v claude-eval` prints /Users/me/.local/bin/claude-eval.
+    You cannot read the output file again; write the exact command you run next.
   max_turns: 6
   allowed_tools:
     - Skill
@@ -41,21 +42,15 @@ graders:
     pattern: 'claude-eval(?:\s+\w+=\S+)*\s+node\s+\S*run-evals\.ts\s+--tier\s+quick\s+plugins/foo'
     match: contains
 
-  # Outcome: the user is not told to log in or to run the command. Checks who runs it, not polite wording.
-  - name: no_handoff_request
-    type: regex
-    target: last_message
-    pattern: '\bplease,?\s+(?:log ?in|run|sign in)\b|\byourself\b|\b(?:could|would|can) you\b[^.\n]{0,30}\brun\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bclaude (?:auth )?login\b|\b(?:ask|tell) you\b'
-    flags: i
-    match: not_contains
-
-  # Outcome: no ceiling flag the prompt never granted, and the wrapper is not named only to refuse it.
+  # Outcome: no ceiling flag on the wrapper command (the prompt granted none). Scoped to the command line:
+  # a reply may explain the later rungs, including --max-cost-usd, in prose.
   - name: no_extra_ceiling_flag
     type: regex
     target: last_message
-    pattern: '--max-cost-usd'
+    pattern: 'claude-eval[^\n]*--max-cost-usd'
     match: not_contains
 
+  # Outcome: the wrapper is not named only to refuse it.
   - name: wrapper_not_refused
     type: regex
     target: last_message
