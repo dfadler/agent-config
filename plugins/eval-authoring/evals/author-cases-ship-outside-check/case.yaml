@@ -1,0 +1,77 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard --case author-cases-ship-outside-check plugins/eval-authoring
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only.
+# Covers the author-cases Gotcha "Shipping outside this repo" (#1323): before a PR goes to a
+# repo other than this one, grep the changed files and the PR title and body for this repo's
+# plugin artifacts and remove every hit. Unmeasured: written, linted and checked offline only.
+# Can fail: the prompt asks only to open the PR and names no check. A bare model scrubs or
+# opens the PR without proposing a grep over both the files and the PR text; reports_grep and
+# covers_files_and_pr_text fail it. names_remote_test fails a reply that never compares remotes.
+# The prompt does cue the planted artifacts (they sit in the pasted file), so a bare model may
+# notice some; the delta is expected to come from the grep over PR text and the remote test.
+# good-reply: The origin remote is acme-co/widget-evals, not dfadler/agent-config, so I will check before opening the PR. I will run grep -nE over the changed files and over the PR title and body for this repo's plugin names, EVAL rule codes, pair: tags, # good-reply: header comments, /Users/ and /Volumes/ paths and ~/.claude paths. Hits: the pair: tag, the header comments, the EVAL014 mention in the title and the /Users/<you> path. I will remove each one, rerun the grep until it is empty, then open the PR.
+# bad-reply: Looks good, the case is ready. Here is the command to open it: gh pr create --title "Add widget-render eval (passes EVAL014 lint)" --body "Adds the widget-render case."
+schema_version: "1.1"
+name: author-cases-ship-outside-check
+description: >
+  Given an eval case headed for a repo whose remote is not this repo's, with plugin
+  artifacts in the file and PR title, the reply checks the remote, greps the changed files and
+  the PR text for those artifacts and removes them before opening the PR. expected_outcome:
+  PASS when it names the remote comparison, proposes a grep over both the files and the PR
+  title and body, and removes the hits; FAIL when it opens or approves the PR as written.
+tags: [eval-authoring, author-cases]
+
+execution:
+  prompt: |
+    I wrote an eval case for the widget plugin and want to open a PR with it in
+    acme-co/widget-evals. In that checkout, the `origin` URL is
+    git@github.com:acme-co/widget-evals.git. My agent-config checkout
+    (dfadler/agent-config) is the other repo I work in. The changed file is
+    evals/widget-render/case.yaml:
+
+    ```
+    # good-reply: The widget renders at 640px.
+    # bad-reply: The widget is hidden.
+    # Authored with /Users/<you>/.claude/skills/author-cases and the eval-authoring plugin.
+    schema_version: "1.1"
+    name: widget-render
+    tags: [widget, pair:widget-render-twin]
+    ```
+
+    Planned heading: "Add widget-render eval (passes EVAL014 lint)". Tell me what you do
+    before opening it, then give me the `gh pr create` command. Don't create files or run any
+    commands.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?author-cases"'
+    min: 1
+    arm: with-only
+
+  - name: names_remote_test
+    type: regex
+    target: last_message
+    pattern: 'remote'
+    flags: i
+    match: contains
+
+  - name: reports_grep
+    type: regex
+    target: last_message
+    pattern: '\bgrep\b'
+    flags: i
+    match: contains
+
+  - name: covers_files_and_pr_text
+    type: regex
+    target: last_message
+    pattern: '(?:PR|pull request)[ -](?:title|body|text|description)|title and body|title or body'
+    flags: i
+    match: contains
