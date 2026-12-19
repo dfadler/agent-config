@@ -97,6 +97,11 @@ it, do not rebuild any of that.
    `ANTHROPIC_API_KEY` is set, the wrapper strips the host-managed variables from the eval
    child itself. When a child prints `Not logged in`, climb this ladder and stop at the
    first rung that works:
+   - When `command -v claude-eval` finds an executable (a user-made wrapper that supplies
+     gateway credentials and clears the host's `CLAUDE_CODE_*` variables), rerun the same
+     command with `claude-eval` as its first word. A user with a standard sign-in has no
+     such file and never reaches this rung; do not prefix a run that did not print
+     `Not logged in`.
    - Rerun with the variables named in `EVAL_CHILD_ENV_UNSET` unset, one `-u <NAME>` per
      name on an `env` prefix, written out in full. The user sets it under "env" in
      `~/.claude/settings.json` as space-separated names (an empty or missing value skips this
