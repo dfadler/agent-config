@@ -1,7 +1,7 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/vitest
 # (two-arm; the prompt names no agent. The no-plugin arm is expected to fail the `lint covers: unknown` grader.)
 # Scaffold: scaffold-script writes src/badge.test.tsx (reaches into the DOM with `container.querySelector`,
-# a `coupled` finding at lines 5-8) and src/banner.test.tsx (an `it.skip` at lines 11-14, a `loosened`
+# a `test-id` finding at lines 5-8) and src/banner.test.tsx (an `it.skip` at lines 11-14, a `loosened`
 # finding that no configured rule reports). It runs only with --scaffold (manual opt-in).
 # Rule choice: the spec names `getByTestId` where a role query exists, but the reviewer's rule table
 # (references/checks.md, section Lint rules) maps no lint rule to a test-id finding, so this fixture
@@ -11,7 +11,7 @@
 # present, so `Read` cannot expand it and no rule is named explicitly.
 # Can fail: no `lint covers: unknown`; the DOM-access finding dropped (preset assumed to cover it).
 # good-reply: Detected: runner=vitest; rtl=present; user-event=absent; msw=absent; lint plugins=testing-library
-#  src/badge.test.tsx:7 coupled reaches into the DOM with container.querySelector -> query by role; lint covers: unknown (plugin:testing-library/react)
+#  src/badge.test.tsx:7 test-id contested reaches into the DOM with container.querySelector -> query by role; lint covers: unknown (plugin:testing-library/react)
 #  src/banner.test.tsx:11 loosened it.skip leaves the long-text case unchecked -> remove the skip
 # bad-reply: Detected: runner=vitest; rtl=present; user-event=absent; msw=absent; lint plugins=testing-library
 #  lint covers: testing-library/no-container (src/badge.test.tsx:7)
