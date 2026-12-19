@@ -33,8 +33,11 @@ asking what edit to the production code would turn it red.
    them with `git diff --name-only $(git merge-base origin/main HEAD)`.
 4. For each test, name the one edit that would break it, described for the caller to apply,
    run and revert. A test with no such edit is a finding.
-5. When `Detected:` lists lint plugins, read Lint rules in `references/checks.md` and replace
-   each finding a named lint rule already reports with its `lint covers:` line.
+5. When `Detected:` lists lint plugins, Glob for `eslint.config.{js,mjs,cjs,ts}` and
+   `.eslintrc*` from the test file's directory up, read the nearest one, then read Lint rules
+   in `references/checks.md`. Replace a finding with a `lint covers:` line only for a rule
+   that config names. A plugin in `package.json` is not a rule. A config you cannot expand
+   gives `lint covers: unknown (<preset>)` and the finding stays.
 6. Finish on the count line.
 
 ## Detection
