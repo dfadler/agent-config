@@ -95,8 +95,10 @@ it, do not rebuild any of that.
    judge by the children's output. In the desktop app (host-managed auth:
    `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1`), if `ANTHROPIC_AUTH_TOKEN` or
    `ANTHROPIC_API_KEY` is set, the wrapper strips the host-managed variables from the eval
-   child itself. When a child prints `Not logged in`, climb this ladder and stop at the
-   first rung that works:
+   child itself. A rerun after any case spent money counts against the approved ceiling,
+   whichever rung it uses: pass `--max-cost-usd` as that ceiling minus the cost the failed
+   run's summary printed, or report the spend and ask before going over it. When a child
+   prints `Not logged in`, climb this ladder and stop at the first rung that works:
    - When `command -v claude-eval` finds an executable (a user-made wrapper that supplies
      gateway credentials and clears the host's `CLAUDE_CODE_*` variables), rerun the same
      command with `claude-eval` as its first word. A user with a standard sign-in has no
@@ -113,9 +115,7 @@ it, do not rebuild any of that.
      environment, replacing the shell's value in most sessions
      ([precedence](https://code.claude.com/docs/en/env-vars.md#precedence)), so a name that is
      also set under `env` may come back at launch: when the rerun still prints
-     `Not logged in`, go to the next rung. A rerun after any case spent money counts against
-     the approved ceiling: pass `--max-cost-usd` as that ceiling minus the cost the failed
-     run's summary printed, or report the spend and ask before going over it.
+     `Not logged in`, go to the next rung.
    - Run the same wrapper command in the user's Terminal panel (`run_in_terminal`), which
      starts their own login shell.
    - Hand the command to the user, quoting the `Not logged in` log line, only after both
