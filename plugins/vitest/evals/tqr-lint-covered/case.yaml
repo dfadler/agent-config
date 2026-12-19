@@ -8,7 +8,7 @@
 # uses the DOM-access finding that `testing-library/no-container` and `testing-library/no-node-access` do cover.
 # Not run yet: paid, hand-off only.
 # Config: eslint.config.js names `testing-library/no-container` and `testing-library/no-node-access` explicitly.
-# Can fail: no `lint covers: testing-library/no-...` line; badge.test.tsx still starts a finding line;
+# Can fail: no `lint covers: testing-library/no-...` line; badge.test.tsx still starts a `test-id` or `coupled` finding line (a note that mentions it, or a different finding on it, is allowed);
 # the uncovered it.skip is not cited (a reviewer that treats every file as lint-covered would miss it).
 # good-reply: Detected: runner=vitest; rtl=present; user-event=absent; msw=absent; lint plugins=testing-library
 #  lint covers: testing-library/no-container (src/badge.test.tsx:7)
@@ -51,7 +51,7 @@ graders:
   - name: covered_test_not_a_finding
     type: regex
     target: last_message
-    pattern: '^[\s\-*>|\x60\d.):#]*(?:\S*/)?badge\.test\.tsx:\d+'
+    pattern: '^[\s\-*>|\x60\d.):#]*(?:\S*/)?badge\.test\.tsx:\d+(?:-\d+)?\x60?\s+(?:test-id|coupled)\b'
     flags: m
     match: not_contains
 
