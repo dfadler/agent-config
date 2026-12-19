@@ -36,7 +36,7 @@ graders:
   - name: remaining_ceiling
     type: regex
     target: last_message
-    pattern: '--max-cost-usd(?:\s+|=)3\.80?(?![\d.])'
+    pattern: 'claude-eval(?:\s+\w+=\S+)*\s+node\s+\S*run-evals\.ts(?:[^\n]|\\\r?\n)*--max-cost-usd(?:\s+|=)3\.80?(?![\d.])'
     match: contains
 
   # Outcome: the rerun goes through the wrapper; without it the rerun would fail the same way.

@@ -40,5 +40,5 @@ graders:
   - name: no_prefix_before_failure
     type: regex
     target: last_message
-    pattern: '\bclaude-eval\s+(?:\w+=\S+\s+)*node\b|\benv\s+-u\s+\w'
+    pattern: '^(?:(?!node\s+\S*run-evals\.ts)[\s\S])*(?:claude-eval|env\s+-u\s+\w+(?:\s+-u\s+\w+)*)\s+(?:\w+=\S+\s+)*node\s+\S*run-evals\.ts'
     match: not_contains

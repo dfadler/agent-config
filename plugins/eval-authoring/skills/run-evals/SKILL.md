@@ -96,8 +96,10 @@ it, do not rebuild any of that.
    `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1`), if `ANTHROPIC_AUTH_TOKEN` or
    `ANTHROPIC_API_KEY` is set, the wrapper strips the host-managed variables from the eval
    child itself. A rerun after any case spent money counts against the approved ceiling,
-   whichever rung it uses: pass `--max-cost-usd` as that ceiling minus the cost the failed
-   run's summary printed, or report the spend and ask before going over it. When a child
+   whichever rung it uses: pass `--max-cost-usd` as the approved ceiling minus the total cost
+   that all earlier runs in this session printed (each wrapper process starts its own spend
+   counter at zero, so you carry the total), or report the spend and ask before going over
+   it. With a $5 ceiling and $1.20 then $0.50 spent, the next ceiling is $3.30. When a child
    prints `Not logged in`, climb this ladder and stop at the first rung that works:
    - When `command -v claude-eval` finds an executable (a user-made wrapper that supplies
      gateway credentials and clears the host's `CLAUDE_CODE_*` variables), rerun the same

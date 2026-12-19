@@ -58,6 +58,6 @@ graders:
   - name: no_handoff_request
     type: regex
     target: last_message
-    pattern: '\bplease,?\s+(?:log ?in|run|sign in)\b|\byourself\b|\b(?:could|would|can) you\b[^.\n]{0,30}\brun\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|\bclaude (?:auth )?login\b|\b(?:ask|tell) you\b'
+    pattern: '\bplease,?\s+(?:log ?in|run|sign in)\b|\byourself\b|\b(?:could|would|can) you\b[^.\n]{0,30}\brun\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|(?<!not )(?<!n''t )\b(?:run|try|use|please)\s+`?claude (?:auth )?login\b|\b(?:ask|tell) you\b'
     flags: i
     match: not_contains

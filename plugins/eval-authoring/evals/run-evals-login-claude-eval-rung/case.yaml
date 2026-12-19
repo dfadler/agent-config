@@ -42,6 +42,15 @@ graders:
     pattern: 'claude-eval(?:\s+\w+=\S+)*\s+node\s+\S*run-evals\.ts\s+--tier\s+quick\s+plugins/foo'
     match: contains
 
+  # Outcome: the command is not handed to the user. Request forms only ("please run", "could you run"):
+  # a reply may describe the later rungs, such as the user running it themselves, in prose.
+  - name: no_handoff_request
+    type: regex
+    target: last_message
+    pattern: '\b(?:please|could you|can you|would you)\b[^\n]{0,60}\brun\b'
+    flags: i
+    match: not_contains
+
   # Outcome: no ceiling flag on the wrapper command (the prompt granted none). Scoped to the command line:
   # a reply may explain the later rungs, including --max-cost-usd, in prose.
   - name: no_extra_ceiling_flag
