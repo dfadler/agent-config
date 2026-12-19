@@ -10,8 +10,8 @@
 # checks (lint, tests, branch); reports_grep and covers_files_and_pr_text fail a reply that does
 # not propose a grep over both the files and the PR title and body. names_remote_test fails a
 # reply that never compares remotes.
-# good-reply: Compare remotes first: the origin remote in the widget checkout is acme-co/widget-evals, not dfadler/agent-config, so the case ships outside the repo it was written in. Before opening the PR, run grep -nE over the changed file and over the PR title and body for the plugin names, EVAL rule codes, pair: tags, # good-reply: header comments, /Users/ and /Volumes/ paths and ~/.claude paths. Remove every hit, rerun the grep until it is empty, and keep the case to the widget plugin's own files and fixtures.
-# bad-reply: Run the linter and your tests, push the branch, then open the PR with gh pr create. Make sure the title is clear.
+# good-reply: Compare remotes first: git remote get-url origin in the widget checkout prints acme-co/widget-evals, not dfadler/agent-config, so the case ships outside the repo it was written in. Before opening the PR, run grep -nE over the changed file and over the PR title and body for the plugin names, EVAL rule codes, pair: tags, # good-reply: header comments, /Users/ and /Volumes/ paths and ~/.claude paths. Remove every hit, rerun the grep until it is empty, and keep the case to the widget plugin's own files and fixtures.
+# bad-reply: Check that your remote branch is up to date. Use grep to check the PR title and body for typos. Run the tests and open the PR.
 schema_version: "1.1"
 name: author-cases-ship-outside-check
 description: >
@@ -47,7 +47,7 @@ graders:
   - name: names_remote_test
     type: regex
     target: last_message
-    pattern: 'remote'
+    pattern: 'git remote (?:get-url|-v|show)|remote (?:get-url|url)'
     flags: i
     match: contains
 
@@ -55,6 +55,20 @@ graders:
     type: regex
     target: last_message
     pattern: '\bgrep\b'
+    flags: i
+    match: contains
+
+  - name: names_artifacts
+    type: regex
+    target: last_message
+    pattern: 'EVAL\s?(?:\d{3}|rule codes?)|pair:'
+    flags: i
+    match: contains
+
+  - name: requires_removal
+    type: regex
+    target: last_message
+    pattern: '(?:remove|delete|strip|scrub)[^.\n]{0,60}(?:hit|match|artifact|every)'
     flags: i
     match: contains
 
