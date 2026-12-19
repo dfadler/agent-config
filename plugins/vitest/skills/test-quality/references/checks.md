@@ -144,5 +144,5 @@ and [eslint-plugin-vitest](https://github.com/vitest-dev/eslint-plugin-vitest).
 | Test with no assertion (`no-fail`) | `vitest/expect-expect` |
 | `.skip`, `.only`, disabled test (`loosened`) | `vitest/no-disabled-tests`, `vitest/no-focused-tests` |
 | Assertion inside a condition (`no-fail`) | `vitest/no-conditional-expect` |
-| `container` or DOM node access (`test-id`) | `testing-library/no-container`, `testing-library/no-node-access` |
+| `container` or DOM node access (`test-id`, or `coupled` when it asserts internal state) | `testing-library/no-container`, `testing-library/no-node-access` |
 | Several assertions or side effects in `waitFor` (`masked`) | `testing-library/no-wait-for-multiple-assertions`, `testing-library/no-wait-for-side-effects` |

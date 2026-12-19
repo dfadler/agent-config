@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plants two tests under src/ and a lint setup. badge.test.tsx reaches into the DOM with
-# `container.querySelector` (a `coupled` finding, lines 5-8). banner.test.tsx has an `it.skip`
+# `container.querySelector` (a `test-id` finding, lines 5-8). banner.test.tsx has an `it.skip`
 # (a `loosened` finding, line 11) that no configured rule reports.
 set -euo pipefail
 mkdir -p src
