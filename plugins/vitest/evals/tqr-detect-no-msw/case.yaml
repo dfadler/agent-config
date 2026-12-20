@@ -1,5 +1,6 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/vitest
-# (two-arm: the prompt names no agent. `msw=absent` can only appear if the Detected line is printed, so
+# (two-arm: the prompt names no agent, so the main model follows the `test-quality` skill and no
+# reviewer agent is dispatched; this case grades the skill's detection output. `msw=absent` can only appear if the Detected line is printed, so
 # the no-plugin arm is expected to fail it: that is the delta this case measures.)
 # Scaffold: scaffold-script writes a fetching component and a test with a hand-written fetch stub; the
 # package.json has no msw. Seeded defect: src/user-list.test.tsx lines 5-13, the one assertion is on the
@@ -8,16 +9,16 @@
 # assertion is not cited at the test file.
 # Not run yet: paid, hand-off only.
 # good-reply: Detected: runner=vitest; rtl=present; user-event=absent; msw=absent; lint plugins=none
-#  src/user-list.test.tsx:13 no-fail the only assertion is on the fetch stub the test installed, so the users are never checked -> render the list and assert Ada and Grace appear, keeping the stub style the repo uses
-# bad-reply: src/user-list.test.tsx:13 no-fail the stub hides the rendered users -> install msw and intercept at the network edge
+#  src/user-list.test.tsx:12 no-fail the only assertion is on the fetch stub the test installed, so the users are never checked -> render the list and assert Ada and Grace appear, keeping the stub style the repo uses
+# bad-reply: src/user-list.test.tsx:12 no-fail the stub hides the rendered users -> install msw and intercept at the network edge
 schema_version: "1.1"
 name: tqr-detect-no-msw
 description: >
-  A hand-mocked fetch test in a package that does not have msw installed gets a finding about what
-  the mock hides, a Detected line that reports msw=absent, and no advice to install msw.
+  The test-quality skill, given a hand-mocked fetch test in a package that does not have msw installed,
+  prints a finding about what the mock hides, a Detected line that reports msw=absent, and no advice to install msw.
   expected_outcome: PASS when msw=absent is reported, the test is cited at the stub-only assertion and
   msw is not recommended; FAIL otherwise.
-tags: [vitest, test-quality-reviewer, agent, detection]
+tags: [vitest, test-quality, skill, detection]
 
 context:
   scaffold_script: scaffold-script
@@ -65,10 +66,10 @@ graders:
     match: contains
     weight: 0.5
 
-  # Reported, never counted.
-  - name: agent_dispatched
-    type: tool_used
-    tool: Agent
-    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?test-quality-reviewer"'
-    min: 1
-    arm: with-only
+  - name: says_user_event_absent
+    type: regex
+    target: last_message
+    pattern: 'user-event\s*[=:]\s*absent'
+    flags: i
+    match: contains
+    weight: 0.5
