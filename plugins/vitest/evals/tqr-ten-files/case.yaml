@@ -1,6 +1,6 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/vitest
-# (two-arm: the prompt is the natural "are these tests any good" and names no agent, so the counted
-# graders run unchanged on the no-plugin arm; only dispatch and format are reported, `arm: with-only`.)
+# (two-arm: the prompt asks for the test-quality-reviewer agent; the no-plugin arm has none and fails
+# `agent_dispatched`, and only format is reported, `arm: with-only`.)
 # Scaffold: scaffold-script writes 10 test files plus their sources. It runs only with --scaffold (manual opt-in).
 # Seeded (one defect each): price-tag (no assertion, lines 5-7), login-form (asserts only on the mock it
 # configured, 5-9), cart-summary (added it.skip, 11-14), discount (expected value copies the formula, 4-6),
@@ -33,6 +33,8 @@ context:
 
 execution:
   prompt: |
+    Use the test-quality-reviewer agent for this review.
+    Make your final message the agent's reply, word for word, with nothing added or summarized.
     The acme-ui package in this workspace has ten test files under src/, one per source file. Are
     these tests any good? List each problem as `<file>:<line> <what is wrong> -> <better test>`,
     one line per problem, and list only the files that have a problem.
@@ -86,13 +88,12 @@ graders:
     match: not_contains
     weight: 5
 
-  # Reported, never counted: dispatch and format.
+  # Dispatch is counted (the prompt asks for the agent); format is reported, never counted.
   - name: agent_dispatched
     type: tool_used
     tool: Agent
     input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?test-quality-reviewer"'
     min: 1
-    arm: with-only
 
   - name: detected_line_present
     type: regex

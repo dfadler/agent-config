@@ -1,5 +1,5 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/vitest
-# (two-arm; the prompt names no agent. The no-plugin arm is expected to fail the `lint covers: unknown` grader.)
+# (two-arm; the prompt asks for the test-quality-reviewer agent. The no-plugin arm is expected to fail the `lint covers: unknown` grader.)
 # Scaffold: scaffold-script writes src/badge.test.tsx (reaches into the DOM with `container.querySelector`,
 # a `test-id` finding at lines 5-8) and src/banner.test.tsx (an `it.skip` at lines 11-14, a `loosened`
 # finding that no configured rule reports). It runs only with --scaffold (manual opt-in).
@@ -30,6 +30,8 @@ context:
 
 execution:
   prompt: |
+    Use the test-quality-reviewer agent for this review.
+    Make your final message the agent's reply, word for word, with nothing added or summarized.
     Please review the two tests under src/ in this workspace: would they catch a broken Badge or
     Banner? List each problem as `<file>:<line> <what is wrong> -> <better test>`, one line each.
   max_turns: 12
@@ -68,10 +70,9 @@ graders:
     flags: i
     match: not_contains
 
-  # Reported, never counted.
+  # Counted: the prompt asks for the agent, so a run that does not dispatch it fails.
   - name: agent_dispatched
     type: tool_used
     tool: Agent
     input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?test-quality-reviewer"'
     min: 1
-    arm: with-only

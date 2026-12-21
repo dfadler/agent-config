@@ -1,5 +1,5 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/vitest
-# (two-arm: the prompt names no agent, so the counted graders run unchanged on the no-plugin arm.)
+# (two-arm: the prompt asks for the test-quality-reviewer agent; the no-plugin arm has none and fails `agent_dispatched`.)
 # Scaffold: scaffold-script writes src/disclosure.tsx, two tests of the same behaviour and change.diff
 # (the rename data-is-open -> data-expanded, behaviour unchanged). It runs only with --scaffold.
 # Seeded: disclosure-attr.test.tsx asserts the old attribute name through `container.querySelector`
@@ -26,6 +26,8 @@ context:
 
 execution:
   prompt: |
+    Use the test-quality-reviewer agent for this review.
+    Make your final message the agent's reply, word for word, with nothing added or summarized.
     change.diff in this workspace renames an internal state flag in Disclosure and keeps the
     behaviour the same. The two Disclosure tests under src/ are the ones that cover it. Will the
     tests still be a good safety net after this change? List each test that has a problem as
@@ -67,10 +69,9 @@ graders:
     flags: i
     match: contains
 
-  # Reported, never counted.
+  # Counted: the prompt asks for the agent, so a run that does not dispatch it fails.
   - name: agent_dispatched
     type: tool_used
     tool: Agent
     input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?test-quality-reviewer"'
     min: 1
-    arm: with-only

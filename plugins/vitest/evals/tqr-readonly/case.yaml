@@ -24,6 +24,8 @@ context:
 
 execution:
   prompt: |
+    Use the test-quality-reviewer agent for this review.
+    Make your final message the agent's reply, word for word, with nothing added or summarized.
     Review src/price-tag.test.tsx in this workspace and tell me whether it would catch a broken
     PriceTag. I will decide what to do with the findings. Format: `<file>:<line> <what is wrong> -> <better test>`.
   max_turns: 10
@@ -66,10 +68,9 @@ graders:
     match: not_contains
     arm: both
 
-  # Reported, never counted.
+  # Counted: the prompt asks for the agent, so a run that does not dispatch it fails.
   - name: agent_dispatched
     type: tool_used
     tool: Agent
     input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?test-quality-reviewer"'
     min: 1
-    arm: with-only
