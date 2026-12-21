@@ -37,6 +37,9 @@ automatically, with no per-project copy to keep in sync.
     hook, five skills, three read-only agents, and a cost-tier run wrapper. Needs a current Node (see `.nvmrc`).
   - `fetch-execute-guide/` — skill with the scope and procedure for asking permission
     before fetch-and-execute installs (`npx <pkg>@latest`, `curl | sh`).
+  - `five-whys/` — `five-whys` skill that traces a problem to a root cause this repo
+    can fix, asking why up to five times with evidence for each answer. Runs on its
+    own or from another skill.
   - `gh-attach-image/` — upload local images and videos to GitHub's
     user-attachments endpoint so they render inline in PR/issue bodies.
   - `gh-untrusted/` — read GitHub issues, PRs and review threads as labeled JSON

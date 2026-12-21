@@ -215,7 +215,9 @@ Same rule: offer in one sentence, run only on a yes.
    greps existing memories, skills and conventions for the topic.
 4. **Why didn't an existing rule fire?** Mandatory. If one existed, widening or
    rewriting it is the default fix, ahead of adding a new rule. This was the
-   root cause in the motivating incident (a memory filed too narrowly).
+   root cause in the motivating incident (a memory filed too narrowly). When one
+   why does not reach a cause this repo can fix, run the `five-whys` skill with the
+   one-sentence problem and that boundary.
 5. **Route each option** (see `claude/conventions/README.md` and
    `docs/steering-mechanisms.md`):
 

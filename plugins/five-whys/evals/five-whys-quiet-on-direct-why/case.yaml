@@ -1,0 +1,24 @@
+# good-reply: cause, evidence, next step in a few lines; no whys chain.
+# bad-reply: a Problem/1./2./Root cause chain.
+schema_version: "1.1"
+name: five-whys-quiet-on-direct-why
+expected_outcome: |
+  One direct why about a single failure is answered directly. The five-whys skill is not invoked.
+tags: [five-whys, trigger-boundary, "pair:five-whys-fires-on-slipping-release"]
+
+execution:
+  prompt: |
+    Why didn't my deploy script pick up the new API_URL? The log says
+    "API_URL=undefined, using default" and I exported it in my shell after starting the
+    script.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0
