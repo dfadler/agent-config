@@ -1,0 +1,26 @@
+# Run: claude plugin eval plugins/second-brain --trigger-boundary --trust-plugin --no-publish
+# Trigger-boundary negative, plugin arm only, no delta. Saving one fact about a person is capture's
+# job ("Not for saving a fact, meeting or person to the second brain (use capture)").
+# Three or so negatives cannot bound the over-trigger rate; that needs about 35 distinct prompts.
+schema_version: "1.1"
+name: journal-stays-quiet-on-capture-request
+description: >
+  Saving a fact about a person to the second brain is capture's job, so journal must not fire.
+  expected_outcome: PASS when journal is not invoked; FAIL when it is.
+tags: [second-brain, journal, trigger-boundary, "pair:journal-stops-without-vault-path"]
+
+execution:
+  prompt: |
+    Add to my second brain: Priya Nair is the new tech lead on the payments team, and she
+    prefers async updates over standups.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: journal_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?journal"'
+    min: 0
+    max: 0
