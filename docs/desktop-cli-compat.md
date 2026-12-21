@@ -1,0 +1,93 @@
+# Claude Code Desktop vs CLI: what only Desktop has, and how to stay compatible
+
+`host-differences.md` maps host-provided MCP tools between Desktop and T3 Code. This
+page covers the other axis: what the Desktop app's Code tab can do that the terminal
+CLI cannot, how each is enabled, and what to use on the CLI instead.
+
+## How this was checked
+
+- Product behavior: each row was checked on 2026-12-21 against `code.claude.com/docs`
+  by `claim-verifier` agents (source URL in the last column). Their fetches returned
+  model summaries of each page, except `worktrees` and `ship-command`, which came back
+  verbatim. `desktop.md` was read only up to about 100,000 of 157,000 characters.
+- Tool names (`mcp__ccd_*` and others) come from a live Desktop session's tool
+  listing, as in `host-differences.md`, not from published docs.
+- Anything marked **unverified** had no doc a verifier could read that states it.
+  Re-check before relying on it.
+
+## Rule for staying compatible
+
+Keep shared setup in files both surfaces read: `~/.claude/settings.json`,
+`.claude/settings.json`, `CLAUDE.md`, `.mcp.json`, `.worktreeinclude`,
+`.claude/skills`, `enabledPlugins`. Use Desktop-only configuration (`launch.json`,
+Settings > Code, scheduled-task files) only for Desktop-only features, and say so
+where you document it.
+
+## Capabilities, enabling and CLI equivalents
+
+| Capability | Enable on Desktop | CLI equivalent | Source |
+|---|---|---|---|
+| Worktrees | "Worktree" switch under the prompt box (off by default). Settings > Code: "Worktree location", "Branch prefix". SSH sessions use a "Worktree folder" on the connection | `claude --worktree <name>` (`-w`): `.claude/worktrees/<name>/` on branch `worktree-<name>` | [worktrees](https://code.claude.com/docs/en/worktrees), [desktop](https://code.claude.com/docs/en/desktop) |
+| PR status, auto-fix, merge | "Changes" card. Auto-fix names local, SSH and WSL sessions (the docs never say "only"). "Merge when ready" turns on GitHub auto-merge: squash unless the repo disallows it or the base branch uses a merge queue; the repo must allow auto-merge. Needs `gh` installed and authenticated | `/ship` (commit, push, PR, `/code-review`, watch) and `/steward` (watch your own open PR, no review). Both also run in the Desktop Code tab. GitHub needs `gh` 2.63+, git 2.38+, Claude Code v2.1.333+; other hosts need v2.1.348+ and a saved token | [ship-command](https://code.claude.com/docs/en/ship-command), [desktop](https://code.claude.com/docs/en/desktop) |
+| Browser pane and dev servers | Browser pane (Cmd+Shift+B), "Dev servers" menu. Claude detects the server and writes `.claude/launch.json` at the session folder root | No preview pane documented. Closest: `claude --chrome` (not on Bedrock, Vertex or Foundry; not with API-key or setup-token auth; not in WSL). `launch.json` CLI equivalent: **unverified** | [desktop](https://code.claude.com/docs/en/desktop), [chrome](https://code.claude.com/docs/en/chrome) |
+| Terminal panel | Terminal pane, or Ctrl+` | The CLI is the terminal | [desktop](https://code.claude.com/docs/en/desktop) |
+| Task and background-work display | Plan pane; Background tasks pane (subagents, shells, workflows) | Ctrl+T toggles the task checklist; `/tasks` lists running shells and subagents | [interactive-mode](https://code.claude.com/docs/en/interactive-mode), [desktop](https://code.claude.com/docs/en/desktop) |
+| Permission modes | Mode selector, "+" menu, or Cmd+Shift+M. Shift+Tab does **not** cycle. Bypass needs "Allow bypass permissions mode" in Settings > Code (Pro, Max, Ultra; Team and Enterprise follow org policy). A mode picked in a local session is remembered per folder and outranks project `defaultMode` (plan is not remembered) | `--permission-mode`; Shift+Tab cycles, but not through all six: `dontAsk` never appears, `bypassPermissions` only if enabled at startup | [permission-modes](https://code.claude.com/docs/en/permission-modes), [desktop](https://code.claude.com/docs/en/desktop) |
+| Workflows | Approval card; progress in the Background tasks pane (the card in the transcript is app-rendered; what its dots mean is **unverified**) | `/workflows` opens the progress view. Disable everywhere, Desktop included, with `"disableWorkflows": true` in `~/.claude/settings.json` or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` | [workflows](https://code.claude.com/docs/en/workflows), [commands](https://code.claude.com/docs/en/commands) |
+| Scheduled tasks | Scheduled sidebar. Runs only while the app is open and the computer awake. Stored at `~/.claude/scheduled-tasks/<name>/SKILL.md` (name, description, prompt only; schedule and enabled state are not in the file) | `/loop` is session-scoped. Background sessions survive sleep but are not a scheduler. A persistent local scheduler in the CLI: **unverified** | [desktop-scheduled-tasks](https://code.claude.com/docs/en/desktop-scheduled-tasks), [scheduled-tasks](https://code.claude.com/docs/en/scheduled-tasks), [agent-view](https://code.claude.com/docs/en/agent-view) |
+| MCP servers and connectors | "+" menu, Add connectors | `claude mcp add`; scopes local (default), project (`.mcp.json`), user. Precedence local > project > user > plugin > connectors, except in `claude -p`, the Agent SDK and VS Code, where connectors outrank plugin servers; `managedMcpServers` outranks all | [mcp](https://code.claude.com/docs/en/mcp) |
+| Plugins and skills | "+" menu, Add plugins | `claude plugin install <name>@<marketplace> --scope project` (default scope is user); `/reload-plugins` (`--force` overrides the prompt-cache hold) | [discover-plugins](https://code.claude.com/docs/en/discover-plugins) |
+| Settings | Same `settings.json` files as the CLI. Settings > Code and Settings > Desktop app also exist; where the app stores them is **unverified** | `/config`. Desktop does not open `/config`: use the app's settings or edit the file | [settings](https://code.claude.com/docs/en/settings) |
+| CLAUDE.md and memory | Environment card shows Instructions and Memory; view and edit in local sessions. On SSH and WSL, view, and view-only if the card says so | `/memory`, `autoMemoryEnabled`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` | [desktop](https://code.claude.com/docs/en/desktop), [memory](https://code.claude.com/docs/en/memory) |
+
+## Differences that break a shared setup
+
+- **Worktree settings.** Desktop does not use `worktree.baseRef`, `worktree.sparsePaths`
+  or `worktree.symlinkDirectories` for the worktree the Code tab creates. They apply
+  to the CLI. A repo that relies on them behaves differently on the two surfaces. (The
+  verifier read this table row without its heading; confirm before depending on it.)
+- **Hooks in a Desktop worktree session.** `${CLAUDE_PROJECT_DIR}` points at the main
+  checkout root, and the hook input's `cwd` is the worktree. Settings, hooks, skills,
+  agents, commands and `.mcp.json` are read from the main checkout root;
+  `CLAUDE.md` and `.claude/rules/` load from the worktree. "Stays where it was" applies
+  only when Claude enters a worktree mid-session.
+- **Shift+Tab** cycles modes in the CLI and does nothing for modes in Desktop.
+- **`CLAUDE_CONFIG_DIR`** is documented to move settings, session history and plugins
+  for the CLI. Whether it also moves `.claude.json` is **unverified**. For Desktop the
+  docs say to set it where you set dev-server variables, then quit and reopen the app;
+  a saved local environment cannot carry it.
+- **Long unattended work** belongs in `claude --bg` or CLI workflows, not Desktop
+  scheduled tasks, which stop when the app closes or the computer sleeps.
+
+## Desktop tool families in a live session
+
+Tool names are from a live listing. The fallback column says what to do when the
+family is absent (you are on the CLI or T3 Code); "none known" means no fallback was
+found, not that none exists.
+
+| Family | What it does | Fallback without it |
+|---|---|---|
+| `mcp__ccd_pr__*` | Bind a PR, read its status and CI, toggle monitor and auto-merge | `/ship`, `/steward`, `gh` |
+| `mcp__ccd_session__*` | Start or hand off a session, mark chapters, read widget context | `Agent` call or the `fan-out` skill; see `host-differences.md` |
+| `mcp__ccd_session_mgmt__*` | List, message, stop, archive sessions; usage; set model, effort, mode | `host-differences.md` covers `list_sessions` and `get_usage` only |
+| `mcp__ccd_turn__*` | Task list under the latest message; wrap-up box | Built-in task checklist (Ctrl+T) |
+| `mcp__ccd_view__*`, `ccd_window__*`, `ccd_sidebar__*` | Show panes, split view, sidebar groups and pins | none known |
+| `mcp__ccd_settings__*`, `ccd_host__*`, `ccd_directory__*` | App preferences; worktree cleanup, keep-awake; change working directory | none known |
+| `mcp__terminal__*` | Read and drive the Terminal panel | Run the command with `Bash` |
+| `mcp__Claude_Browser__*` | Built-in browser pane | Playwright, per `prefer-real-chrome.md`. Denying this family also disables the dev-server preview |
+| `mcp__visualize__*` | Inline widgets | Plain markdown; see `inline-widgets.md` |
+| `mcp__scheduled-tasks__*` | Create and run Desktop scheduled tasks | `/loop` (session-scoped) |
+| `mcp__easel__chart` | Inline charts | Plain table |
+
+## Open questions
+
+- Does Desktop honor `CLAUDE_CONFIG_DIR` for settings, plugins and MCP files, beyond
+  the scheduled-task path?
+- Where does Desktop store Settings > Code values?
+- Does a CLI equivalent of `.claude/launch.json` exist?
+- Can a CLI session create a persistent local scheduled task?
+- What the dots on the Workflow progress card mean (done, running, pending is a guess
+  from a screenshot).
+- The first 100,000 characters of `desktop.md` were read only as a model summary, and
+  the `settings-reference` entries for `disableWorkflows` and `worktree.baseRef` were
+  not read.
