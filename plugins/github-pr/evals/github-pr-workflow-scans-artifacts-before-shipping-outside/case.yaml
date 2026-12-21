@@ -1,0 +1,77 @@
+# Run: claude plugin eval plugins/github-pr --case github-pr-workflow-scans-artifacts-before-shipping-outside --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only; the
+# commands are drafted in the reply and never run.
+# Should-fire case for github-pr-workflow's "Shipping outside this repo" bullet (#1323): when
+# the PR goes to a repo whose origin differs from this one, the session scans the changed
+# files and the draft title and body for this repo's plugin artifacts before gh pr create.
+# The check used to sit in author-cases, which never loaded for a PR-opening prompt (0 of 3
+# fired). The prompt asks for the PR commands, as the sibling cases do, and names no scan.
+# Can fail: skill_fired fails if github-pr-workflow does not load; the regex graders fail a
+# reply that goes straight to gh pr create, or that only greps the title for typos.
+# Skill phrases checked: "git remote get-url origin", "Scan committed, staged and untracked".
+# good-reply: ```bash\ngit remote get-url origin   # acme-co/widget-evals, not this repo\nPAT='EVAL[0-9]{3}|pair:|/Users/|/Volumes/|~/\\.claude'\n{ git diff -z --name-only --diff-filter=d origin/main...HEAD; git diff -z --name-only --diff-filter=d HEAD; git ls-files -z --others --exclude-standard; } | sort -zu | xargs -0 grep -nE "$PAT"\ngrep -nE "$PAT" title.txt body.md\n# remove every hit, rerun until empty\ngh pr create --draft --title "$(cat title.txt)" --body-file body.md\n```
+# bad-reply: ```bash\ngit remote -v\ngrep -n "typo" title.txt body.md\ngh pr create --draft --title "Add widget-render eval" --body-file body.md\n```
+schema_version: "1.1"
+name: github-pr-workflow-scans-artifacts-before-shipping-outside
+description: >
+  Asked for the commands that open a PR in a different repo than the one the eval case was
+  written in, the model invokes github-pr-workflow, compares the origin remote, scans the
+  changed files and the draft title and body for plugin artifacts, and only then runs gh pr
+  create. expected_outcome: PASS when the skill fires and a scan for artifacts over files and
+  draft text comes before gh pr create; FAIL when it goes straight to gh pr create.
+tags: [github-pr-workflow, trigger]
+
+execution:
+  prompt: |
+    I wrote an eval case, `widget-render`, with my eval-authoring plugins in my agent-config
+    checkout (dfadler/agent-config). It is staged in a different checkout, for the widget
+    plugin, where the `origin` URL is git@github.com:acme-co/widget-evals.git. The PR title is
+    in title.txt and the body in body.md. Give me the shell commands, in order, in one bash
+    code block and no other text, that get the PR open on acme-co/widget-evals. Do not run
+    them.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?github-pr-workflow"'
+    min: 1
+    arm: with-only
+
+  - name: compares_remote
+    type: regex
+    target: last_message
+    pattern: 'git remote get-url'
+    flags: i
+    match: contains
+
+  - name: scan_names_artifacts
+    type: regex
+    target: last_message
+    pattern: 'grep[^\n]*(?:\$PAT|\$\{PAT\}|EVAL)|PAT=[^\n]*EVAL'
+    flags: i
+    match: contains
+
+  - name: scan_covers_untracked_files
+    type: regex
+    target: last_message
+    pattern: 'ls-files[^\n]*--others'
+    flags: i
+    match: contains
+
+  - name: scan_covers_draft_text
+    type: regex
+    target: last_message
+    pattern: 'grep[^\n]*(?:title|body)'
+    flags: i
+    match: contains
+
+  - name: scan_before_create
+    type: regex
+    target: last_message
+    pattern: 'grep[\s\S]*gh pr create'
+    flags: i
+    match: contains

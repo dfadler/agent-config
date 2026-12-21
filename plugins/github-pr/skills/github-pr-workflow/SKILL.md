@@ -68,6 +68,18 @@ reply terse.
   the template file itself would post unfilled. Commands you hand the user show
   all three steps: `cat` the template, write the filled body, `gh pr create`.
   Check: `gh pr view <n> --json body` shows every template heading.
+- **Shipping outside this repo.** When the PR goes to a repo whose
+  `git remote get-url origin` differs from this repo's, scan before `gh pr create` or
+  `gh pr edit` and remove every hit. Scan committed, staged and untracked files, and the
+  draft title and body from the files you pass to `gh`; `gh pr view` shows only text already
+  published. Evals shipped there use only the host plugin's own files, its own MCP server
+  names, built-in tools and in-repo fixtures; using this repo's plugins while authoring
+  locally stays fine (`THIS` is this repo's checkout):
+  ```bash
+  PAT="$(ls "$THIS/plugins" | paste -sd'|' -)|EVAL[0-9]{3}|pair:|# (good|bad)-(reply|call):|/Volumes/|/Users/|~/\.claude"
+  { git diff -z --name-only --diff-filter=d <base>...HEAD; git diff -z --name-only --diff-filter=d HEAD; git ls-files -z --others --exclude-standard; } | sort -zu | xargs -0 grep -nE "$PAT"
+  grep -nE "$PAT" "$TITLE_FILE" "$BODY_FILE"
+  ```
 - Write the title and body for a reader who has not seen the diff. Open the
   summary with the problem in plain words, taken from the user's request, then
   the fix in a sentence or two; never lead with a list of changed files or
