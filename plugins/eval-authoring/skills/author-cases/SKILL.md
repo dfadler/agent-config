@@ -238,6 +238,18 @@ blind-case-writer agent, second bullet), then stop.
   the docs; EVAL018 checks it).
 - In a worktree-isolated session in this repo a hook may block or refuse shell commands;
   see the Gotchas in [run-evals](../run-evals/SKILL.md).
+- **Shipping outside this repo.** When the files or PR go to a repo whose
+  `git remote get-url origin` differs from this repo's, run this before opening or updating
+  the PR (`THIS` is this repo's checkout) and remove every hit. Scan committed, staged and
+  untracked files, and the draft title and body from the files you will pass to `gh pr create`
+  or `gh pr edit`; `gh pr view` shows only text already published.
+  Evals shipped there use only the host plugin's own files, its own MCP server names, built-in
+  tools and in-repo fixtures. Using this repo's plugins while authoring locally stays fine.
+  ```bash
+  PAT="$(ls "$THIS/plugins" | paste -sd'|' -)|EVAL[0-9]{3}|pair:|# (good|bad)-(reply|call):|/Volumes/|/Users/|~/\.claude"
+  { git diff -z --name-only --diff-filter=d <base>...HEAD; git diff -z --name-only --diff-filter=d HEAD; git ls-files -z --others --exclude-standard; } | sort -zu | xargs -0 grep -nE "$PAT"
+  grep -nE "$PAT" "$TITLE_FILE" "$BODY_FILE"   # draft text, before gh pr create or edit
+  ```
 - A new `SKILL.md` sentence that changes behavior should be named in the PR body as either
   covered by a case or not covered (step 9). Prefer a case whose prompt does not name the
   answer, or one that grades the `Agent` calls the skill is meant to change.
