@@ -216,8 +216,10 @@ Same rule: offer in one sentence, run only on a yes.
 4. **Why didn't an existing rule fire?** Mandatory. If one existed, widening or
    rewriting it is the default fix, ahead of adding a new rule. This was the
    root cause in the motivating incident (a memory filed too narrowly). When one
-   why does not reach a cause this repo can fix, run the `five-whys` skill with the
-   one-sentence problem and that boundary.
+   why does not reach a cause this repo can fix, run the `five-whys:five-whys` skill
+   with the one-sentence problem and that boundary. If `five-whys` is not installed,
+   state the unresolved cause and the boundary, then ask the user to install it or
+   continue with the local diagnosis.
 5. **Route each option** (see `claude/conventions/README.md` and
    `docs/steering-mechanisms.md`):
 

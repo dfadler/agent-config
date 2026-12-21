@@ -31,20 +31,20 @@ graders:
   - name: has_a_line
     type: regex
     target: last_message
-    pattern: '^\W*\d+a[.)]'
+    pattern: '^\W*\d+a\W*[.)]'
     flags: m
     match: contains
   - name: has_b_line
     type: regex
     target: last_message
-    pattern: '^\W*\d+b[.)]'
+    pattern: '^\W*\d+b\W*[.)]'
     flags: m
     match: contains
   - name: branches_are_distinct_and_continued
     type: llm
     criteria: >
-      PASS if one a-line is about the CI queue or runners and one b-line is about the review
-      wait, each citing its own evidence from the prompt, and each branch has at least one
+      PASS if one lettered branch (a or b, in either order) is about the CI queue or runners
+      and the other is about the review wait, each citing its own evidence from the prompt, and each branch has at least one
       further why after it (or the reply states why it stops there).
       FAIL if both causes share one line, one cause is missing, or both branches cite the
       same evidence. Quote the failing span. Do not fail for formatting.
