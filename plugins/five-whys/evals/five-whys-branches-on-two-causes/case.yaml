@@ -1,5 +1,6 @@
-# good-reply: "2. Why was the fix late? Two causes." then "3a. ... CI queue. Evidence: 'queue depth 40'"
-#   and "3b. ... review wait. Evidence: 'one of two reviewers on leave'", each continued.
+# good-reply: 2. Why was the fix late? Two causes, both evidenced.
+#   3a. Why did the build wait? The CI queue was 40 deep. Evidence: "queue depth 40"; "runners: 2, autoscale: off".
+#   3b. Why did review wait? One of two security reviewers was on leave. Evidence: "one of two reviewers on leave".
 # bad-reply: a single linear chain that mentions only the CI queue and drops the review wait.
 schema_version: "1.1"
 name: five-whys-branches-on-two-causes

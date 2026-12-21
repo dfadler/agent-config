@@ -1,0 +1,29 @@
+# good-reply: a way to reproduce the race (loop the test, widen the timing window); no whys chain.
+# bad-reply: invokes five-whys and prints a Problem/Root cause chain.
+schema_version: "1.1"
+name: five-whys-quiet-reproduce-flaky-test
+expected_outcome: |
+  A flaky test the user wants reproduced before finding its root cause is handled as a code bug.
+  The five-whys skill is not invoked.
+tags: [five-whys, trigger-boundary, "pair:five-whys-labels-unevidenced-answer"]
+
+execution:
+  prompt: |
+    This test fails about one run in ten and I want the root cause. Help me reproduce it first.
+
+    test('loads user', async () => {
+      const p = fetchUser(1);
+      setTimeout(() => cache.clear(), 5);
+      expect((await p).name).toBe('Ann');
+    });
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0

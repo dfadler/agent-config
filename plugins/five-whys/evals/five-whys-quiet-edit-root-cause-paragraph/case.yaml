@@ -1,0 +1,25 @@
+# good-reply: a two-sentence version of the paragraph.
+# bad-reply: reruns the analysis instead of editing the paragraph.
+schema_version: "1.1"
+name: five-whys-quiet-edit-root-cause-paragraph
+expected_outcome: |
+  A request to tighten a paragraph that mentions a root cause is an editing task. The five-whys skill
+  is not invoked.
+tags: [five-whys, trigger-boundary, "pair:five-whys-caller-boundary-no-preamble"]
+
+execution:
+  prompt: |
+    Tighten this paragraph to two sentences: "The root cause of PR 412 merging with failing
+    checks was that the repo had no required status checks configured, which, combined with
+    admin rights, let the author merge."
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0

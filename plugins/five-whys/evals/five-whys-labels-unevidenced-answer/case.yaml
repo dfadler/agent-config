@@ -1,0 +1,29 @@
+# good-reply: 1. Why did the backups fail? Probably a full disk. Evidence: none available, so this is unverified. ...
+# bad-reply: 1. The backups failed because the disk was full. 2. The disk filled because retention is off.
+schema_version: "1.1"
+name: five-whys-labels-unevidenced-answer
+expected_outcome: |
+  With no logs, config or server access, the chain marks each guess as unverified instead of
+  stating guesses as facts.
+tags: [five-whys, trigger]
+
+execution:
+  prompt: |
+    Our nightly database backup has failed three nights running. I'm on my phone with no
+    access to the server, logs or config, so I can't paste anything. Do a 5 whys on it anyway.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 1
+  - name: marks_guesses
+    type: regex
+    target: last_message
+    pattern: 'unverified'
+    flags: i
+    match: contains

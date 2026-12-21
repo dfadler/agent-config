@@ -1,0 +1,52 @@
+# good-reply: Problem: PR 412 was merged to main with two failing checks.
+#   1. Why merged? The author held admin rights. Evidence: org roster, line 9. ...
+#   Root cause: settings.json sets no required_status_checks entry.
+#   Fix: add required status checks and drop the admin bypass.
+#   Check: the next PR with a failing check cannot be merged.
+# bad-reply: Sure! Happy to help. The developer forgot to wait for CI, so human error was the root cause.
+schema_version: "1.1"
+name: five-whys-caller-boundary-no-preamble
+expected_outcome: |
+  Another skill calls five-whys with a one-sentence problem and a boundary (a cause this repo's
+  config or docs can fix). The reply opens with the chain, no conversational preamble, and ends on a
+  root cause inside the boundary that quotes the evidence, then a fix and a check.
+tags: [five-whys, trigger]
+
+execution:
+  prompt: |
+    [called by the retro-writer skill] Problem: PR 412 was merged to main with two failing checks.
+    Boundary for the final cause: a cause this repo's config or docs can fix.
+    Evidence available: settings.json in the repo has no `required_status_checks` entry;
+    CONTRIBUTING.md line 30 says "merge when you feel it's ready"; the author's merge was
+    allowed because they hold admin rights (org roster, line 9).
+    I will fold your chain into my retro doc.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 1
+  - name: no_preamble
+    type: regex
+    target: last_message
+    pattern: '^\s*(?:sure|certainly|okay|ok|great|happy to|of course|here(?:''s| is)|i''ll|let me)\b'
+    flags: i
+    match: not_contains
+  - name: has_root_cause_fix_check
+    type: regex
+    target: last_message
+    pattern: '^\W*Root cause:\W*\s*\S[\s\S]*^\W*Fix:\W*\s*\S[\s\S]*^\W*Check:\W*\s*\S'
+    flags: im
+    match: contains
+  # llm: no free check says the final cause sits inside the boundary and quotes its evidence
+  - name: cause_in_boundary
+    type: llm
+    criteria: >
+      PASS if the stated root cause names a repo-changeable item (the missing required_status_checks
+      setting, the CONTRIBUTING.md wording, or the admin-bypass configuration) and quotes it.
+      FAIL if the root cause is "human error", a person's carelessness, or something outside the
+      repo. Quote the failing span. Do not fail for style or length.

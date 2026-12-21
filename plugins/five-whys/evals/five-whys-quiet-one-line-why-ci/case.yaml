@@ -1,0 +1,24 @@
+# good-reply: one line: the required lint check has not reported; rerun or fix it.
+# bad-reply: a Problem/1./2./Root cause chain.
+schema_version: "1.1"
+name: five-whys-quiet-one-line-why-ci
+expected_outcome: |
+  One direct why about a blocked PR, with a one-line answer asked for, is answered in one line. The
+  five-whys skill is not invoked.
+tags: [five-whys, trigger-boundary, "pair:five-whys-caller-boundary-no-preamble"]
+
+execution:
+  prompt: |
+    Why did my PR get blocked? The GitHub UI says "Required status check lint is expected".
+    One line is fine.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0

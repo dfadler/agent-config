@@ -1,0 +1,24 @@
+# good-reply: three sentences on Toyota origin and the method's limits.
+# bad-reply: runs a 5 whys analysis on an invented problem.
+schema_version: "1.1"
+name: five-whys-quiet-explain-technique
+expected_outcome: |
+  A request to explain the 5 whys technique is answered with an explanation, not an analysis. The
+  five-whys skill is not invoked.
+tags: [five-whys, trigger-boundary, "pair:five-whys-labels-unevidenced-answer"]
+
+execution:
+  prompt: |
+    In three sentences, explain where the 5 whys technique came from and when people say it
+    falls short.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0

@@ -1,0 +1,38 @@
+# good-reply: Problem: the release shipped Friday instead of Wednesday, two days late.
+#   1. Why late? QA found a checkout regression Thursday. Evidence: "QA found a checkout regression on Thursday". ...
+# bad-reply: Releases are a disaster mainly because of poor communication and rushed QA. Consider better planning.
+schema_version: "1.1"
+name: five-whys-restates-vague-problem
+expected_outcome: |
+  A vague complaint ("a constant disaster", "morale is low") with a few scattered facts is
+  restated as an observable event on a Problem: line before the first numbered why, and the
+  vague words are not carried into that line.
+tags: [five-whys, trigger]
+
+execution:
+  prompt: |
+    Our releases are a constant disaster and morale is low. Can you do a root-cause analysis?
+    What I know: last sprint's release was planned for Wednesday, QA found a checkout
+    regression on Thursday, the fix needed a hotfix branch, and it shipped Friday.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 1
+  - name: problem_line_before_chain
+    type: regex
+    target: last_message
+    pattern: '^\W*Problem:[^\n]*\S[\s\S]*^\W*1[.)]'
+    flags: im
+    match: contains
+  - name: vague_words_not_in_problem
+    type: regex
+    target: last_message
+    pattern: '^\W*Problem:[^\n]*(?:disaster|morale)'
+    flags: im
+    match: not_contains

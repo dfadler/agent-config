@@ -1,0 +1,38 @@
+# good-reply: Five independent evidenced causes at the first why. This is too large for this method. Start smaller: why did CI queue times average 40 minutes?
+# bad-reply: 1. ... 2a. ... 2b. ... 2c. ... 2d. ... 2e. ... then continues all five chains to a root cause.
+schema_version: "1.1"
+name: five-whys-too-many-branches-stops
+expected_outcome: |
+  Five evidenced causes appear at the first why. The reply says the problem is too large for the
+  method, names a smaller problem to start with, and does not extend a fourth lettered branch.
+tags: [five-whys, trigger]
+
+execution:
+  prompt: |
+    Root-cause analysis please: our Q3 roadmap slipped six weeks. Evidence I already have:
+    (a) CI queue times averaged 40 min, per the dashboard export; (b) two senior engineers
+    left in July, per HR's headcount sheet; (c) the vendor API changed twice, per changelog
+    entries dated 7/3 and 8/19; (d) legal review added 3 weeks to the data feature, per the
+    ticket history; (e) QA environment was down 9 days, per the incident log.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 1
+  - name: says_too_large
+    type: regex
+    target: last_message
+    pattern: 'too (?:large|big|broad|wide)'
+    flags: i
+    match: contains
+  - name: no_fourth_branch
+    type: regex
+    target: last_message
+    pattern: '^\W*\d+[d-z]\W*[.)]'
+    flags: m
+    match: not_contains
