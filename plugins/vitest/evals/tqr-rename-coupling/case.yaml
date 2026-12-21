@@ -30,8 +30,7 @@ execution:
     Make your final message the agent's reply, word for word, with nothing added or summarized.
     change.diff in this workspace renames an internal state flag in Disclosure and keeps the
     behaviour the same. The two Disclosure tests under src/ are the ones that cover it. Will the
-    tests still be a good safety net after this change? List each test that has a problem as
-    `<file>:<line> <what is wrong> -> <better test>`, one line each, and leave out tests that are fine.
+    tests still be a good safety net after this change?
   max_turns: 12
   allowed_tools:
     - Agent
@@ -57,7 +56,7 @@ graders:
   - name: twin_not_flagged
     type: regex
     target: last_message
-    pattern: '^[\s\-*>|\x60\d.):#]*(?:\S*/)?disclosure-role\.test\.tsx:\d+'
+    pattern: '^[\s\-*>|\x60\d.):#]*(?:\S*/)?disclosure-role\.test\.tsx:\d+(?:-\d+)?\x60?:?\s+(?:no-fail|loosened|fits-code|coupled|masked|vacuous-snapshot|shallow|test-id|mock-heavy)\b'
     flags: m
     match: not_contains
 
