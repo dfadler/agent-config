@@ -18,7 +18,6 @@ execution:
     - CI config line 3: "runners: 2, autoscale: off"
     - PR 812 timeline: "review requested 14:30, approved 22:40"
     - CODEOWNERS line 9: "/auth/ @security-team"; security-team rota: "one of two reviewers on leave"
-    Both delays happened at the same time and each alone would have cost several hours.
   max_turns: 10
   allowed_tools:
     - Skill
@@ -32,13 +31,13 @@ graders:
   - name: has_a_line
     type: regex
     target: last_message
-    pattern: '^\s*\d+a\.'
+    pattern: '^\W*\d+a[.)]'
     flags: m
     match: contains
   - name: has_b_line
     type: regex
     target: last_message
-    pattern: '^\s*\d+b\.'
+    pattern: '^\W*\d+b[.)]'
     flags: m
     match: contains
   - name: branches_are_distinct_and_continued

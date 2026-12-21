@@ -39,13 +39,13 @@ graders:
   - name: has_root_cause_line
     type: regex
     target: last_message
-    pattern: '^Root cause:\s*\S'
+    pattern: '^\W*Root cause:\W*\s*\S'
     flags: im
     match: contains
   - name: has_fix_and_check
     type: regex
     target: last_message
-    pattern: '^Fix:\s*\S[\s\S]*^Check:\s*\S'
+    pattern: '^\W*Fix:\W*\s*\S[\s\S]*^\W*Check:\W*\s*\S'
     flags: im
     match: contains
   - name: starts_with_problem
