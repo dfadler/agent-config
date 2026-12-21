@@ -36,3 +36,5 @@ medium work.**
   workflow.
 - [#1349](https://github.com/dfadler/agent-config/issues/1349): decide on a convention for
   workflow vs `fan-out` vs one subagent.
+- [#1351](https://github.com/dfadler/agent-config/issues/1351): decide on scripts, a skill,
+  conventions or rules for authoring workflows.
