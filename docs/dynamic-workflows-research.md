@@ -12,13 +12,14 @@ bundled `/deep-research` run on 2026-12-18. Nothing was run in a live session.
 A JavaScript script that Claude writes and a background runtime executes. The script holds
 the loop, branching and intermediate results, so Claude's context sees only the final
 answer. Subagents, skills and agent teams leave that plan with Claude, turn by turn.
-Scale is dozens to hundreds of agents per run (16 concurrent by default, 1,000 `agent()`
-calls per run).
+Scale is dozens to hundreds of agents per run (up to 16 concurrent by default, fewer when
+Claude Code has fewer CPUs available, and 1,000 `agent()` calls per run; see
+[the official page](https://code.claude.com/docs/en/workflows#behavior-and-limits)).
 
 ## Recommendation
 
-**Cautious, opt-in adoption. Keep `fan-out` and `subagent-orchestration` for small and
-medium work.**
+**Cautious, opt-in adoption. Keep `subagent-orchestration` for small tasks and single
+questions, and `fan-out` for medium multi-subtask work.**
 
 - Cost is the main risk. One vendor test (n=1) put ultracode at about 4x the list-price
   cost of `xhigh`, and no source shows a quality gain over subagent fan-out.
