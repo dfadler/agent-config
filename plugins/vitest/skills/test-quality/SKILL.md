@@ -1,9 +1,11 @@
 ---
 name: test-quality
 description: |
-  Checklist for reviewing test changes: finds tests that would pass on broken code,
-  loosened or skipped assertions, and coupling to internals. Use when reviewing
-  `*.test.*` changes, asked "are these tests any good", or after tests were written or
+  ALWAYS invoke this skill first when asked to review, critique or sanity-check existing
+  tests, even when the reply is only a list of problems. Checklist for reviewing test
+  changes: finds tests that would pass on broken code, loosened or skipped assertions, and
+  coupling to internals. Use when reviewing `*.test.*` files or changes, asked "are these
+  tests any good" or "would these tests catch a broken X", or after tests were written or
   made to pass. Returns findings with the edit that would break each test. Not for
   writing tests (`test-conventions`), flaky runs (`flaky-tests`) or Vitest config.
 metadata:
@@ -56,7 +58,8 @@ declare it, and steps 1 and 3 found nothing. It is `unknown` only when there is 
 declared-deps file to read and no `node_modules` directory (dependencies not installed).
 A rewrite uses a library only when `Detected:` shows it `present`. For a package that is
 `absent` or `unknown`, write the rewrite in the style the repo already uses. With `msw`
-absent, report a hand-mocked fetch as a `mock-heavy` finding about what the mock hides.
+absent, report a hand-mocked fetch as a `mock-heavy` finding about what the mock hides, and
+keep the rewrite on the stub: do not name `msw` as an option, even as "if you add it".
 
 ## Checks
 
