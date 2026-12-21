@@ -28,9 +28,12 @@ passes in file order is a flaky suite waiting for CI.
 - **Each test sets up what it needs.** No test reads state another test wrote. Put
   setup in the test or `beforeEach`; do not rely on declaration order.
 - **Reset state that outlives the test.** That means spies on shared objects, stubbed
-  env or globals, fake timers and module-level `vi.fn`: use `vi.restoreAllMocks()`,
-  `vi.unstubAllEnvs()`, `vi.unstubAllGlobals()`, `vi.useRealTimers()` in `afterEach`.
-  Mocks created fresh inside the test or a per-test setup helper need no reset. Set
+  env or globals, fake timers and module-level `vi.fn`. In `afterEach` use
+  `vi.restoreAllMocks()` for `vi.spyOn` spies (it restores the original method but does not
+  clear history or implementations), `vi.resetAllMocks()` for module-level `vi.fn`,
+  `vi.unstubAllEnvs()`, `vi.unstubAllGlobals()` and `vi.useRealTimers()`. A `vi.spyOn` on a
+  shared object still needs restoring even when the test created it. A `vi.fn` created fresh
+  inside the test or a per-test setup helper needs no reset. Set
   `restoreMocks` / `unstubEnvs` / `unstubGlobals` in config only when the user asks.
   Prefer scoped helpers over mutating `process.env` or globals.
 - **No wall-clock or randomness.** Use fake timers and seeded or fixed inputs. Await
@@ -41,7 +44,9 @@ passes in file order is a flaky suite waiting for CI.
 - **Assert behavior, not mocks.** Prefer a real implementation where it is cheap; the
   `vitest:test-quality` checklist covers mock-only assertions.
 - **Spot-check by sabotage.** Run it yourself on each new or changed test: break one
-  line of the code under test, run that file and expect red, then revert and confirm
+  line of the code under test, run that file and expect the changed test itself to fail (read
+  which test is red, or run it alone with `-t '<test name>'`; a red from another test does
+  not count), then revert and confirm
   `git diff` shows no leftover edit. Report `Sabotage: <file> <edit> → red`, or
   `Sabotage: not run`.
 - **Config:** check the project config for `sequence.shuffle`. Where it is off, leave
