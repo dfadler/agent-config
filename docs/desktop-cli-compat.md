@@ -19,7 +19,8 @@ CLI cannot, how each is enabled, and what to use on the CLI instead.
 
 Keep shared setup in files both surfaces read: `~/.claude/settings.json`,
 `.claude/settings.json`, `CLAUDE.md`, `.mcp.json`, `.worktreeinclude`,
-`.claude/skills`, `enabledPlugins`. Use Desktop-only configuration (`launch.json`,
+`.claude/skills`, `enabledPlugins`. Plugins are not available in Desktop WSL sessions, so `enabledPlugins` does not carry
+over there. Use Desktop-only configuration (`launch.json`,
 Settings > Code, scheduled-task files) only for Desktop-only features, and say so
 where you document it.
 
@@ -34,10 +35,10 @@ where you document it.
 | Task and background-work display | Plan pane; Background tasks pane (subagents, shells, workflows) | Ctrl+T toggles the task checklist; `/tasks` lists running shells and subagents | [interactive-mode](https://code.claude.com/docs/en/interactive-mode), [desktop](https://code.claude.com/docs/en/desktop) |
 | Permission modes | Mode selector, "+" menu, or Cmd+Shift+M. Shift+Tab does **not** cycle. Bypass needs "Allow bypass permissions mode" in Settings > Code (Pro, Max, Ultra; Team and Enterprise follow org policy). A mode picked in a local session is remembered per folder and outranks project `defaultMode` (plan is not remembered) | `--permission-mode`; Shift+Tab cycles, but not through all six: `dontAsk` never appears, `bypassPermissions` only if enabled at startup | [permission-modes](https://code.claude.com/docs/en/permission-modes), [desktop](https://code.claude.com/docs/en/desktop) |
 | Workflows | Approval card; progress in the Background tasks pane (the card in the transcript is app-rendered; what its dots mean is **unverified**) | `/workflows` opens the progress view. Disable everywhere, Desktop included, with `"disableWorkflows": true` in `~/.claude/settings.json` or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` | [workflows](https://code.claude.com/docs/en/workflows), [commands](https://code.claude.com/docs/en/commands) |
-| Scheduled tasks | Scheduled sidebar. Runs only while the app is open and the computer awake. Stored at `~/.claude/scheduled-tasks/<name>/SKILL.md` (name, description, prompt only; schedule and enabled state are not in the file) | `/loop` is session-scoped. Background sessions survive sleep but are not a scheduler. A persistent local scheduler in the CLI: **unverified** | [desktop-scheduled-tasks](https://code.claude.com/docs/en/desktop-scheduled-tasks), [scheduled-tasks](https://code.claude.com/docs/en/scheduled-tasks), [agent-view](https://code.claude.com/docs/en/agent-view) |
+| Scheduled tasks | Scheduled sidebar. Runs only while the app is open and the computer awake. Stored at `~/.claude/scheduled-tasks/<name>/SKILL.md`, or `scheduled-tasks/<name>/SKILL.md` under `CLAUDE_CONFIG_DIR` when that is set (name, description, prompt only; schedule and enabled state are not in the file) | `/loop` is session-scoped. Background sessions survive sleep but are not a scheduler. A persistent local scheduler in the CLI: **unverified** | [desktop-scheduled-tasks](https://code.claude.com/docs/en/desktop-scheduled-tasks), [scheduled-tasks](https://code.claude.com/docs/en/scheduled-tasks), [agent-view](https://code.claude.com/docs/en/agent-view) |
 | MCP servers and connectors | "+" menu, Add connectors | `claude mcp add`; scopes local (default), project (`.mcp.json`), user. Precedence local > project > user > plugin > connectors, except in `claude -p`, the Agent SDK and VS Code, where connectors outrank plugin servers; `managedMcpServers` outranks all | [mcp](https://code.claude.com/docs/en/mcp) |
-| Plugins and skills | "+" menu, Add plugins | `claude plugin install <name>@<marketplace> --scope project` (default scope is user); `/reload-plugins` (`--force` overrides the prompt-cache hold) | [discover-plugins](https://code.claude.com/docs/en/discover-plugins) |
-| Settings | Same `settings.json` files as the CLI. Settings > Code and Settings > Desktop app also exist; where the app stores them is **unverified** | `/config`. Desktop does not open `/config`: use the app's settings or edit the file | [settings](https://code.claude.com/docs/en/settings) |
+| Plugins and skills | "+" menu, Add plugins. Plugins aren't available in WSL sessions | `claude plugin install <name>@<marketplace> --scope project` (default scope is user); `/reload-plugins` (`--force` overrides the prompt-cache hold) | [discover-plugins](https://code.claude.com/docs/en/discover-plugins) |
+| Settings | Same `settings.json` files as the CLI. Settings > Code and Settings > Desktop app also exist; where the app stores them is **unverified** | `/config` opens the terminal dialog. In Desktop, the desktop page says `/config` opens Settings > Code (or Settings > Claude Code) instead; the settings page says the app does not open `/config`, so use the app's settings or edit the file | [settings](https://code.claude.com/docs/en/settings) |
 | CLAUDE.md and memory | Environment card shows Instructions and Memory; view and edit in local sessions. On SSH and WSL, view, and view-only if the card says so | `/memory`, `autoMemoryEnabled`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` | [desktop](https://code.claude.com/docs/en/desktop), [memory](https://code.claude.com/docs/en/memory) |
 
 ## Differences that break a shared setup
@@ -79,7 +80,7 @@ found, not that none exists.
 | `mcp__terminal__*` | Read and drive the Terminal panel | Run the command with `Bash`. **Unverified** against a docs page |
 | `mcp__Claude_Browser__*` | Built-in browser pane | Playwright, per `prefer-real-chrome.md`. Denying this family also disables the dev-server preview. Fallback **unverified** against a docs page |
 | `mcp__visualize__*` | Inline widgets | Plain markdown; see `inline-widgets.md`. **Unverified** against a docs page |
-| `mcp__scheduled-tasks__*` | Create and run Desktop scheduled tasks | `/loop` is session-scoped but restored on `--resume`. For persistence without Desktop: cloud tasks (`/schedule`) or GitHub Actions; the CLI has no local persistent scheduler |
+| `mcp__scheduled-tasks__*` | Create and run Desktop scheduled tasks | `/loop` is session-scoped. `--resume` restores tasks scheduled with `CronCreate` except expired recurring tasks and one-shot tasks whose time has passed, and you must rerun a self-paced `/loop` to restart it. For persistence without Desktop: cloud tasks (`/schedule`) or GitHub Actions; the CLI has no local persistent scheduler |
 | `mcp__easel__chart` | Inline charts | Plain table. **Unverified** against a docs page |
 
 Not checked: the `Artifact` and `Workflow` tool schemas, and part of the `ccd_sidebar`,
@@ -104,9 +105,12 @@ eval cases). These are repo behaviors, not Anthropic docs.
   `permissions.deny` rules for the browsers not chosen (`mcp__Claude_Browser__*`,
   `mcp__claude-in-chrome__*`) and warns that denying the built-in one disables the
   dev-server preview. `scripts/ts/teardown.ts` removes both rules.
-- **Evals cannot reach Desktop tools.** The eval sandbox allows only Skill, Agent and
-  Bash, so `start_session` is absent there: `fan-out` evals pin the sub-agent path and
-  the sub-session path is untestable. `show_widget` evals are text-graded only.
+- **Evals cannot reach Desktop tools.** Each eval case gets only the tools it lists in
+  `allowed_tools`; `Bash`, `Write`, `Edit`, `WebFetch` and `WebSearch` also need an
+  operator grant (`docs/contributing.md`, "Plugin evals"). Desktop tools such as
+  `start_session` and `show_widget` are in no case's list, so `fan-out` evals pin the
+  sub-agent path (the sub-session path is untestable) and `show_widget` evals are
+  text-graded only.
 
 ## Open questions
 
