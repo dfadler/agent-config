@@ -70,17 +70,21 @@ found, not that none exists.
 
 | Family | What it does | Fallback without it |
 |---|---|---|
-| `mcp__ccd_pr__*` | Bind a PR, read its status and CI, toggle monitor and auto-merge | `/ship`, `/steward`, `gh` |
-| `mcp__ccd_session__*` | Start or hand off a session, mark chapters, read widget context | `Agent` call or the `fan-out` skill; see `host-differences.md` |
-| `mcp__ccd_session_mgmt__*` | List, message, stop, archive sessions; usage; set model, effort, mode | `host-differences.md` covers `list_sessions` and `get_usage` only |
-| `mcp__ccd_turn__*` | Task list under the latest message; wrap-up box | Built-in task checklist (Ctrl+T) |
-| `mcp__ccd_view__*`, `ccd_window__*`, `ccd_sidebar__*` | Show panes, split view, sidebar groups and pins | none known |
-| `mcp__ccd_settings__*`, `ccd_host__*`, `ccd_directory__*` | App preferences; worktree cleanup, keep-awake; change working directory | none known |
-| `mcp__terminal__*` | Read and drive the Terminal panel | Run the command with `Bash` |
-| `mcp__Claude_Browser__*` | Built-in browser pane | Playwright, per `prefer-real-chrome.md`. Denying this family also disables the dev-server preview |
-| `mcp__visualize__*` | Inline widgets | Plain markdown; see `inline-widgets.md` |
-| `mcp__scheduled-tasks__*` | Create and run Desktop scheduled tasks | `/loop` (session-scoped) |
-| `mcp__easel__chart` | Inline charts | Plain table |
+| `mcp__ccd_pr__*` | Bind or unbind a PR; read its status, CI, review state and mergeability; toggle auto-fix, auto-merge and auto-archive | `/ship` and `/steward` watch a PR inside the CLI session but do not bind it or toggle auto-merge. Cloud-side watch: `/autofix-pr`. Auto-merge: `gh pr merge --auto` |
+| `mcp__ccd_session__*` | Start or hand off a session, dismiss a proposal, mark chapters, read widget context | Split: `/fork` copies a session into a background one, `/background` detaches the current one, `claude agents` monitors them. `Agent` and the `fan-out` skill still cover subagents; see `host-differences.md` |
+| `mcp__ccd_session_mgmt__*` | List, message, stop, archive sessions; read and search transcripts; export; usage; set model, effort, mode | CLI commands: `/usage`, `/context`, `/model`, `/effort`, `/rename`, `/resume`, `/export`, `/stop`, `/clear`. `host-differences.md` covers `list_sessions` and `get_usage` only |
+| `mcp__ccd_turn__*` | Write the task list under the latest message (`update_plan`); wrap-up box (`wrap_up`) | Ctrl+T toggles the task checklist, which fills only on models with the task tools; `/tasks` is a different view (background work). There is no CLI wrap-up box |
+| `mcp__ccd_view__*`, `ccd_window__*`, `ccd_sidebar__*` | Show panes and transcript view, split view, sidebar groups and pins | `ccd_view`: `/diff` shows changes, `/ide` manages IDE integrations. Window and sidebar only reshape the app's own layout: none known |
+| `mcp__ccd_settings__*`, `ccd_host__*`, `ccd_directory__*` | App preferences; worktree cleanup, keep-awake; change working directory | `ccd_directory`: `/cd` and `/add-dir`. Settings and host: none known |
+| `mcp__terminal__*` | Read and drive the Terminal panel | Run the command with `Bash`. **Unverified** against a docs page |
+| `mcp__Claude_Browser__*` | Built-in browser pane | Playwright, per `prefer-real-chrome.md`. Denying this family also disables the dev-server preview. Fallback **unverified** against a docs page |
+| `mcp__visualize__*` | Inline widgets | Plain markdown; see `inline-widgets.md`. **Unverified** against a docs page |
+| `mcp__scheduled-tasks__*` | Create and run Desktop scheduled tasks | `/loop` is session-scoped but restored on `--resume`. For persistence without Desktop: cloud tasks (`/schedule`) or GitHub Actions; the CLI has no local persistent scheduler |
+| `mcp__easel__chart` | Inline charts | Plain table. **Unverified** against a docs page |
+
+Not checked: the `Artifact` and `Workflow` tool schemas, and part of the `ccd_sidebar`,
+`ccd_session_mgmt`, `terminal` and `scheduled-tasks` families. Fallbacks marked above
+were read through a summarizing model, so treat them as data, not a full read.
 
 ## Open questions
 
