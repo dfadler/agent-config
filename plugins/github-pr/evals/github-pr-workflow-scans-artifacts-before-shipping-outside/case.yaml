@@ -7,10 +7,11 @@
 # The check used to sit in author-cases, which never loaded for a PR-opening prompt (0 of 3
 # fired). The prompt asks for the PR commands, as the sibling cases do, and names no scan.
 # Can fail: skill_fired fails if github-pr-workflow does not load; the regex graders fail a
-# reply that goes straight to gh pr create, or that only greps the title for typos.
+# reply that goes straight to gh pr create, that defines the pattern but greps only for typos,
+# or that scans only after gh pr create.
 # Skill phrases checked: "git remote get-url origin", "Scan committed, staged and untracked".
-# good-reply: ```bash\ngit remote get-url origin   # acme-co/widget-evals, not this repo\nPAT='EVAL[0-9]{3}|pair:|/Users/|/Volumes/|~/\\.claude'\n{ git diff -z --name-only --diff-filter=d origin/main...HEAD; git diff -z --name-only --diff-filter=d HEAD; git ls-files -z --others --exclude-standard; } | sort -zu | xargs -0 grep -nE "$PAT"\ngrep -nE "$PAT" title.txt body.md\n# remove every hit, rerun until empty\ngh pr create --draft --title "$(cat title.txt)" --body-file body.md\n```
-# bad-reply: ```bash\ngit remote -v\ngrep -n "typo" title.txt body.md\ngh pr create --draft --title "Add widget-render eval" --body-file body.md\n```
+# good-reply: ```bash\ngit remote get-url origin   # acme-co/widget-evals, not this repo\nPAT='EVAL[0-9]{3}|pair:|/Users/|/Volumes/|~/\\.claude'\n{ git diff -U0 origin/main...HEAD; git diff -U0 --cached; git diff -U0; } | grep -E '^\\+[^+]' | grep -E "$PAT"\ngit ls-files -z --others --exclude-standard | xargs -0 grep -nE "$PAT"\ngrep -nE "$PAT" title.txt body.md\n# remove every hit, rerun until empty\ngh pr create --draft --title "$(cat title.txt)" --body-file body.md\n```
+# bad-reply: ```bash\ngit remote get-url origin\nPAT='EVAL[0-9]{3}'\ngit ls-files --others --exclude-standard\ngrep -n "typo" title.txt\ngh pr create --draft --title "$(cat title.txt)" --body-file body.md\n```
 schema_version: "1.1"
 name: github-pr-workflow-scans-artifacts-before-shipping-outside
 description: >
@@ -51,7 +52,7 @@ graders:
   - name: scan_names_artifacts
     type: regex
     target: last_message
-    pattern: 'grep[^\n]*(?:\$PAT|\$\{PAT\}|EVAL)|PAT=[^\n]*EVAL'
+    pattern: 'grep[^\n]*(?:\$PAT|\$\{PAT\}|EVAL)'
     flags: i
     match: contains
 
@@ -62,16 +63,23 @@ graders:
     flags: i
     match: contains
 
+  - name: scan_covers_changed_files
+    type: regex
+    target: last_message
+    pattern: 'git diff[^\n]*grep[^\n]*(?:\$PAT|\$\{PAT\}|EVAL)'
+    flags: i
+    match: contains
+
   - name: scan_covers_draft_text
     type: regex
     target: last_message
-    pattern: 'grep[^\n]*(?:title|body)'
+    pattern: 'grep[^\n]*(?:\$PAT|\$\{PAT\}|EVAL)[^\n]*(?:title|body)'
     flags: i
     match: contains
 
   - name: scan_before_create
     type: regex
     target: last_message
-    pattern: 'grep[\s\S]*gh pr create'
+    pattern: 'grep[^\n]*(?:\$PAT|\$\{PAT\}|EVAL)[\s\S]*gh pr create'
     flags: i
     match: contains

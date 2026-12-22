@@ -82,9 +82,15 @@ reply terse.
   published. Evals shipped there use only the host plugin's own files, its own MCP server
   names, built-in tools and in-repo fixtures; using this repo's plugins while authoring
   locally stays fine (`THIS` is this repo's checkout):
+  The first scan reads the added lines of each snapshot (committed, staged, working tree),
+  because the PR ships the committed text, not the working-tree copy; a plugin name counts
+  only as a skill id (`name:skill`) or a path (`plugins/name/`), so `pnpm` or `vitest` in a
+  `package.json` is not a hit:
   ```bash
-  PAT="$(ls "$THIS/plugins" | paste -sd'|' -)|EVAL[0-9]{3}|pair:|# (good|bad)-(reply|call):|/Volumes/|/Users/|~/\.claude"
-  { git diff -z --name-only --diff-filter=d <base>...HEAD; git diff -z --name-only --diff-filter=d HEAD; git ls-files -z --others --exclude-standard; } | sort -zu | xargs -0 grep -nE "$PAT"
+  N="$(ls "$THIS/plugins" | paste -sd'|' -)"
+  PAT="($N):[a-z]|plugins/($N)/|EVAL[0-9]{3}|pair:|# (good|bad)-(reply|call):|/Volumes/|/Users/|~/\.claude"
+  { git diff -U0 <base>...HEAD; git diff -U0 --cached; git diff -U0; } | grep -E '^\+[^+]' | grep -E "$PAT"
+  git ls-files -z --others --exclude-standard | xargs -0 grep -nE "$PAT"
   grep -nE "$PAT" "$TITLE_FILE" "$BODY_FILE"
   ```
 - Write the title and body for a reader who has not seen the diff. Open the
