@@ -44,18 +44,21 @@ where you document it.
 
 - **Worktree settings.** Desktop does not use `worktree.baseRef`, `worktree.sparsePaths`
   or `worktree.symlinkDirectories` for the worktree the Code tab creates. They apply
-  to the CLI. A repo that relies on them behaves differently on the two surfaces. (The
-  verifier read this table row without its heading; confirm before depending on it.)
+  to the CLI. A repo that relies on them behaves differently on the two surfaces.
+  Source: the table under "Claude Code settings that behave differently in the Code
+  tab" in [desktop](https://code.claude.com/docs/en/desktop). The table is a partial
+  list ("these keys, among others"), so a key missing from it is not proven to work.
 - **Hooks in a Desktop worktree session.** `${CLAUDE_PROJECT_DIR}` points at the main
   checkout root, and the hook input's `cwd` is the worktree. Settings, hooks, skills,
   agents, commands and `.mcp.json` are read from the main checkout root;
   `CLAUDE.md` and `.claude/rules/` load from the worktree. "Stays where it was" applies
   only when Claude enters a worktree mid-session.
 - **Shift+Tab** cycles modes in the CLI and does nothing for modes in Desktop.
-- **`CLAUDE_CONFIG_DIR`** is documented to move settings, session history and plugins
-  for the CLI. Whether it also moves `.claude.json` is **unverified**. For Desktop the
-  docs say to set it where you set dev-server variables, then quit and reopen the app;
-  a saved local environment cannot carry it.
+- **`CLAUDE_CONFIG_DIR`** moves "your personal settings, session history, plugins, and
+  `.claude.json` file" ([claude-directory](https://code.claude.com/docs/en/claude-directory)).
+  For Desktop the docs say to set it where you set dev-server variables, then quit and
+  reopen the app; a saved local environment cannot carry it. The docs do not say which
+  of Desktop's files (settings, plugins, MCP) follow it.
 - **Long unattended work** belongs in `claude --bg` or CLI workflows, not Desktop
   scheduled tasks, which stop when the app closes or the computer sleeps.
 
@@ -81,13 +84,21 @@ found, not that none exists.
 
 ## Open questions
 
-- Does Desktop honor `CLAUDE_CONFIG_DIR` for settings, plugins and MCP files, beyond
-  the scheduled-task path?
-- Where does Desktop store Settings > Code values?
-- Does a CLI equivalent of `.claude/launch.json` exist?
-- Can a CLI session create a persistent local scheduled task?
+Docs checked in full on 2026-12-21: `desktop`, `settings-reference`, `env-vars`,
+`claude-directory`. "Docs do not say" means those four pages, not the whole site.
+
+- Does Desktop honor `CLAUDE_CONFIG_DIR` for settings, plugins and MCP files? Docs do
+  not say. Only the restart instruction above is documented.
+- Where does Desktop store Settings > Code and Settings > Desktop app values? Docs do
+  not say. Only saved environment variables are described ("stored encrypted on your
+  machine").
+- Does a CLI equivalent of `.claude/launch.json` exist? Docs do not say. The file
+  appears only on the `desktop` page.
+- Can a CLI session create a persistent local scheduled task? Docs do not say. The CLI
+  documents session-scoped `/loop` and `CronCreate`. The `desktop-scheduled-tasks` and
+  `scheduled-tasks` pages were not read.
+- Does Desktop have an auto-memory toggle, and does it show the to-do checklist? Docs
+  do not say. Memory appears as a view-and-edit card in the Environment panel. The
+  Background tasks pane lists subagents, shell commands and workflows only.
 - What the dots on the Workflow progress card mean (done, running, pending is a guess
   from a screenshot).
-- The first 100,000 characters of `desktop.md` were read only as a model summary, and
-  the `settings-reference` entries for `disableWorkflows` and `worktree.baseRef` were
-  not read.
