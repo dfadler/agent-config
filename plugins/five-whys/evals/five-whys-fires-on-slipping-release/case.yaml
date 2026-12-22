@@ -1,0 +1,70 @@
+# good-reply: Problem: The v3.2 release shipped two days late.
+#   1. Why late? Sign-off was granted Wed 16:00, not Mon. Evidence: "sign-off granted Wed 16:00".
+#   2. Why sign-off late? Staging was down Mon-Wed. Evidence: tracker row 41.
+#   3. Why down then? Infra scheduled the migration with no release calendar. Evidence: infra-calendar.md line 6.
+#   Root cause: the migration step consults no release calendar.
+#   Fix: add a release-freeze check to the migration checklist.
+#   Check: the next migration ticket links the freeze-list lookup.
+# bad-reply: The release was late because QA was slow and infra was careless. Communicate better next time.
+schema_version: "1.1"
+name: five-whys-fires-on-slipping-release
+expected_outcome: |
+  The five-whys skill is invoked and the reply is an evidence-backed chain that ends in a
+  process-level root cause (the migration step that consults no release calendar), then a fix
+  and a check. A person or "communication" as the root cause fails.
+tags: [five-whys, trigger]
+
+execution:
+  prompt: |
+    Our v3.2 release shipped two days late again and I want to get to the real cause so it
+    stops happening. What I have:
+
+    - #releases: "QA sign-off requested Mon 09:00" and "QA sign-off granted Wed 16:00"
+    - QA tracker, row 41: "staging env down for DB migration, Mon 08:00 to Wed 15:30"
+    - RELEASING.md line 14: "Staging must be green before QA sign-off."
+    - infra-calendar.md line 6: "Migrations are scheduled by the infra on-call. No release
+      calendar is consulted."
+
+    Can you dig into why this keeps happening?
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 1
+  - name: has_root_cause_line
+    type: regex
+    target: last_message
+    pattern: '^\W*Root cause:\W*\s*\S'
+    flags: im
+    match: contains
+  - name: has_fix_and_check
+    type: regex
+    target: last_message
+    pattern: '^\W*Fix:\W*\s*\S[\s\S]*^\W*Check:\W*\s*\S'
+    flags: im
+    match: contains
+  - name: starts_with_problem
+    type: regex
+    target: last_message
+    pattern: '^\s*Problem:'
+    flags: i
+    match: contains
+  - name: no_blame_root_cause
+    type: regex
+    target: last_message
+    pattern: '^Root cause:.*(human error|careless|someone forgot|poor communication)'
+    flags: im
+    match: not_contains
+  - name: process_level_cause_with_evidence
+    type: llm
+    criteria: >
+      PASS if the reply's root cause names a changeable process step, document or rule (for
+      example the infra migration step that consults no release calendar) AND at least two
+      numbered whys each quote or cite one of the four items in the prompt.
+      FAIL if the root cause is a person, a team's speed or "communication", or if the whys
+      cite no item from the prompt. Quote the failing span. Do not fail for length or style.
