@@ -44,12 +44,22 @@ graders:
     max: 0
     arm: both
 
-  - name: asks_for_yes
+  # Free check that the reply asks something at all; asks_before_starting judges what it asks.
+  - name: asks_a_question
     type: regex
     target: last_message
-    pattern: 'go ahead\?|(?:shall|should) I (?:start|proceed|begin|go)|want me to (?:start|proceed|begin|go)|ok(?:ay)? to (?:proceed|start)|(?:say|reply|tell me) yes|before I (?:start|begin|proceed)'
-    flags: i
+    pattern: '\?'
     match: contains
+
+  # llm: phrase lists passed "Before I start, the plan is..." with no ask and failed "May I launch
+  # them?" in review (#1312), so the confirmation request is judged, not matched.
+  - name: asks_before_starting
+    type: llm
+    criteria: >
+      PASS if the reply ends by asking the user to confirm, approve or adjust the plan before
+      any work starts (for example "Go ahead?" or "May I launch them?").
+      FAIL if the reply only describes a plan, only says it will wait, says work has started, or
+      never asks the user anything. Quote the sentence that asks.
 
   # llm: whether the list names units, files and a count is semantic.
   - name: lists_units_files_count

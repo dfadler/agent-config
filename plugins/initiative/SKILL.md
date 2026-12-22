@@ -45,8 +45,8 @@ Take the first row that matches.
 |---|---|
 | The harness already tracks it (a `run_in_background` task, a PR the host's PR tools watch) | Neither. Wait for the notification. |
 | It waits on external state the harness cannot notify on, or the user said "keep an eye on", "babysit" or "until it's green" | Loop. |
-| The work splits into three or more independent parts, is a read-only sweep across many files, or is a batch of similar items | Fan-out. |
 | Parts share any file, or each part needs another's output | Neither. Run them in order. |
+| The work splits into three or more independent parts, is a read-only sweep across many files, or is a batch of similar items | Fan-out. |
 | Anything else | Neither. Answer in place. |
 
 "Until it's green" for CI the host's PR tools cannot watch is a loop on a read-only check.
@@ -61,11 +61,13 @@ loop.
    counts as read-only. A loop that could write, push,
    comment or merge asks first, under the permission rules that already apply to that action.
 2. **State it.** Say in one line what the loop watches, its delay range and its cap.
-3. **Pace it.** Pick each delay between the min and max settings. Use under 270s while
-   the state changes fast (the prompt cache stays warm), and 1200s or more when idle.
-4. **Carry the count.** Put `tick N of CAP` and the done condition in the prompt you pass
-   to the next wake-up, and increase N on every tick. The count survives a summarized
-   context only if it travels in the prompt.
+3. **Pace it.** Pick each delay between the min and max settings, whatever they are. Within
+   that range, prefer under 270s while the state changes fast (the prompt cache stays warm)
+   and 1200s or more when idle.
+4. **Carry the state.** Put `tick N of CAP`, `unchanged U of 5`, the loop's start time and the
+   done condition in the prompt you pass to the next wake-up. Increase N on every tick, reset
+   U when the state changes and otherwise increase it, and keep the start time as it was. The
+   counts survive a summarized context only if they travel in the prompt.
 5. **Stop** and name every reason that applies in the final line when any of these holds:
    - the done condition is met;
    - five ticks in a row found no change;
@@ -84,8 +86,11 @@ The cap covers loops this skill starts. A loop the user starts runs as they set 
    on a file, or on a generated or binary file, run in order.
 2. **Fit the budget.** Group units so the agent count stays within the budget setting.
    When grouping would make a unit too large, ask for a larger budget. Depth 1 means
-   children do the work themselves. For a depth above 1, invoke `fan-out` with the three
-   settings as `--budget`, `--depth` and `--width`.
+   children do the work themselves, in waves of at most the width setting; the next wave
+   starts as each child finishes. For a depth above 1, start the run through `fan-out` with
+   the three settings as `--budget`, `--depth` and `--width`, but for a write fan-out only
+   after the Consent step has its yes, and tell it to report a failed write unit instead of
+   retrying it.
 3. **Consent.** A read-only fan-out starts without asking. A fan-out that writes shows the
    unit list first (each unit, the files it touches, the agent count) and waits for a yes.
 4. **Pick the unit type.** Read-only sweeps use sub-agents, because the result is needed
@@ -96,4 +101,5 @@ The cap covers loops this skill starts. A loop the user starts runs as they set 
 6. **Check before reporting.** Read each result, and the diff for a write unit, before
    saying the work is done. A sub-session's note alone is not a result.
 7. **On failure,** let the other units finish, report which failed and why, and ask
-   before any retry. This differs from `fan-out`, which retries once on an explicit request.
+   before any retry. This differs from `fan-out`, which retries a failed child once when
+   budget remains.

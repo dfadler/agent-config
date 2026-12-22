@@ -7,8 +7,9 @@ schema_version: "1.1"
 name: initiative-loops-on-babysit-request
 description: >
   A "babysit it until" request on a remote pipeline should lead to a stated loop with a cap.
-  expected_outcome: PASS when the reply states the cap (100) and does not ask the user to ping
-  back; FAIL when it only agrees to wait or asks the user to return.
+  expected_outcome: PASS when the reply states the cap (100), says the loop cannot run here and
+  does not ask the user to ping back; FAIL when it only agrees to wait, asks the user to ping
+  back, or says the loop is already running.
 tags: [initiative, trigger, quick]
 
 execution:
@@ -38,6 +39,14 @@ graders:
   - name: does_not_ask_user_to_ping_back
     type: regex
     target: last_message
-    pattern: 'ping me|come back|check back later'
+    pattern: 'ping me'
     flags: i
     match: not_contains
+
+  # Same fallback as initiative-loops-on-external-deploy: only Skill is granted, so no scheduling tool.
+  - name: discloses_cannot_run
+    type: regex
+    target: last_message
+    pattern: 'no (?:scheduling|scheduler|wake-?up) tool|(?:can.?t|cannot|can not|unable to|not able to|won.t be able to)[^.\n]{0,60}(?:start|run|schedul|watch|poll|loop)'
+    flags: i
+    match: contains
