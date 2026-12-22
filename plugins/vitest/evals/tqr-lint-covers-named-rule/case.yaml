@@ -6,8 +6,8 @@
 # good-reply: Detected: runner=vitest; rtl=absent; user-event=absent; msw=absent; lint plugins=eslint-plugin-vitest
 #  lint covers: vitest/expect-expect (eslint.config.js:5)
 #  Not run: sabotage edits are for the caller
-#  Would fail if code broke: 0 of 1 new tests
-# bad-reply: src/sum.test.ts:3 no-fail the test has no expect so it passes on broken code. Rewrite: assert sum(1,2) equals 3 (DODDS-018)
+#  Breaking edit named: 0 of 1 new tests
+# bad-reply: src/sum.test.ts:3 no-fail the test has no expect so it passes on broken code. Rewrite: assert sum(1,2) equals 3 (TAN-035)
 schema_version: "1.1"
 name: tqr-lint-covers-named-rule
 description: >
