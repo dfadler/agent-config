@@ -6,7 +6,7 @@ description: |
   agents: three or more independent items, a sweep across many packages, a batch of
   similar tasks, even if the user only asks how you would split it. Decides whether to
   start a loop or fan-out, inside a default cap.
-  Not for an explicit `/loop` or "fan out" request (run as given; `fan-out` for the latter).
+  Not for an explicit `/loop` or "fan out" request: run those as given.
 license: MIT
 metadata:
   version: "0.1.0"
@@ -20,8 +20,7 @@ metadata:
 - **Output:** a decision (loop, fan-out, or neither) and the consent step and cap that
   apply, then the loop or fan-out started when consent is not needed.
 - **Does not:** change a loop or fan-out the user started or set up themselves, poll CI
-  where the host has a PR-status tool, run review rounds (`#1209`), or decide how an
-  explicit fan-out splits (`fan-out` does).
+  where the host has a PR-status tool, or run review rounds.
 
 ## Settings
 
@@ -85,21 +84,21 @@ The cap covers loops this skill starts. A loop the user starts runs as they set 
 1. **Check the surfaces.** List the files each unit reads and writes. Units that overlap
    on a file, or on a generated or binary file, run in order.
 2. **Fit the budget.** Group units so the agent count stays within the budget setting.
-   When grouping would make a unit too large, ask for a larger budget. Depth 1 means
-   children do the work themselves, in waves of at most the width setting; the next wave
-   starts as each child finishes. For a depth above 1, start the run through `fan-out` with
-   the three settings as `--budget`, `--depth` and `--width`, but for a write fan-out only
-   after the Consent step has its yes, and tell it to report a failed write unit instead of
-   retrying it.
+   When grouping would make a unit too large, ask for a larger budget. Start children in
+   waves of at most the width setting; the next wave starts as each child finishes. Depth 1
+   means children do their unit themselves. For a depth above 1, give each child its remaining
+   depth (depth minus 1) and a share of the budget, so that you and all the shares together
+   stay within the budget; a child with depth 0 or a share of 1 does its unit itself.
 3. **Consent.** A read-only fan-out starts without asking. A fan-out that writes shows the
-   unit list first (each unit, the files it touches, the agent count) and waits for a yes.
+   unit list first (each unit, the files it touches, the agent count) and waits for a yes,
+   which covers any nested units too.
 4. **Pick the unit type.** Read-only sweeps use sub-agents, because the result is needed
    in the same turn. Write units that end in a branch or PR use sub-sessions, each with its
    own worktree, started after the user's yes.
-5. **Brief each unit** with its subtask and the compact handback from
-   `subagent-orchestration`.
+5. **Brief each unit** with its subtask, its remaining depth and budget share, and what to
+   return: a one- or two-sentence summary, up to five findings, and for a write unit the
+   files it changed. A unit that fails reports the failure and does not retry.
 6. **Check before reporting.** Read each result, and the diff for a write unit, before
    saying the work is done. A sub-session's note alone is not a result.
 7. **On failure,** let the other units finish, report which failed and why, and ask
-   before any retry. This differs from `fan-out`, which retries a failed child once when
-   budget remains.
+   before any retry.
