@@ -21,6 +21,13 @@ metadata:
 
 # GitHub PR workflow
 
+## Contract
+
+- **Input:** a PR task in any repo: opening, sizing, commenting on, checking or merging a PR.
+- **Output:** the rules to follow for that task (drafts, template, AC, AI marker, scans before
+  shipping outside the repo, merge limits); the skill runs nothing itself.
+- **Does not:** post, edit or merge without the user's request-scoped permission.
+
 ## Permissions
 
 **Never create or modify a GitHub issue or PR, post a comment, edit a body, or
