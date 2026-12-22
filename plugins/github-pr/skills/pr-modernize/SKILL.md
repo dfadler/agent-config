@@ -2,11 +2,10 @@
 name: pr-modernize
 argument-hint: "<pr-number-or-url>"
 description: |
-  Decide whether an old PR should still exist, then rebase it onto the current base only if it should.
-  Use when asked to "modernize PR N", "rebase this old PR", or "is this stale PR still worth landing".
-  Returns one disposition (MODERNIZE, REWORK or CLOSE) with evidence; only MODERNIZE touches the branch.
-  Not for catching a live PR up to a moved base (merge the base instead),
-  CI failures (`pr-checks`) or review replies (`pr-comments`).
+  Decide whether an existing PR that has sat while its base moved should still land, then rebase it only if so.
+  Use when asked to rebase, modernize or revive a named old or conflicting PR, or whether it is still worth landing.
+  Returns one disposition (MODERNIZE, REWORK or CLOSE) with evidence; only MODERNIZE rebases and pushes.
+  Not for catching a live PR up by merging the base, `pr-checks` (CI failures) or `pr-comments` (review replies).
 license: MIT
 metadata:
   version: "1.0.0"

@@ -12,8 +12,9 @@ description: |
   security-critical merge rule.
   Conventions and guardrails for working with GitHub PRs: permissions, opening
   and sizing PRs, checking CI, responding to review comments, and the
-  security-critical merge rule. Load whenever doing PR work in any repo —
-  creating, updating, commenting on, or merging a pull request.
+  security-critical merge rule. Load when creating, updating, commenting on,
+  or merging a pull request. Not for rebasing or reviving an old PR
+  (`pr-modernize`).
 license: MIT
 metadata:
   version: "1.0.0"
