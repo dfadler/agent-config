@@ -90,6 +90,7 @@ hook_lines() {
   printf 'register-hook\tStop\tnode\t["%s"]\n' "$CLAUDE/skills/collab-retro/scripts/ts/incident-nudge-hook.ts"
   printf 'register-hook\tPreToolUse\tnode\t["%s"]\tBash\n' "$CLAUDE/skills/gh-publish-guide/scripts/ts/protected-remote-hook.ts"
   printf 'register-hook\tPreToolUse\tnode\t["%s"]\tExitPlanMode|Bash\n' "$CLAUDE/skills/decision-gate/scripts/ts/decision-gate-hook.ts"
+  printf 'register-hook\tUserPromptSubmit\tnode\t["%s"]\n' "$CLAUDE/skills/decision-gate/scripts/ts/concern-check-hook.ts"
 }
 
 @test "plan: clean HOME yields the full install plan, in apply order" {

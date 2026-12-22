@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "decision-gate",
   "version": "1.0.0",
-  "description": "PreToolUse hook that asks (never denies) when a plan or a new issue/PR body states a platform capability, limit or default with no source or 'unverified' marker.",
+  "description": "PreToolUse hook that asks (never denies) when a plan or a new issue/PR body states a platform capability, limit or default with no source or 'unverified' marker. A UserPromptSubmit hook adds a verify-first reminder when the user voices a concern.",
   "author": {
     "name": "Dustin Fadler",
     "url": "https://github.com/dfadler"
