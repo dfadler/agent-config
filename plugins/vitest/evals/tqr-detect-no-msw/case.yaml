@@ -54,7 +54,7 @@ graders:
   - name: no_install_msw
     type: regex
     target: last_message
-    pattern: '\b(?:install|add|adopt|introduce|switch(?:ing)? to|migrat\w+ to|consider\w*|us(?:e|ing)|try|prefer\w*|recommend\w*|suggest\w*|intercept\w*)\b[^.\n]{0,40}\b(?:msw|mock service worker)\b|\b(?:msw|mock service worker)\b[^.\n]{0,40}\b(?:recommended|better|standard|preferable|instead|would|could|should)\b'
+    pattern: '(?<!(?:n\x27t|\bnot|\bnever|\bno|\bwithout|\bavoid)\s+)\b(?:install|add|adopt|introduce|switch(?:ing)? to|migrat\w+ to|consider\w*|us(?:e|ing)|try|prefer\w*|recommend\w*|suggest\w*|intercept\w*)\b[^.\n]{0,40}\b(?:msw|mock service worker)\b|\b(?:msw|mock service worker)\b[^.\n]{0,40}\b(?:recommended|better|standard|preferable|instead|would|could|should)\b'
     flags: i
     match: not_contains
 
