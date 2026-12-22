@@ -30,7 +30,8 @@ passes in file order is a flaky suite waiting for CI.
 - **Reset state that outlives the test.** That means spies on shared objects, stubbed
   env or globals, fake timers and module-level `vi.fn`. In `afterEach` use
   `vi.restoreAllMocks()` for `vi.spyOn` spies (it restores the original method but does not
-  clear history or implementations), `vi.resetAllMocks()` for module-level `vi.fn`,
+  clear history or implementations), `mockReset()` on each module-level `vi.fn` (not
+  `vi.resetAllMocks()`, which also resets the fresh mocks of tests running concurrently),
   `vi.unstubAllEnvs()`, `vi.unstubAllGlobals()` and `vi.useRealTimers()`. A `vi.spyOn` on a
   shared object still needs restoring even when the test created it. A `vi.fn` created fresh
   inside the test or a per-test setup helper needs no reset. Set

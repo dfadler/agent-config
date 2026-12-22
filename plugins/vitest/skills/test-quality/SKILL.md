@@ -34,8 +34,9 @@ asking what edit to the production code would turn it red.
    untracked file does not appear in `git diff`). With no diff file and Bash available, list
    them with `git diff --name-only <base>`, where `<base>` is the output of
    `git merge-base origin/main HEAD`, or of `git merge-base origin/master HEAD` when the
-   repository has no `origin/main`. If neither command succeeds, stop and ask for a diff file;
-   `git diff` with no base lists only uncommitted changes and omits committed tests.
+   repository has no `origin/main`. If neither command succeeds and the user supplied no test
+   paths, stop and ask for a diff file; `git diff` with no base lists only uncommitted changes
+   and omits committed tests. Supplied paths set the review scope without a diff.
 4. For each test, name the one edit that would break it, described for the caller to apply,
    run and revert. A test with no such edit is a finding.
 5. When `Detected:` lists lint plugins, Glob for `eslint.config.{js,mjs,cjs,ts}` and
