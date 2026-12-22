@@ -21,6 +21,13 @@ metadata:
 
 # GitHub PR workflow
 
+## Contract
+
+- **Input:** a PR task in any repo: opening, sizing, commenting on, checking or merging a PR.
+- **Output:** the rules to follow for that task (drafts, template, AC, AI marker, scans before
+  shipping outside the repo, merge limits); the skill runs nothing itself.
+- **Does not:** post, edit or merge without the user's request-scoped permission.
+
 ## Permissions
 
 **Never create or modify a GitHub issue or PR, post a comment, edit a body, or
@@ -68,6 +75,24 @@ reply terse.
   the template file itself would post unfilled. Commands you hand the user show
   all three steps: `cat` the template, write the filled body, `gh pr create`.
   Check: `gh pr view <n> --json body` shows every template heading.
+- **Shipping outside this repo.** When the PR goes to a repo whose
+  `git remote get-url origin` differs from this repo's, scan before `gh pr create` or
+  `gh pr edit` and remove every hit. Scan committed, staged and untracked files, and the
+  draft title and body from the files you pass to `gh`; `gh pr view` shows only text already
+  published. Evals shipped there use only the host plugin's own files, its own MCP server
+  names, built-in tools and in-repo fixtures; using this repo's plugins while authoring
+  locally stays fine (`THIS` is this repo's checkout):
+  The first scan reads the added lines of each snapshot (committed, staged, working tree),
+  because the PR ships the committed text, not the working-tree copy; a plugin name counts
+  only as a skill id (`name:skill`) or a path (`plugins/name/`), so `pnpm` or `vitest` in a
+  `package.json` is not a hit:
+  ```bash
+  N="$(ls "$THIS/plugins" | paste -sd'|' -)"
+  PAT="($N):[a-z]|plugins/($N)/|EVAL[0-9]{3}|pair:|# (good|bad)-(reply|call):|/Volumes/|/Users/|~/\.claude"
+  { git diff -U0 <base>...HEAD; git diff -U0 --cached; git diff -U0; } | grep -E '^\+[^+]' | grep -E "$PAT"
+  git ls-files -z --others --exclude-standard | xargs -0 grep -nE "$PAT"
+  grep -nE "$PAT" "$TITLE_FILE" "$BODY_FILE"
+  ```
 - Write the title and body for a reader who has not seen the diff. Open the
   summary with the problem in plain words, taken from the user's request, then
   the fix in a sentence or two; never lead with a list of changed files or
