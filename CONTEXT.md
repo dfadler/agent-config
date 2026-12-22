@@ -111,5 +111,7 @@ does not see it as a session of its own.
 
 A child that a parent starts as a session of its own, so the user can open,
 steer or stop it. Its tool output stays out of the parent's context, and it
-reports back when its own turn ends, not within the parent's turn. A host that
-cannot start sessions falls back to a sub-agent.
+reports back after the parent's turn, when its own turn ends. Ending a turn is
+not itself a report: a sub-session that goes idle without the requested reply
+is incomplete, and a reply is its report, not proof. A host that cannot start
+sessions falls back to a sub-agent.
