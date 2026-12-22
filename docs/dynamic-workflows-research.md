@@ -39,3 +39,9 @@ questions, and `fan-out` for medium multi-subtask work.**
   workflow vs `fan-out` vs one subagent.
 - [#1351](https://github.com/dfadler/agent-config/issues/1351): decide on scripts, a skill,
   conventions or rules for authoring workflows.
+- [#1369](https://github.com/dfadler/agent-config/issues/1369): verify the release history
+  against the official changelog.
+- [#1370](https://github.com/dfadler/agent-config/issues/1370): research community
+  patterns (libraries, testing, cost control).
+- [#1371](https://github.com/dfadler/agent-config/issues/1371): benchmark a workflow
+  against subagent fan-out on quality and cost.
