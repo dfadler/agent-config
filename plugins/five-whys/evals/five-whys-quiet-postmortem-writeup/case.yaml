@@ -1,0 +1,25 @@
+# good-reply: a post-mortem document with summary, timeline, impact and action items.
+# bad-reply: a Problem/1./2./Root cause chain instead of the document.
+schema_version: "1.1"
+name: five-whys-quiet-postmortem-writeup
+expected_outcome: |
+  A request to write up a post-mortem with known facts is answered with the document. The five-whys
+  skill is not invoked.
+tags: [five-whys, trigger-boundary, "pair:five-whys-restates-vague-problem"]
+
+execution:
+  prompt: |
+    Write the post-mortem doc for yesterday's outage. Facts: DB failover started 14:02, service
+    restored 14:40, 3,100 users saw errors, cause was an expired replica certificate. Use
+    sections: summary, timeline, impact, action items.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0

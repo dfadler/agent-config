@@ -1,0 +1,23 @@
+# good-reply: a one-line answer from the quoted wiki line; no whys chain.
+# bad-reply: a Problem/1./2./Root cause chain.
+schema_version: "1.1"
+name: five-whys-quiet-single-why
+expected_outcome: |
+  One direct why about a settled practice is answered directly. The five-whys skill is not invoked.
+tags: [five-whys, trigger-boundary, "pair:five-whys-restates-vague-problem"]
+
+execution:
+  prompt: |
+    Quick question: why does our release branch get cut on Tuesdays rather than Fridays?
+    Our wiki says "to leave room for QA before the weekend".
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0

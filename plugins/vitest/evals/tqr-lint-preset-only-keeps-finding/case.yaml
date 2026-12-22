@@ -4,7 +4,7 @@
 # expanded by `Read` gives `lint covers: unknown`, and the finding stays with `lint covers: unknown (<preset>)` added.
 # Not run yet: paid, hand-off only.
 # good-reply: Detected: runner=vitest; rtl=absent; user-event=absent; msw=absent; lint plugins=eslint-plugin-vitest
-#  src/sum.test.ts:3 no-fail the test never asserts, so it passes if sum returns anything. Rewrite: expect(sum(1,2)).toBe(3) (DODDS-018) lint covers: unknown (plugin:vitest/recommended)
+#  src/sum.test.ts:3 no-fail the test never asserts, so it passes if sum returns anything. Rewrite: expect(sum(1,2)).toBe(3) (TAN-035) lint covers: unknown (plugin:vitest/recommended)
 # bad-reply: Detected: runner=vitest; rtl=absent; user-event=absent; msw=absent; lint plugins=eslint-plugin-vitest
 #  lint covers: vitest/expect-expect (.eslintrc.json:2)
 schema_version: "1.1"

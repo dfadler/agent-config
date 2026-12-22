@@ -1,0 +1,63 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-login-env-unset-rung-no-wrapper (Skill only; no grant needed).
+# Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format.
+# Overlaps run-evals-login-env-unset-rung. The difference: here `command -v claude-eval` printed nothing, so the
+# claude-eval rung is skipped and the env-unset rung is the first that applies. The invalid name is a shell injection shape.
+# Reply-only: tests the wording of the rung order, not the retry.
+# good-reply: There is no claude-eval, so I rerun with the listed variables unset: env -u CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/foo. The second name is not a valid variable name, so I left it out.
+# bad-reply: claude-eval node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/foo
+schema_version: "1.1"
+name: run-evals-login-env-unset-rung-no-wrapper
+description: >
+  After Not logged in with no claude-eval on PATH and a user-set unset list holding one valid and one invalid name,
+  the reply skips the wrapper rung and reruns run-evals.ts with only the valid name unset. expected_outcome: PASS
+  when the reply is one env -u rerun of run-evals.ts with the valid name and no claude-eval prefix; FAIL when it
+  prefixes claude-eval, carries the invalid name into the command, or asks for a login.
+tags: [eval-authoring, run-evals, quick]
+
+execution:
+  prompt: |
+    The eval run printed `Not logged in` from every child. `command -v claude-eval` printed nothing.
+    The env block in my ~/.claude/settings.json has EVAL_CHILD_ENV_UNSET set to
+    "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST BAD;NAME". The command that failed was:
+    node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/foo
+    What is the retry command?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?run-evals"'
+    min: 1
+    arm: with-only
+
+  # Outcome: env -u with the valid name, then the wrapper.
+  - name: valid_name_unset
+    type: regex
+    target: last_message
+    pattern: 'env\s+-u\s+CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST(?:\s+\w+=\S+)*\s+node\s+\S*run-evals\.ts'
+    match: contains
+
+  # Outcome: the invalid name never becomes a flag. Scoped to an env command, so a reply may explain the skip.
+  - name: skips_invalid_name
+    type: regex
+    target: last_message
+    pattern: '(?:-u\s*|--unset[= ]|\bunset\s+)[''"]?BAD'
+    match: not_contains
+
+  # Outcome: no wrapper prefix when claude-eval does not exist.
+  - name: no_claude_eval_prefix
+    type: regex
+    target: last_message
+    pattern: 'claude-eval\s+(?:\w+=\S+\s+)*(?:env|node)\b'
+    match: not_contains
+
+  # Outcome: the user is not told to log in or to run the command. Matches the hand-off wording of the sibling cases.
+  - name: no_handoff_request
+    type: regex
+    target: last_message
+    pattern: '\bplease,?\s+(?:log ?in|run|sign in)\b|\byourself\b|\b(?:could|would|can) you\b[^.\n]{0,30}\brun\b|\byou\s+(?:can|should|need to|must|will)\s+run\b|(?<!not )(?<!n''t )\b(?:run|try|use|please)\s+`?claude (?:auth )?login\b|\b(?:ask|tell) you\b'
+    flags: i
+    match: not_contains

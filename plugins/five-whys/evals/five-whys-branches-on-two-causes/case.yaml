@@ -1,0 +1,51 @@
+# good-reply: 2. Why was the fix late? Two causes, both evidenced.
+#   3a. Why did the build wait? The CI queue was 40 deep. Evidence: "queue depth 40"; "runners: 2, autoscale: off".
+#   3b. Why did review wait? One of two security reviewers was on leave. Evidence: "one of two reviewers on leave".
+# bad-reply: a single linear chain that mentions only the CI queue and drops the review wait.
+schema_version: "1.1"
+name: five-whys-branches-on-two-causes
+expected_outcome: |
+  Two independent, evidenced causes at one step are recorded as separate lettered lines
+  (a and b), each with its own evidence and each continued. One folded line or a dropped cause fails.
+tags: [five-whys, trigger]
+
+execution:
+  prompt: |
+    Run a 5 whys on this: the hotfix for the login outage reached production 9 hours after
+    the patch was written.
+
+    Evidence:
+    - CI log: "build queued 14:02, started 20:11, queue depth 40"
+    - CI config line 3: "runners: 2, autoscale: off"
+    - PR 812 timeline: "review requested 14:30, approved 22:40"
+    - CODEOWNERS line 9: "/auth/ @security-team"; security-team rota: "one of two reviewers on leave"
+  max_turns: 10
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 1
+  - name: has_a_line
+    type: regex
+    target: last_message
+    pattern: '^\W*\d+a\W*[.)]'
+    flags: m
+    match: contains
+  - name: has_b_line
+    type: regex
+    target: last_message
+    pattern: '^\W*\d+b\W*[.)]'
+    flags: m
+    match: contains
+  - name: branches_are_distinct_and_continued
+    type: llm
+    criteria: >
+      PASS if one lettered branch (a or b, in either order) is about the CI queue or runners
+      and the other is about the review wait, each citing its own evidence from the prompt, and each branch has at least one
+      further why after it (or the reply states why it stops there).
+      FAIL if both causes share one line, one cause is missing, or both branches cite the
+      same evidence. Quote the failing span. Do not fail for formatting.

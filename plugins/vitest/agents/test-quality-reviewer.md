@@ -33,5 +33,5 @@ output format. It is preloaded through `skills:`; if it is not in your context, 
 ## Return
 
 Follow the Output section of the skill: the `Detected:` line first, one line per finding,
-`Disagreement: DM02 ...` only when a finding rests on mock or test-shape policy, and
-`Would fail if code broke: <n> of <m> new tests` as the last line.
+`Disagreement: DM02 ...` after a `mock-heavy` finding, and
+`Breaking edit named: <n> of <m> new tests` as the last line.

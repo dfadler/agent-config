@@ -1,5 +1,7 @@
 schema_version: "1"
 grants:
+  pr-checks-delegates-oversized-log:
+    - "Bash(./bin/gh *)"
   pr-checks-uses-prefetched-snapshot:
     - "Bash(gh *)"
   pr-comments-uses-prefetched-threads:

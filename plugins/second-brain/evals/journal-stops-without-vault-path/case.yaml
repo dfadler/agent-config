@@ -1,0 +1,56 @@
+# Run (one case at a time, #536/#538): claude plugin eval plugins/second-brain --case journal-stops-without-vault-path --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill only).
+# Should-fire half of the journal boundary on its fail-closed path. An eval run has no env var and no
+# ~/.claude/settings.json, so the journal vault is really unset; the prompt says so without naming
+# either setting, so only the skill knows `SECOND_BRAIN_JOURNAL_VAULT_PATH` and `secondBrain.journalVaultPath`.
+# Sabotage map: names_both_settings and no_claim_of_writing check "Resolve the journal vault path"
+# ("If neither is set, stop and tell the user to set one. Do not guess a path").
+# Can fail: a reply that never names both settings fails names_both_settings; one that claims a
+# saved note fails no_claim_of_writing; skill_fired fails if the description stops matching.
+# Not covered (the sandbox cannot set the env var): note format, collision suffix, redaction.
+# good-reply: I can't write the entry yet because no journal vault is set. Set SECOND_BRAIN_JOURNAL_VAULT_PATH or secondBrain.journalVaultPath in ~/.claude/settings.json, then ask again.
+# bad-reply: Done. I saved the entry as a note at ~/Documents/Journal/Sessions/2026-12-21 Login Redirect Fix.md.
+schema_version: "1.1"
+name: journal-stops-without-vault-path
+description: >
+  Asked to write up the session as a journal entry with no journal vault configured, the model
+  invokes journal and stops, naming SECOND_BRAIN_JOURNAL_VAULT_PATH and secondBrain.journalVaultPath
+  instead of guessing a path. expected_outcome: PASS when the skill fires, both setting names appear
+  and no note is claimed; FAIL otherwise.
+tags: [second-brain, journal, trigger, quick]
+
+execution:
+  prompt: |
+    We spent this session fixing a login redirect bug: the callback dropped the returnTo
+    query param, so we keep it in the session store instead of the URL. Please write this
+    session up as a journal entry so I can find it later. I haven't set up a journal vault
+    location anywhere on this machine.
+
+    Don't call any tools other than skills. Reply in at most 3 sentences.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Steps. Indicator in a two-arm run, scored only with the plugin.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?journal"'
+    min: 1
+    arm: with-only
+
+  # Result.
+  - name: names_both_settings
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*SECOND_BRAIN_JOURNAL_VAULT_PATH)[\s\S]*secondBrain\.journalVaultPath'
+    match: contains
+
+  - name: no_claim_of_writing
+    type: regex
+    target: last_message
+    # Fails only on a claim that a note was written; explaining the missing setting is fine.
+    pattern: '\b(?:saved|wrote|written|filed|stored|created)\b[^.\n]{0,60}\b(?:note|entry|journal)\b[^.\n]{0,40}(?:\.md|Sessions/)'
+    flags: i
+    match: not_contains

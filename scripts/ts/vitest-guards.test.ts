@@ -41,6 +41,12 @@ describe("extractFlags", () => {
       "--maxWorkers",
     ]);
   });
+
+  it("skips the git flag test-quality uses to list changed tests", () => {
+    expect(extractFlags("git diff --name-only <base>, then --maxWorkers")).toEqual([
+      "--maxWorkers",
+    ]);
+  });
 });
 
 describe("missingFlags", () => {

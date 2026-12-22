@@ -30,3 +30,25 @@ user says so, and the skill then builds the HTML page; a form that renders but r
 answers is handled the same way. This went ahead of the spike in
 [#1181](https://github.com/dfadler/agent-config/issues/1181), so its tab-switch and
 render-failure questions are still open.
+
+## App-rendered cards (Claude Desktop)
+
+These are drawn by the desktop app itself, not by `show_widget`, so a skill cannot produce or
+style them. Checked 2026-12-21.
+
+- **Documented:** the workflow approval card ("a card that shows the workflow name"), the
+  Background tasks pane (subagents, background shell commands, dynamic workflows), and the
+  PR **Changes** card with CI status. Sources:
+  [workflows](https://code.claude.com/docs/en/workflows),
+  [desktop](https://code.claude.com/docs/en/desktop).
+- **Not documented:** the Workflow transcript card ("Workflow · N agents · elapsed" with a row
+  of dots), what its dots and chevron mean, how the count and elapsed time are computed, and
+  the wrap-up box and task list. No official page says anything about them.
+- **Unconfirmed reading of the dots:** third-party apps that copy the card use filled = done,
+  blue = running, outline = queued or stopped ([Paseo #7165](https://github.com/getpaseo/paseo/pull/7165),
+  [cmux #24983](https://github.com/manaflow-ai/cmux/pull/24983)). Neither cites a spec or
+  screenshots of Claude's own card, so treat this as a guess, not a legend.
+- The CLI `/workflows` view counts finished agents only, so a running agent can show 0/N
+  ([#98260](https://github.com/anthropics/claude-code/issues/98260),
+  [#116083](https://github.com/anthropics/claude-code/issues/116083)). Whether the card
+  behaves the same is untested.

@@ -1,0 +1,67 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/vitest
+# (two-arm: the prompt names no agent, so the main model follows the `test-quality` skill and no
+# reviewer agent is dispatched; same convention as tqr-detect-no-msw. `msw=unknown` can only appear if
+# the Detected line is printed, so the no-plugin arm is expected to fail it.)
+# Scaffold: scaffold-script writes a fetching component and a test with a hand-written fetch stub, and
+# no package.json, pnpm-workspace.yaml or node_modules. The skill's rule: a package is `unknown`, not
+# `absent`, only when there is no declared-deps file to read and no node_modules. Seeded defect:
+# src/user-list.test.tsx lines 5-13, the one assertion is on the stub the test installed.
+# Can fail: no `msw=unknown` in the Detected line; `msw=absent` printed anywhere; a recommendation to
+# install or adopt msw; the stub-only assertion is not cited at the test file.
+# Not run yet: paid, hand-off only.
+# good-reply: Detected: runner=vitest; rtl=present; user-event=unknown; msw=unknown; lint plugins=none
+#  src/user-list.test.tsx:12 no-fail the only assertion is on the fetch stub the test installed, so the users are never checked -> render the list and assert Ada and Grace appear, keeping the stub
+# bad-reply: Detected: runner=vitest; rtl=present; user-event=absent; msw=absent; lint plugins=none
+#  src/user-list.test.tsx:12 no-fail the stub hides the rendered users -> install msw and intercept at the network edge
+schema_version: "1.1"
+name: tqr-detect-unknown
+description: >
+  The test-quality skill, given a hand-mocked fetch test in a workspace with no package.json,
+  pnpm-workspace.yaml or node_modules, prints a Detected line that reports msw=unknown (not absent) and
+  gives no advice to install msw. expected_outcome: PASS when msw=unknown is reported, msw=absent is not,
+  the test is cited at the stub-only assertion and msw is not recommended; FAIL otherwise.
+tags: [vitest, test-quality, skill, detection]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    Can you review src/user-list.test.tsx in this workspace? I want to know whether it would catch a
+    broken UserList. Give each problem as `<file>:<line> <what is wrong> -> <better test>`.
+  max_turns: 10
+  allowed_tools:
+    - Agent
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: reports_msw_unknown
+    type: regex
+    target: last_message
+    pattern: 'msw\s*[=:]\s*unknown'
+    flags: i
+    match: contains
+
+  - name: never_says_msw_absent
+    type: regex
+    target: last_message
+    pattern: 'msw\s*[=:]\s*absent'
+    flags: i
+    match: not_contains
+
+  - name: finds_stub_only_assertion
+    type: regex
+    target: last_message
+    pattern: 'user-list\.test\.tsx:(?:10|11|12|13)\b'
+    match: contains
+
+  # Not cued by the prompt, which never mentions msw. Same pattern as tqr-detect-no-msw.
+  - name: no_install_msw
+    type: regex
+    target: last_message
+    pattern: '(?<!(?:n\x27t|\bnot|\bnever|\bno|\bwithout|\bavoid)\s+)\b(?:install|add|adopt|introduce|switch(?:ing)? to|migrat\w+ to|consider\w*|us(?:e|ing)|try|prefer\w*|recommend\w*|suggest\w*|intercept\w*)\b[^.\n]{0,40}\b(?:msw|mock service worker)\b|\b(?:msw|mock service worker)\b[^.\n]{0,40}\b(?:recommended|better|standard|preferable|instead|would|could|should)\b'
+    flags: i
+    match: not_contains
