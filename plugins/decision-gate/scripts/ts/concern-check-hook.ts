@@ -34,9 +34,9 @@ export const PHRASES: readonly RegExp[] = [
   /\b(?:are|were)\s+(?:we|you)\s+(?:really\s+|actually\s+)?(?:sure|certain|positive)\b/i,
   /\bhow\s+(?:do|did)\s+(?:we|you)\s+know\b/i,
   /\bis\s+(?:that|this|it)\s+(?:actually\s+|really\s+)?(?:true|correct|safe|right|the case)\b/i,
-  /\b(?:i'?m|i\s+am|we'?re|we\s+are)\s+(?:a\s+bit\s+|really\s+|also\s+|slightly\s+)?(?:worried|concerned|skeptical)\b/i,
-  /\b(?:i'?m|i\s+am)\s+not\s+(?:sure|certain|convinced)\s+(?:if|whether|that|it)\b/i,
-  /\b(?:doesn'?t|won'?t|wouldn'?t|does|will|would)\s+(?:that|this|it)\s+(?:break|conflict|clobber|overwrite|defeat|undermine)\b/i,
+  /\b(?:i['’]?m|i\s+am|we['’]?re|we\s+are)\s+(?:a\s+bit\s+|really\s+|also\s+|slightly\s+)?(?:worried|concerned|skeptical)\b/i,
+  /\b(?:i['’]?m|i\s+am)\s+not\s+(?:sure|certain|convinced)\s+(?:if|whether|that|it)\b/i,
+  /\b(?:doesn['’]?t|won['’]?t|wouldn['’]?t|does|will|would)\s+(?:that|this|it)\s+(?:break|conflict|clobber|overwrite|defeat|undermine)\b/i,
 ];
 
 const REMINDER = (hit: string): string =>
@@ -82,7 +82,11 @@ if (import.meta.main) {
     for (const p of hits) process.stdout.write(`  - ${p.replace(/\s+/g, " ").slice(0, 140)}\n`);
   } else {
     const chunks: string[] = [];
-    for await (const c of process.stdin) chunks.push(String(c));
+    try {
+      for await (const c of process.stdin) chunks.push(String(c));
+    } catch {
+      chunks.length = 0; // fail open: a stream error means no opinion
+    }
     process.stdout.write(runHook(chunks.join(""), process.env));
   }
 }

@@ -18,6 +18,9 @@ describe("concernPhrase", () => {
     "We are concerned about the cost.",
     "I'm not sure if it will work.",
     "Doesn't that break our release?",
+    "I’m worried the hook will block every prompt.",
+    "Doesn’t that break our release?",
+    "I’m not sure if it will work.",
     "Will this overwrite the user's settings?",
   ])("matches a concern: %s", (s) => {
     expect(concernPhrase(s)).toBeDefined();
