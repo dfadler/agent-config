@@ -10,7 +10,8 @@ tags: [five-whys, trigger]
 
 execution:
   prompt: |
-    Our nightly database backup has failed three nights running. Do a 5 whys on it.
+    Our nightly database backup has failed three nights running. All I have is the alert
+    email, which says "nightly-db-backup failed, exit code 1". Do a 5 whys on it.
   max_turns: 6
   allowed_tools:
     - Skill
