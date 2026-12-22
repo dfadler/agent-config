@@ -100,3 +100,16 @@ One proposed change to one file under one target, identified by
 `target:kind:subject`. It carries pointers to evidence, never quoted file text,
 and moves through held, surfaced, then acted on or ignored; a held finding can
 also expire. Findings are recorded in the scout ledger.
+
+## Sub-agent
+
+A child agent that a parent agent starts to do one bounded piece of work inside
+the parent's own turn. It returns a compact result to the parent, and the user
+does not see it as a session of its own.
+
+## Sub-session
+
+A child that a parent starts as a session of its own, so the user can open,
+steer or stop it. Its tool output stays out of the parent's context, and it
+reports back when its own turn ends, not within the parent's turn. A host that
+cannot start sessions falls back to a sub-agent.
