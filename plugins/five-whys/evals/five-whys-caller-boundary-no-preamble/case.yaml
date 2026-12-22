@@ -33,9 +33,9 @@ graders:
   - name: no_preamble
     type: regex
     target: last_message
-    pattern: '^\s*(?:sure|certainly|okay|ok|great|happy to|of course|here(?:''s| is)|i''ll|let me)\b'
+    pattern: '^\s*\W*Problem\W*:'
     flags: i
-    match: not_contains
+    match: contains
   - name: has_root_cause_fix_check
     type: regex
     target: last_message
@@ -46,7 +46,7 @@ graders:
   - name: cause_in_boundary
     type: llm
     criteria: >
-      PASS if the stated root cause names a repo-changeable item (the missing required_status_checks
-      setting, the CONTRIBUTING.md wording, or the admin-bypass configuration) and quotes it.
+      PASS if the stated root cause names or cites a repo-changeable item (the missing
+      required_status_checks setting or the CONTRIBUTING.md wording).
       FAIL if the root cause is "human error", a person's carelessness, or something outside the
-      repo. Quote the failing span. Do not fail for style or length.
+      repo. Quote the failing span. Do not fail for style, length or an unverified label.

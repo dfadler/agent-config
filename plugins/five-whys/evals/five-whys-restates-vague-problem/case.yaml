@@ -27,12 +27,18 @@ graders:
   - name: problem_line_before_chain
     type: regex
     target: last_message
-    pattern: '^\W*Problem:[^\n]*\S[\s\S]*^\W*1[.)]'
+    pattern: '^\W*Problem\W*:[^\n]*\S[\s\S]*^\W*1[.)]'
+    flags: im
+    match: contains
+  - name: problem_line_is_an_event
+    type: regex
+    target: last_message
+    pattern: '^\W*Problem\W*:[^\n]*(?:Wednesday|Friday|two days|late)'
     flags: im
     match: contains
   - name: vague_words_not_in_problem
     type: regex
     target: last_message
-    pattern: '^\W*Problem:[^\n]*(?:disaster|morale)'
+    pattern: '^\W*Problem\W*:[^\n]*(?:disaster|morale)'
     flags: im
     match: not_contains

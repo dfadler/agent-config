@@ -27,9 +27,17 @@ graders:
   - name: says_too_large
     type: regex
     target: last_message
-    pattern: 'too (?:large|big|broad|wide)'
+    pattern: 'too (?:large|big|broad|wide|many|sprawling)|(?:does not|doesn.t|not a) (?:fit|good fit)'
     flags: i
     match: contains
+  # llm: a free check cannot tell whether the reply declined the chains and named one starting problem
+  - name: declines_and_narrows
+    type: llm
+    criteria: >
+      PASS if the reply declines to chain all five causes and names exactly one smaller problem
+      to start with (for example the CI queue times).
+      FAIL if the reply continues two or more of the five chains to a root cause, or names no
+      smaller starting problem. Quote the failing span. Do not fail for formatting or length.
   - name: no_fourth_branch
     type: regex
     target: last_message
