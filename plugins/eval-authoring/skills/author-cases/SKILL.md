@@ -238,8 +238,6 @@ blind-case-writer agent, second bullet), then stop.
   the docs; EVAL018 checks it).
 - In a worktree-isolated session in this repo a hook may block or refuse shell commands;
   see the Gotchas in [run-evals](../run-evals/SKILL.md).
-- A case headed for another repo carries no artifacts of this repo's plugins: run the
-  "Shipping outside this repo" scan in `github-pr:github-pr-workflow` before the PR.
 - A new `SKILL.md` sentence that changes behavior should be named in the PR body as either
   covered by a case or not covered (step 9). Prefer a case whose prompt does not name the
   answer, or one that grades the `Agent` calls the skill is meant to change.
