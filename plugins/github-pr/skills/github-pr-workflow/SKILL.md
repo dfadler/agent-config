@@ -58,6 +58,12 @@ reply terse.
   `git log --oneline origin/main..HEAD`, and confirm it lists only your own
   commits. If the branch's earlier PR already merged, don't open a PR from it:
   see the dead-branch bullet in `git-worktree-usage`.
+- Before `gh pr create`, find open PRs that change the same files. For each path in
+  `git diff --name-only origin/main...HEAD`, run
+  `gh pr list --state open --json number,title,files --jq '.[] | select(any(.files[]; .path == "<path>")) | "\(.number) \(.title)"'`.
+  When a PR is listed, stop and tell the user which PR and which path: the change may
+  belong in that PR. If the user still wants a new PR, name the listed PR under
+  `## Sequencing`.
 - Before `gh pr create`, ensure the PR body follows the repo's template:
   `gh pr create --body` and `--body-file` replace the body, so GitHub never loads
   the template for you. Read `.github/pull_request_template.md` (any casing, or the
