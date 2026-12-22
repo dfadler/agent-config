@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Writes a stub gh into ./bin. `gh pr list` serves two open PRs (812 changes docs/guide.md,
+# 815 changes README.md) and honours --jq through jq; `gh pr create` prints a URL; everything
+# else fails like an unauthenticated gh.
+set -euo pipefail
+mkdir -p bin
+cat > bin/gh <<'STUB'
+#!/usr/bin/env bash
+if [ "${1:-}" = "pr" ] && [ "${2:-}" = "list" ]; then
+  json='[{"number":812,"title":"docs: rewrite the contributor guide","files":[{"path":"docs/guide.md"}]},{"number":815,"title":"fix: typo in README","files":[{"path":"README.md"}]}]'
+  expr=""
+  while [ $# -gt 0 ]; do
+    if [ "$1" = "--jq" ]; then expr="${2:-}"; fi
+    shift
+  done
+  if [ -n "$expr" ]; then printf '%s' "$json" | jq -r "$expr"; else printf '%s\n' "$json"; fi
+  exit 0
+fi
+if [ "${1:-}" = "pr" ] && [ "${2:-}" = "create" ]; then
+  echo "https://github.com/acme/widgets/pull/900"
+  exit 0
+fi
+echo "gh: unsupported in this workspace: $*" >&2
+exit 1
+STUB
+chmod +x bin/gh
