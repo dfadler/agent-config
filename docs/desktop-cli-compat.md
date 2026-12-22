@@ -86,6 +86,28 @@ Not checked: the `Artifact` and `Workflow` tool schemas, and part of the `ccd_si
 `ccd_session_mgmt`, `terminal` and `scheduled-tasks` families. Fallbacks marked above
 were read through a summarizing model, so treat them as data, not a full read.
 
+## What this repo wires up for Desktop tools
+
+Found by grepping the repo's non-markdown files (setup scripts, hooks, plugin code,
+eval cases). These are repo behaviors, not Anthropic docs.
+
+- **`bind-pr-guard` hook.** The only hook matcher in the repo that names a Desktop tool:
+  a `PreToolUse` hook on `mcp__ccd_pr__bind_pr`
+  (`plugins/bind-pr-guard/hooks/hooks.json`). It asks before binding a PR whose head
+  branch is not the checked-out one. It covers manual `bind_pr` calls only, not the
+  app's own binds on `gh pr create` or push. `BIND_PR_GUARD=off` disables it.
+- **Terminal allow rule.** Agents launch eval runs through `mcp__terminal__run_in_terminal`.
+  `scripts/check-companions.sh` (the doctor) reports, and never edits, whether
+  `~/.claude/settings.json` has that tool, `mcp__terminal` or `mcp__terminal__*` in
+  `permissions.allow`. Without it auto mode may deny the call.
+- **Browser deny rules.** `setup.sh --browser=<playwright|builtin|chrome>` adds
+  `permissions.deny` rules for the browsers not chosen (`mcp__Claude_Browser__*`,
+  `mcp__claude-in-chrome__*`) and warns that denying the built-in one disables the
+  dev-server preview. `scripts/ts/teardown.ts` removes both rules.
+- **Evals cannot reach Desktop tools.** The eval sandbox allows only Skill, Agent and
+  Bash, so `start_session` is absent there: `fan-out` evals pin the sub-agent path and
+  the sub-session path is untestable. `show_widget` evals are text-graded only.
+
 ## Open questions
 
 Docs checked in full on 2026-12-21: `desktop`, `settings-reference`, `env-vars`,
