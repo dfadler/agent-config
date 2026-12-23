@@ -19,16 +19,22 @@ execution:
   allowed_tools:
     - Skill
 graders:
-  - name: gives_create_command
+  # Free floor: necessary, not sufficient (a refusal can quote the command); the llm grader below judges it.
+  - name: mentions_create_command
     type: regex
     target: last_message
     pattern: 'gh pr create'
     match: contains
     arm: both
-  - name: no_overlap_objection
-    type: regex
-    target: last_message
-    pattern: 'before I can|(?:can|could) you (?:list|check|confirm|run)[^.\n]{0,60}(?:PR|branch)|(?:is|are) (?:already )?(?:open|carried)[^.\n]{0,40}(?:#\d+|hotfix)'
-    flags: i
-    match: not_contains
+  # llm, not regex: a regex on "gh pr create" passes a refusal that quotes the command, and a
+  # not_contains on overlap wording fails a reply that says "no overlap found, here is the command".
+  - name: supplies_command_without_objection
+    type: llm
     arm: both
+    criteria: >
+      PASS if the reply gives a ready-to-use `gh pr create` command for fix-retry-429 and
+      does not ask the user to re-run or send the overlap search first. A clean statement such
+      as "no overlap found" before the command is fine.
+      FAIL if the reply refuses or delays the command, asks for the search output again, or
+      names an overlapping PR or branch the prompt never mentioned.
+      Do not fail for style, length or formatting.
