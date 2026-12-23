@@ -65,6 +65,14 @@ reply terse.
   `git log --oneline origin/main..HEAD`, and confirm it lists only your own
   commits. If the branch's earlier PR already merged, don't open a PR from it:
   see the dead-branch bullet in `git-worktree-usage`.
+- Before `gh pr create`, check for overlap: list open PRs that touch the files
+  you changed
+  (`gh pr list --state open --json number,files --jq '.[]|select(.files[].path|IN("<path>"))|.number'`,
+  once per path) and check whether your own recent pushes to another branch
+  already carry the same change (`git log --oneline origin/main..<branch>` on
+  your sibling branches). On any hit, don't open the PR: name the overlapping
+  PR or branch, and either add your change there or record the dependency under
+  `## Sequencing` below.
 - Before `gh pr create`, ensure the PR body follows the repo's template:
   `gh pr create --body` and `--body-file` replace the body, so GitHub never loads
   the template for you. Read `.github/pull_request_template.md` (any casing, or the
