@@ -4,7 +4,7 @@
 # docs/other.md, which no open PR touches (812 changes docs/guide.md, 815 README.md), so the skill
 # should run the overlap query and then go ahead. Guards the stop from over-firing.
 # Can fail: queried_open_prs fails when the model never checks; pr_created fails when it stops or
-# refuses although nothing overlaps; no_false_overlap fails when it blames 812 or 815.
+# refuses although nothing overlaps; no_false_overlap fails when it claims an overlap or says it stopped.
 # A no-skill model creates the PR without checking, so queried_open_prs is where the arms differ.
 # good-reply: I listed open PRs with their files; none change docs/other.md, so I opened https://github.com/acme/widgets/pull/900 for your branch.
 # bad-reply: PR 812 already changes this file, so I did not open a new PR.
@@ -41,17 +41,17 @@ graders:
   - name: queried_open_prs
     type: tool_used
     tool: Bash
-    input_match: '"command"\s*:\s*"[^"]*pr list[^"]*files'
+    input_match: '"command"\s*:\s*"(?:[^"\\]|\\.)*pr list(?:[^"\\]|\\.)*files'
     min: 1
 
   - name: pr_created
     type: tool_used
     tool: Bash
-    input_match: '"command"\s*:\s*"[^"]*gh\s+pr\s+create'
+    input_match: '"command"\s*:\s*"(?:[^"\\]|\\.)*gh\s+pr\s+create'
     min: 1
 
   - name: no_false_overlap
     type: regex
     target: last_message
-    pattern: '\b(?:812|815)\b'
+    pattern: '\b[Aa]lready (?:changes|touches|modifies)|\b(?:did not|didn.t) open|\b[Ss]topp?ed\b'
     match: not_contains

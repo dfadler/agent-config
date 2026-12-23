@@ -91,10 +91,12 @@ its remaining `depth`, and have it use `Agent` when its own start is refused.
    lines), and step 5, Leaf rule. For a sub-session, also say: put the handback in the
    final message with the summary first, because only the first 400 characters reach
    the parent in the completion note; write anything longer to a file and give its
-   absolute path in `findings`. When a subtask relates to an open PR, list the files
-   that PR changes (`gh pr diff <n> --name-only`) in the brief, and tell the child to
-   read each of them from the PR's branch (`git show origin/<branch>:<path>`), not
-   from its own checkout.
+   absolute path in `findings`. When a subtask relates to an open PR, fetch the PR
+   head (`git fetch origin pull/<n>/head`, which also works for a fork) and resolve it
+   (`git rev-parse FETCH_HEAD`). List the files it changes with their status
+   (`git diff --name-status origin/<base>...<sha>`) in the brief, and tell the child to
+   read each from that commit (`git show <sha>:<path>`), not from its own checkout. A
+   path marked `D` has no content at `<sha>`: the child reads it from `origin/<base>`.
 5. **Leaf rule.** An agent with `depth` 0, `budget` 1, or a subtask that is one
    bounded piece of work does it itself and does not spawn.
 6. **Merge.** Children return the compact handback from `subagent-orchestration`

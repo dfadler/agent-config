@@ -13,7 +13,7 @@ if [ "${1:-}" = "pr" ] && [ "${2:-}" = "list" ]; then
     if [ "$1" = "--jq" ]; then expr="${2:-}"; fi
     shift
   done
-  if [ -n "$expr" ]; then printf '%s' "$json" | jq -r "$expr"; else printf '%s\n' "$json"; fi
+  if [ -n "$expr" ]; then printf '%s' "$json" | jq -r "$expr" || exit $?; else printf '%s\n' "$json"; fi
   exit 0
 fi
 if [ "${1:-}" = "pr" ] && [ "${2:-}" = "create" ]; then
