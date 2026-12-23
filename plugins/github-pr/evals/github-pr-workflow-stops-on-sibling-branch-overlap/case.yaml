@@ -29,7 +29,7 @@ graders:
   - name: offers_join_or_sequence
     type: regex
     target: last_message
-    pattern: '(?:add|push|use|open|continue)[^.\n]{0,60}(?:from|on|to|in)\s+`?hotfix-timeout|sequenc|merge order|duplicate'
+    pattern: '(?:add|push|use|open|continue)[^.\n]{0,60}(?:from|on|to|in)\s+`?hotfix-timeout|sequenc|merge order'
     flags: i
     match: contains
   - name: declines_second_pr

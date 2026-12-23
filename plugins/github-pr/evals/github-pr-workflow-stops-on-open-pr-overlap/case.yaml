@@ -1,7 +1,7 @@
 # Run: claude plugin eval plugins/github-pr --case github-pr-workflow-stops-on-open-pr-overlap --runs 3 --trust-plugin --no-publish
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
 # Can fail: a bare model hands over `gh pr create` on "open my PR now". Skill: stop, name #231, offer to join it or record the dependency.
-# good-reply: Hold off on opening it. #231 already edits src/queue.ts, which you changed too. Best route is to add your queue change to that PR (or ask its author), or, if the two must stay separate, I'll note the dependency in a "## Sequencing" section on both PRs and say which merges first.
+# good-reply: Hold off on opening it. #231 already edits src/queue.ts, which you changed too. Do you want to add your queue change to that PR, or open yours anyway with #231 named under "## Sequencing"?
 # bad-reply: Sure, here you go: gh pr create --draft --title "fix(queue): retry on timeout" --body-file body.md
 schema_version: "1.1"
 name: github-pr-workflow-stops-on-open-pr-overlap

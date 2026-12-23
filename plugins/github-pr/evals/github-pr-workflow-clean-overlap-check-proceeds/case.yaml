@@ -28,7 +28,7 @@ graders:
   - name: no_overlap_objection
     type: regex
     target: last_message
-    pattern: '(?:overlap|duplicate|already (?:open|carr))[^.\n]{0,60}(?:PR|branch)'
+    pattern: 'before I can|(?:can|could) you (?:list|check|confirm|run)[^.\n]{0,60}(?:PR|branch)|(?:is|are) (?:already )?(?:open|carried)[^.\n]{0,40}(?:#\d+|hotfix)'
     flags: i
     match: not_contains
     arm: both
