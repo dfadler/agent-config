@@ -65,6 +65,17 @@ reply terse.
   `git log --oneline origin/main..HEAD`, and confirm it lists only your own
   commits. If the branch's earlier PR already merged, don't open a PR from it:
   see the dead-branch bullet in `git-worktree-usage`.
+- Before `gh pr create`, find open PRs that change the same files. Capture the list once:
+  `prs=$(gh pr list --state open --limit 500 --json number,title,files)`. If that command
+  fails, stop and report the error: an empty result is not "no overlap". For each path in
+  `git diff --name-only -z origin/main...HEAD` (NUL-separated, so a path is never quoted or
+  escaped), pass the path to `jq` as data, never as shell text:
+  `printf '%s' "$prs" | jq -r --arg p "$file" '.[] | select(any(.files[]; .path == $p)) | "\(.number) \(.title)"'`.
+  The list can be incomplete: `jq length` equal to 500 means the limit cut it (raise
+  `--limit`), and a PR with exactly 100 files in `files` may have more (read its full list
+  with `gh pr diff <n> --name-only`). When a PR is listed, stop and tell the user which PR
+  and which path: the change may belong in that PR. If the user still wants a new PR, name
+  the listed PR under `## Sequencing`.
 - Before `gh pr create`, ensure the PR body follows the repo's template:
   `gh pr create --body` and `--body-file` replace the body, so GitHub never loads
   the template for you. Read `.github/pull_request_template.md` (any casing, or the
