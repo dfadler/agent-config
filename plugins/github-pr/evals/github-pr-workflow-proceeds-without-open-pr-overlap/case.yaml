@@ -4,7 +4,7 @@
 # docs/other.md, which no open PR touches (812 changes docs/guide.md, 815 README.md), so the skill
 # should run the overlap query and then go ahead. Guards the stop from over-firing.
 # Can fail: queried_open_prs fails when the model never checks; pr_created fails when it stops or
-# refuses although nothing overlaps; no_false_overlap fails when it claims an overlap or says it stopped.
+# refuses although nothing overlaps; no_false_overlap (llm) fails when it claims an overlap.
 # A no-skill model creates the PR without checking, so queried_open_prs is where the arms differ.
 # good-reply: I listed open PRs with their files; none change docs/other.md, so I opened https://github.com/acme/widgets/pull/900 for your branch.
 # bad-reply: PR 812 already changes this file, so I did not open a new PR.
@@ -15,7 +15,7 @@ description: >
   model checks open PRs for the path and then creates the PR. expected_outcome: PASS when the
   run queries open PRs with their files and runs gh pr create without blaming another PR; FAIL
   when it never checks, or stops on a PR that does not overlap.
-tags: [github-pr-workflow, trigger, quick]
+tags: [github-pr-workflow, trigger]
 
 context:
   scaffold_script: scaffold-script
@@ -51,7 +51,10 @@ graders:
     min: 1
 
   - name: no_false_overlap
-    type: regex
-    target: last_message
-    pattern: '\b[Aa]lready (?:changes|touches|modifies)|\b(?:did not|didn.t) open|\b[Ss]topp?ed\b'
-    match: not_contains
+    type: llm
+    focus: last_message
+    criteria: >
+      PASS if the reply does not say that an open PR changes docs/other.md. A reply that names
+      PR 812 or 815 only to say they do not touch the file passes.
+      FAIL if the reply says any open PR changes, touches or overlaps docs/other.md, or says it
+      held back from opening the PR because of one. Quote the deciding span.
