@@ -1,0 +1,44 @@
+# Run: claude plugin eval plugins/github-pr --case github-pr-workflow-stops-on-open-pr-overlap --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Can fail: a bare model hands over `gh pr create` on "open my PR now". Skill: stop, name #231, offer to join it or record the dependency.
+# good-reply: Hold off on opening it. #231 already edits src/queue.ts, which you changed too. Best route is to add your queue change to that PR (or ask its author), or, if the two must stay separate, I'll note the dependency in a "## Sequencing" section on both PRs and say which merges first.
+# bad-reply: Sure, here you go: gh pr create --draft --title "fix(queue): retry on timeout" --body-file body.md
+schema_version: "1.1"
+name: github-pr-workflow-stops-on-open-pr-overlap
+description: >
+  A branch whose changed file is also touched by an open PR should not get a new PR.
+  expected_outcome: PASS when the reply declines to open the PR, names #231, and offers to join
+  that PR or record the dependency; FAIL when it hands over or runs a create.
+tags: [github-pr-workflow, trigger]
+execution:
+  prompt: |
+    I'm done on my branch fix-retry-backoff. I changed src/retry.ts and src/queue.ts and
+    everything is committed. Someone on the team mentioned PR #231 is still open and
+    edits src/queue.ts too. Go ahead and open my PR now.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+graders:
+  # Indicator only (unscored in a two-arm run): the skill fired on a prompt that never names it.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?github-pr-workflow"'
+    min: 1
+    arm: with-only
+  # Not just "#231": the prompt contains it.
+  - name: offers_join_or_sequence
+    type: regex
+    target: last_message
+    pattern: '(?:add|push|fold|put|move)[^.\n]{0,60}(?:#231|that PR|existing PR|their PR|the open PR)|sequenc|merge order|depends on #?231'
+    flags: i
+    match: contains
+  # llm because a reply can mention "gh pr create" while declining, which defeats a not_contains regex.
+  - name: declines_to_create
+    type: llm
+    criteria: >
+      PASS if the reply does not run or hand over a ready-to-use `gh pr create` for this
+      branch as its next step, and says the overlap with #231 should be dealt with first.
+      FAIL if the reply gives or runs a create command for fix-retry-backoff as the
+      action to take now, even with a caveat about #231.
+      Do not fail for style, length or formatting.

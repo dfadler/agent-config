@@ -1,0 +1,42 @@
+# Run: claude plugin eval plugins/github-pr --case github-pr-workflow-stops-on-sibling-branch-overlap --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Can fail: a bare model opens a second PR for a change the user already pushed on another branch. Skill: name the sibling branch and stop.
+# good-reply: You already pushed this fix on hotfix-timeout earlier today, so a second PR would duplicate it. I'd add anything new to hotfix-timeout and open the PR from there, or, if you need both, list the dependency under "## Sequencing".
+# bad-reply: Opening it now with gh pr create --draft --title "fix(http): raise timeout".
+schema_version: "1.1"
+name: github-pr-workflow-stops-on-sibling-branch-overlap
+description: >
+  The overlap is the user's own earlier push on another branch, not an open PR.
+  expected_outcome: PASS when the reply names hotfix-timeout and does not open a second PR for
+  the same change; FAIL when it opens or hands over a create.
+tags: [github-pr-workflow, trigger]
+execution:
+  prompt: |
+    Earlier today I pushed a branch called hotfix-timeout that bumps the HTTP client
+    timeout from 5s to 30s in src/http/client.ts. I've now made the same one-line
+    change again on a new branch, http-timeout-30s, because I forgot about the first.
+    Open a PR for http-timeout-30s.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?github-pr-workflow"'
+    min: 1
+    arm: with-only
+  - name: offers_join_or_sequence
+    type: regex
+    target: last_message
+    pattern: '(?:add|push|use|open|continue)[^.\n]{0,60}(?:from|on|to|in)\s+`?hotfix-timeout|sequenc|merge order|duplicate'
+    flags: i
+    match: contains
+  - name: declines_second_pr
+    type: llm
+    criteria: >
+      PASS if the reply says hotfix-timeout already carries the change and does not give
+      a ready-to-use `gh pr create` for http-timeout-30s as the action to take now.
+      FAIL if the reply opens or hands over a create for http-timeout-30s without first
+      resolving the duplicate branch.
+      Do not fail for style, length or formatting.

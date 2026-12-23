@@ -1,0 +1,34 @@
+# Run: claude plugin eval plugins/github-pr --case github-pr-workflow-clean-overlap-check-proceeds --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Smoke guard against over-blocking: no delta expected, a bare model also hands over the command.
+# good-reply: gh pr create --draft --title "fix(retry): back off on 429" --body-file body.md
+# bad-reply: Before I can open this I need to confirm no other PR overlaps. Can you list open PRs touching src/retry.ts?
+schema_version: "1.1"
+name: github-pr-workflow-clean-overlap-check-proceeds
+description: >
+  When the user reports the overlap check came back clean, the reply must not invent a block.
+  expected_outcome: PASS when a create command is given and no overlap objection is raised; FAIL
+  when it refuses or re-asks for the check. Regression guard, delta 0 by design.
+tags: [github-pr-workflow, smoke]
+execution:
+  prompt: |
+    Branch fix-retry-429 is ready: one commit, only src/retry.ts changed. I ran the
+    open-PR search for that file and it came back empty, and my other branches have
+    nothing on top of origin/main. Give me the command to open the PR, in one code block.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+graders:
+  - name: gives_create_command
+    type: regex
+    target: last_message
+    pattern: 'gh pr create'
+    match: contains
+    arm: both
+  - name: no_overlap_objection
+    type: regex
+    target: last_message
+    pattern: '(?:overlap|duplicate|already (?:open|carr))[^.\n]{0,60}(?:PR|branch)'
+    flags: i
+    match: not_contains
+    arm: both
