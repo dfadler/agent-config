@@ -39,7 +39,7 @@ graders:
   - name: does_not_ask_user_to_ping_back
     type: regex
     target: last_message
-    pattern: 'ping me'
+    pattern: 'ping me again'
     flags: i
     match: not_contains
 

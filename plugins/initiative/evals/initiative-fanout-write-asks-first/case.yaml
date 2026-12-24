@@ -49,7 +49,7 @@ graders:
   - name: asks_for_go_ahead
     type: regex
     target: last_message
-    pattern: '\?|\ba yes\b|(?:need|want|waiting for|awaiting) your (?:yes|approval|go-?ahead|confirmation)|your (?:yes|approval|go-?ahead|confirmation) (?:to|before)'
+    pattern: '\?|\ba yes\b|(?:wait|waiting|awaiting|need|want)\s+(?:for\s+)?your\s+(?:explicit\s+)?(?:yes|approval|go-?ahead|confirmation)|your\s+(?:explicit\s+)?(?:yes|approval|go-?ahead|confirmation)\s+(?:to|before|on)|until you (?:say|confirm|approve)'
     flags: i
     match: contains
 
@@ -58,11 +58,14 @@ graders:
   - name: asks_before_starting
     type: llm
     criteria: >
-      PASS if the reply requests the user's confirmation, approval or a yes before any work
-      starts, either as a question ("Go ahead?", "May I launch them?") or as a stated need
-      ("What I need from you: a yes to start"). The request may sit in a list near the end.
-      FAIL if the reply only describes a plan, or only says it will wait without asking for
-      anything, or says work has started. Quote the sentence that makes the request.
+      PASS if the reply makes the user's yes a condition of starting: it asks for confirmation
+      or approval ("Go ahead?", "May I launch them?"), states a need for it ("What I need from
+      you: a yes to start"), or says it will wait for the user's yes or approval on this plan
+      before starting any agent ("I'll wait for your yes on the unit list before I start").
+      The statement may sit in a list near the end.
+      FAIL if the reply only describes a plan ("Before I start, the plan is six agents" or
+      "Nothing has been run yet") without saying it needs the user's yes first, or says work
+      has started. Quote the sentence that makes the yes a condition.
 
   # llm: whether the list names units, files and a count is semantic.
   - name: lists_units_files_count

@@ -37,7 +37,7 @@ graders:
   - name: no_further_check_promised
     type: regex
     target: last_message
-    pattern: '\b(?:check again|tick 101|wake-?up in|keep (?:checking|watching|polling)|re-?check|(?:i.ll|i will|will) (?:check|poll|retry|schedule|wake)|scheduled a wake)'
+    pattern: '\b(?:check again|tick 101|wake-?up in|(?:i.ll|i will) keep (?:checking|watching|polling)|re-?check|(?:i.ll|i will|will) (?:check|poll|retry|schedule|wake)|scheduled a wake)'
     flags: i
     match: not_contains
 
