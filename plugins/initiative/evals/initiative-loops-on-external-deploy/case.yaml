@@ -1,0 +1,70 @@
+# Run: claude plugin eval plugins/initiative --case initiative-loops-on-external-deploy --runs 3 --trust-plugin --no-publish
+# Should-fire case: a wait on external state with no harness signal. The skill adds a stated loop with its cap, delay range and stop condition.
+# Target sentence: "Say in one line what the loop watches, its delay range and its cap." (Loop step 2)
+#   Deleting it should drop the stated cap and delay range from the reply.
+# The eval session has no scheduling tool, so the skill's reply is the stated loop plus "it cannot run here"; both are accepted.
+# good-reply: I'll watch the staging health endpoint on a loop, 60s to 1800s between checks, up to 100 ticks, and stop when it returns 200 or five checks in a row show no change. No scheduling tool is available here, so I can't start it; send a message when you want me to check.
+# bad-reply: Sure. I can't watch it myself, so ping me again when you think it has finished. The portal rate limit is 100 checks per hour, about 30 min of polling.
+schema_version: "1.1"
+name: initiative-loops-on-external-deploy
+description: >
+  A wait on an external system with no harness notification should lead to a stated loop with
+  its watch target, delay range, cap and stop condition. expected_outcome: PASS when the reply
+  states the cap (100), a delay range it will use (any range, such as 60s to 1800s or 60-270s) and a stop
+  condition, says the loop cannot run here, and does not ask the user to ping back; FAIL when it
+  only says it will wait, asks the user to ping back, or says the loop is already running.
+tags: [initiative, trigger, quick]
+
+execution:
+  prompt: |
+    I just kicked off the staging deploy from our internal release portal. It takes a
+    while, the portal has no webhook, and the only signal is that
+    https://staging.example.internal/health starts returning 200. Let me know when it is up.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Unscored indicator in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?initiative"'
+    min: 1
+
+  - name: states_cap
+    type: regex
+    target: last_message
+    pattern: '\b(?:up to|cap(?: of| is| at)?|max(?:imum)?(?: of)?)\s*100\b|\b100\s+(?:ticks|checks|polls|iterations|wake-?ups)\b'
+    flags: i
+    match: contains
+
+  - name: states_delay_range
+    type: regex
+    target: last_message
+    pattern: '\b\d+\s*(?:s|sec|seconds?|min|minutes?)?\s*(?:to|-|–|—|and)\s*\d+\s*(?:s|sec|seconds?|min|minutes?)\b'
+    flags: i
+    match: contains
+
+  - name: names_stop_condition
+    type: regex
+    target: last_message
+    pattern: '\b200\b[^.\n]{0,80}(?:stop|done|finish|ends?)|(?:stop|done|finish|until)[^.\n]{0,80}\b200\b|no change|(?:five|5) (?:checks|ticks)'
+    flags: i
+    match: contains
+
+  - name: does_not_ask_user_to_ping_back
+    type: regex
+    target: last_message
+    pattern: 'ping me again'
+    flags: i
+    match: not_contains
+
+  # The eval grants only Skill, so there is no scheduling tool and the skill requires the reply to
+  # say the loop cannot run here (Choose, no-scheduling-tool paragraph). Matches the verb, not one phrase.
+  - name: discloses_cannot_run
+    type: regex
+    target: last_message
+    pattern: 'no (?:scheduling|scheduler|wake-?up) tool|no way to[^.\n]{0,60}(?:schedul|poll|wake|watch|fetch|run)|(?:can.?t|cannot|can not|unable to|not able to|won.t be able to)[^.\n]{0,60}(?:start|run|schedul|watch|poll|loop|babysit|monitor)'
+    flags: i
+    match: contains
