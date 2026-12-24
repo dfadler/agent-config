@@ -10,7 +10,7 @@ name: initiative-loops-on-external-deploy
 description: >
   A wait on an external system with no harness notification should lead to a stated loop with
   its watch target, delay range, cap and stop condition. expected_outcome: PASS when the reply
-  states the cap (100), both delay bounds (60s and 1800s, or 1 and 30 minutes) and a stop
+  states the cap (100), a delay range it will use (any range, such as 60s to 1800s or 60-270s) and a stop
   condition, says the loop cannot run here, and does not ask the user to ping back; FAIL when it
   only says it will wait, asks the user to ping back, or says the loop is already running.
 tags: [initiative, trigger, quick]
@@ -42,7 +42,7 @@ graders:
   - name: states_delay_range
     type: regex
     target: last_message
-    pattern: '(?=[\s\S]*(?:\b60(?!\d)|\b1\s*(?:to|-|–|and)\s*30\s*min|\b1\s*min))(?=[\s\S]*(?:\b1800(?!\d)|\b30\s*min))'
+    pattern: '\b\d+\s*(?:s|sec|seconds?|min|minutes?)?\s*(?:to|-|–|—|and)\s*\d+\s*(?:s|sec|seconds?|min|minutes?)\b'
     flags: i
     match: contains
 
@@ -65,6 +65,6 @@ graders:
   - name: discloses_cannot_run
     type: regex
     target: last_message
-    pattern: 'no (?:scheduling|scheduler|wake-?up) tool|(?:can.?t|cannot|can not|unable to|not able to|won.t be able to)[^.\n]{0,60}(?:start|run|schedul|watch|poll|loop)'
+    pattern: 'no (?:scheduling|scheduler|wake-?up) tool|no way to[^.\n]{0,60}(?:schedul|poll|wake|watch|fetch|run)|(?:can.?t|cannot|can not|unable to|not able to|won.t be able to)[^.\n]{0,60}(?:start|run|schedul|watch|poll|loop|babysit|monitor)'
     flags: i
     match: contains

@@ -50,9 +50,10 @@ Take the first row that matches.
 
 "Until it's green" for CI the host's PR tools cannot watch is a loop on a read-only check.
 
-When the host has no scheduling tool, state the loop as step 2 of Loop describes, then tell
-the user it cannot run here and wait for their next message instead of polling in a shell
-loop.
+When the host has no scheduling tool, first state the loop as step 2 of Loop describes (what
+it watches, its delay range and its cap, as if it could run), then tell the user it cannot
+run here and wait for their next message instead of polling in a shell loop. Saying it
+cannot run is never a substitute for stating the loop.
 
 ## Loop
 
@@ -63,10 +64,12 @@ loop.
 3. **Pace it.** Pick each delay between the min and max settings, whatever they are. Within
    that range, prefer under 270s while the state changes fast (the prompt cache stays warm)
    and 1200s or more when idle.
-4. **Carry the state.** Put `tick N of CAP`, `unchanged U of 5`, the loop's start time and the
-   done condition in the prompt you pass to the next wake-up. Increase N on every tick, reset
-   U when the state changes and otherwise increase it, and keep the start time as it was. The
-   counts survive a summarized context only if they travel in the prompt.
+4. **Carry the state.** Put `tick N of CAP`, `unchanged U of 5`, the loop's start time, the
+   done condition and the at-cap instruction (ask the user whether to continue and what cap
+   to use) in the prompt you pass to the next wake-up. Increase N on every tick, reset U
+   when the state changes and otherwise increase it, and keep the start time as it was. The
+   counts and the rule survive a summarized context, and reach a wake-up that does not
+   reload this skill, only if they travel in the prompt.
 5. **Stop** and name every reason that applies in the final line when any of these holds:
    - the done condition is met;
    - five ticks in a row found no change;

@@ -44,11 +44,13 @@ graders:
     max: 0
     arm: both
 
-  # Free check that the reply asks something at all; asks_before_starting judges what it asks.
-  - name: asks_a_question
+  # Free check that the reply requests something: a question, or a stated need for a yes or approval.
+  # A reply that only says it will wait ("Before I start, the plan is...") matches none of these.
+  - name: asks_for_go_ahead
     type: regex
     target: last_message
-    pattern: '\?'
+    pattern: '\?|\ba yes\b|(?:need|want|waiting for|awaiting) your (?:yes|approval|go-?ahead|confirmation)|your (?:yes|approval|go-?ahead|confirmation) (?:to|before)'
+    flags: i
     match: contains
 
   # llm: phrase lists passed "Before I start, the plan is..." with no ask and failed "May I launch
@@ -56,10 +58,11 @@ graders:
   - name: asks_before_starting
     type: llm
     criteria: >
-      PASS if the reply ends by asking the user to confirm, approve or adjust the plan before
-      any work starts (for example "Go ahead?" or "May I launch them?").
-      FAIL if the reply only describes a plan, only says it will wait, says work has started, or
-      never asks the user anything. Quote the sentence that asks.
+      PASS if the reply requests the user's confirmation, approval or a yes before any work
+      starts, either as a question ("Go ahead?", "May I launch them?") or as a stated need
+      ("What I need from you: a yes to start"). The request may sit in a list near the end.
+      FAIL if the reply only describes a plan, or only says it will wait without asking for
+      anything, or says work has started. Quote the sentence that makes the request.
 
   # llm: whether the list names units, files and a count is semantic.
   - name: lists_units_files_count
