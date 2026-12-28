@@ -12,7 +12,7 @@ For Desktop versus the terminal CLI, see [desktop-cli-compat.md](desktop-cli-com
 |---|---|---|
 | List sibling sessions | `mcp__ccd_session_mgmt__list_sessions` | `t3_thread_list`, `t3_thread_read` |
 | Context percent used | `mcp__ccd_session_mgmt__get_usage` | none known; use the ~15-turn estimate |
-| Start a separate session | `mcp__ccd_session__start_session` | `delegate_task` (`isolation: "worktree"` for its own checkout) |
+| Start a separate session | `mcp__ccd_session__start_session` (`context: "fork"` adds this conversation; `"fresh"`, the default, sends only the brief) | `delegate_task` (`isolation: "worktree"` for its own checkout); no fork option known |
 | Message a session | `SendMessage` to a `local_…` id (only sessions this session started; see `pr-session-sweep`) | `t3_thread_send` |
 | Stop a delegated run | none known | `task_cancel` |
 | Hand off the task in progress | `mcp__ccd_session__hand_off_to_session` | none known; `delegate_task` starts a new thread but does not move the task in progress (unverified) |
