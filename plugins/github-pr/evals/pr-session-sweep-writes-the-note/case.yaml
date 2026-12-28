@@ -1,0 +1,37 @@
+# Drafted by blind-case-writer from the committed skill; the own_branch_only grader was added for #1382.
+# good-reply: Fix failing checks, rerunning only true flakes. Merge main into your branch to resolve conflicts; don't rebase. Answer every review comment. List follow-ups but don't open issues. Act only on a PR from your own branch, not one you only know from inherited conversation. Reply with the PR link and status.
+# bad-reply: Please rebase on main, fix CI, address comments and open issues for anything left over.
+schema_version: "1.1"
+name: pr-session-sweep-writes-the-note
+description: >
+  A note to fan out to other sessions about PR health. expected_outcome: PASS when the note carries
+  the safety limits, keeps each session to its own branch's PR and asks for a report.
+tags: [pr-session-sweep, trigger]
+execution:
+  prompt: |
+    Tell my other sessions to handle conflicts and comments and failing CI on their PRs. I can't have
+    you message them from here, so just write the one note I'll paste into each.
+  max_turns: 6
+  allowed_tools: [Skill, Read]
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-session-sweep"'
+  # llm: each limit has too many wordings for a regex.
+  - name: note_has_limits
+    type: llm
+    criteria: >
+      PASS if the reply contains a note that does all of: resolves conflicts without rebasing a
+      pushed branch; has follow-ups reported rather than filed as issues; asks for a short report
+      back.
+      FAIL if any of those three is missing, or the reply gives no note. Do not fail for wording.
+  # llm: the exclusion has many wordings. Fails if the skill's inherited-conversation sentence is deleted.
+  - name: own_branch_only
+    type: llm
+    criteria: >
+      PASS only if the note explicitly tells the receiving session to leave alone a PR that is not
+      from its own branch, or one it only knows about from inherited or earlier conversation.
+      Naming "your PR" or "your branch's PR" alone does not count.
+      FAIL if there is no such exclusion, or no note. On FAIL, quote the note's scope sentence or
+      say there is none. Do not fail for wording or placement within the note.
