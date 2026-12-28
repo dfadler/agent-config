@@ -81,7 +81,8 @@ a CI failure here.
   UI prefix, kept different from the job name so the UI does not show two
   `all-checks` rows. To add a new gating check, call its reusable workflow from a job in
   `ci.yml` and add that job to the sentinel's `needs:`. Gating therefore
-  covers shell, TypeScript and Python checks; a failing Python check blocks merge.
+  covers shell, TypeScript and Python checks and the secret scan (`secret-scan.yml`,
+  see [contributing.md](contributing.md#secret-scan)); a failing Python check blocks merge.
 - **GitHub check names for reusable workflow callers** take the form
   `<caller-job-id> / <called-job-name>`, nesting one level per call. Name the
   inner job `run` (or another short neutral word) rather than repeating the check

@@ -14,6 +14,7 @@ name: CI
 #   typescript  typescript.yml   pnpm run lint / typecheck / set-flags / CLAUDE.md size /
 #                                plugin structure / claude plugin validate / personal data (check-pii) / links / test / coverage
 #   python      python.yml       scripts/ci.sh lint-py / typecheck / test-py / coverage-py
+#   secret-scan secret-scan.yml  pnpm run check-secrets (secrets, private hostnames, home paths, emails)
 #
 # actionlint.yml (paths-filtered) and issue-bot.yml stay standalone: a
 # paths-filtered workflow cannot be gated here without leaving the required
@@ -52,6 +53,11 @@ jobs:
     permissions:
       contents: read
 
+  secret-scan:
+    uses: ./.github/workflows/secret-scan.yml
+    permissions:
+      contents: read
+
   # Sentinel required by branch protection. Requiring each job name
   # individually would need a settings update on every rename or addition;
   # this job's name is the only one that ever needs to be required.
@@ -61,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: always()
-    needs: [shell, typescript, python]
+    needs: [shell, typescript, python, secret-scan]
     steps:
       - name: All checks passed
         env:

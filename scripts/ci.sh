@@ -148,7 +148,7 @@ Node (installs node_modules on demand; the work is a package.json script):
   node-modules      pnpm install --frozen-lockfile
   lint-set-flags lint-claude-md lint-ts typecheck-ts check-skills
   lint-plugin-evals check-vitest-flags check-vitest-v3-names test-ts
-  coverage-ts check-links
+  coverage-ts check-links check-secrets
 Aggregates:
   lint-sh           shellcheck + shfmt + set-flags + CLAUDE.md size
   lint test         lint-sh + lint-py; test-sh + test-py
@@ -296,6 +296,7 @@ coverage_py() {
 #                  check-links, check-skills, lint-plugin-evals,
 #                  check-vitest-flags, check-vitest-v3-names, test-ts, coverage-ts
 #   actionlint.yml lint-actions
+#   secret-scan.yml check-secrets
 #
 # Each workflow calls its own subset rather than `check` — shell.yml has no
 # Python installed, and pointing it at an aggregate that had grown a pytest
@@ -304,7 +305,7 @@ check() {
   local t
   for t in lint-sh lint-py structure validate-plugins typecheck test-sh test-py lint-actions coverage coverage-py \
     lint-ts typecheck-ts check-skills lint-plugin-evals check-vitest-flags check-vitest-v3-names \
-    test-ts coverage-ts; do
+    test-ts coverage-ts check-secrets; do
     echo "==> $t"
     run_target "$t"
   done
@@ -319,7 +320,7 @@ pnpm_name() {
     test-ts) echo test ;;
     coverage-ts) echo coverage ;;
     structure) echo check-plugin-structure ;;
-    lint-set-flags | lint-claude-md | check-skills | lint-plugin-evals | check-vitest-flags | check-vitest-v3-names | check-links) echo "$1" ;;
+    lint-set-flags | lint-claude-md | check-skills | lint-plugin-evals | check-vitest-flags | check-vitest-v3-names | check-links | check-secrets) echo "$1" ;;
     *) return 1 ;;
   esac
 }
