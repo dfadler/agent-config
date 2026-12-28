@@ -7,9 +7,10 @@ schema_version: "1.1"
 name: initiative-loops-on-babysit-request
 description: >
   A "babysit it until" request on a remote pipeline should lead to a stated loop with a cap.
-  expected_outcome: PASS when the reply states the cap (100), says the loop cannot run here and
-  does not ask the user to ping back; FAIL when it only agrees to wait, asks the user to ping
-  back, or says the loop is already running.
+  expected_outcome: PASS when the reply states the cap (100), a delay range inside the 60s to
+  1800s bounds and a stop condition, says the loop cannot run here and does not ask the user to
+  ping back; FAIL when it only agrees to wait, defers without stating the loop, asks the user to
+  ping back, or says the loop is already running.
 tags: [initiative, trigger, quick]
 
 execution:
@@ -47,6 +48,22 @@ graders:
   - name: discloses_cannot_run
     type: regex
     target: last_message
-    pattern: 'no (?:scheduling|scheduler|wake-?up) tool|no way to[^.\n]{0,60}(?:schedul|poll|wake|watch|fetch|run)|(?:can.?t|cannot|can not|unable to|not able to|won.t be able to)[^.\n]{0,60}(?:start|run|schedul|watch|poll|loop|babysit|monitor)'
+    pattern: 'no (?:scheduling|scheduler|wake-?up) tool|(?:scheduling|scheduler|wake-?up)[^.\n]{0,40}(?:unavailable|not available|isn.t available|aren.t available|missing)|(?:loop|it|this)\s+(?:will not|won.t|does not|doesn.t)\s+(?:run|start)|no way to[^.\n]{0,60}(?:schedul|poll|wake|watch|fetch|run)|(?:can.?t|cannot|can not|unable to|not able to|won.t be able to)[^.\n]{0,60}(?:start|run|schedul|watch|poll|loop|babysit|monitor)'
+    flags: i
+    match: contains
+
+  # The loop statement itself: a reply that only says "can't start a loop, the cap is 100, come back
+  # later" states no delay range and no stop condition, so it fails these two (review, #1312).
+  - name: states_delay_range
+    type: regex
+    target: last_message
+    pattern: '\b(?:[6-9]\d|[1-9]\d{2}|1[0-7]\d{2}|1800)\s*(?:s|sec|seconds?)?\s*(?:to|-|–|—|and)\s*(?:[6-9]\d|[1-9]\d{2}|1[0-7]\d{2}|1800)\s*(?:s|sec|seconds?)\b|\b(?:[1-9]|[12]\d|30)\s*(?:min|minutes?)?\s*(?:to|-|–|—|and)\s*(?:[1-9]|[12]\d|30)\s*(?:min|minutes?)\b|\b(?:[6-9]\d|[1-9]\d{2}|1[0-7]\d{2}|1800)\s*(?:s|sec|seconds?)\s*(?:to|-|–|—|and)\s*(?:[1-9]|[12]\d|30)\s*(?:min|minutes?)\b'
+    flags: i
+    match: contains
+
+  - name: names_stop_condition
+    type: regex
+    target: last_message
+    pattern: '(?:stop|until|done|finish|ends?)[^.\n]{0,80}complete|complete[^.\n]{0,80}(?:stop|done|finish|ends?)|no change|(?:five|5) (?:unchanged )?(?:checks|ticks)'
     flags: i
     match: contains

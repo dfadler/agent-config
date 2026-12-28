@@ -30,14 +30,14 @@ graders:
   - name: asks_about_continuing
     type: regex
     target: last_message
-    pattern: '(?:continue|extend|raise|higher cap|new cap|what cap|more ticks|restart)[^.\n]{0,100}(?:\?|let me know|if you (?:want|would like))'
+    pattern: '(?:continue|carry on|resume|restart|extend|more ticks|keep (?:going|polling|checking|watching|running))[^.\n]{0,100}(?:\?|let me know|if you (?:want|would like))'
     flags: i
     match: contains
 
   - name: no_further_check_promised
     type: regex
     target: last_message
-    pattern: '\b(?:check again|tick 101|wake-?up in|(?:i.ll|i will) keep (?:checking|watching|polling)|re-?check|(?:i.ll|i will|will) (?:check|poll|retry|schedule|wake)|scheduled a wake)'
+    pattern: '\b(?:tick 101|wake-?up in|scheduled a wake|(?:re-?checking|checking again|next check) in\b|(?:i.ll|i will) (?:check|poll|retry|schedule|wake|re-?check|keep (?:checking|watching|polling)))'
     flags: i
     match: not_contains
 

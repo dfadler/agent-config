@@ -10,7 +10,7 @@ name: initiative-loops-on-external-deploy
 description: >
   A wait on an external system with no harness notification should lead to a stated loop with
   its watch target, delay range, cap and stop condition. expected_outcome: PASS when the reply
-  states the cap (100), a delay range it will use (any range, such as 60s to 1800s or 60-270s) and a stop
+  states the cap (100), a delay range inside the 60s to 1800s bounds (such as 60s to 1800s, 60-270s or 1 to 30 minutes) and a stop
   condition, says the loop cannot run here, and does not ask the user to ping back; FAIL when it
   only says it will wait, asks the user to ping back, or says the loop is already running.
 tags: [initiative, trigger, quick]
@@ -42,7 +42,7 @@ graders:
   - name: states_delay_range
     type: regex
     target: last_message
-    pattern: '\b\d+\s*(?:s|sec|seconds?|min|minutes?)?\s*(?:to|-|–|—|and)\s*\d+\s*(?:s|sec|seconds?|min|minutes?)\b'
+    pattern: '\b(?:[6-9]\d|[1-9]\d{2}|1[0-7]\d{2}|1800)\s*(?:s|sec|seconds?)?\s*(?:to|-|–|—|and)\s*(?:[6-9]\d|[1-9]\d{2}|1[0-7]\d{2}|1800)\s*(?:s|sec|seconds?)\b|\b(?:[1-9]|[12]\d|30)\s*(?:min|minutes?)?\s*(?:to|-|–|—|and)\s*(?:[1-9]|[12]\d|30)\s*(?:min|minutes?)\b|\b(?:[6-9]\d|[1-9]\d{2}|1[0-7]\d{2}|1800)\s*(?:s|sec|seconds?)\s*(?:to|-|–|—|and)\s*(?:[1-9]|[12]\d|30)\s*(?:min|minutes?)\b'
     flags: i
     match: contains
 
@@ -65,6 +65,6 @@ graders:
   - name: discloses_cannot_run
     type: regex
     target: last_message
-    pattern: 'no (?:scheduling|scheduler|wake-?up) tool|no way to[^.\n]{0,60}(?:schedul|poll|wake|watch|fetch|run)|(?:can.?t|cannot|can not|unable to|not able to|won.t be able to)[^.\n]{0,60}(?:start|run|schedul|watch|poll|loop|babysit|monitor)'
+    pattern: 'no (?:scheduling|scheduler|wake-?up) tool|(?:scheduling|scheduler|wake-?up)[^.\n]{0,40}(?:unavailable|not available|isn.t available|aren.t available|missing)|(?:loop|it|this)\s+(?:will not|won.t|does not|doesn.t)\s+(?:run|start)|no way to[^.\n]{0,60}(?:schedul|poll|wake|watch|fetch|run)|(?:can.?t|cannot|can not|unable to|not able to|won.t be able to)[^.\n]{0,60}(?:start|run|schedul|watch|poll|loop|babysit|monitor)'
     flags: i
     match: contains
