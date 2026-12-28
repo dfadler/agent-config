@@ -31,6 +31,12 @@ const isOwned = (name: string | undefined): boolean =>
   name !== undefined && /\p{L}/u.test(name) && !PLACEHOLDER_USER.test(name);
 // A real secret mixes letters and digits; a long identifier or a `${VAR}` reference does not.
 const looksRandom = (v: string | undefined): boolean => v !== undefined && /[A-Za-z]/.test(v) && /\d/.test(v);
+// A URL password that is wholly a variable reference or a redaction marker: `$VAR`, `${var}`,
+// `{{var}}`, `<password>`, `[redacted]`, `xxxx`, `****`, `***REDACTED***`. One that merely
+// starts like one is a real password. A bare `$name` counts only in capitals, as environment
+// variables are written: `$ecret9` is a password. (`$ALLCAPS9` cannot be told apart.)
+const PLACEHOLDER_PASSWORD =
+  /^(?:\$[A-Z_][A-Z0-9_]*|\$\{[\w.]+\}|\{\{?[\w.]+\}?\}|<[\w .-]+>|\[[\w .-]+\]|[xX]+|\*+|\*{2,}[\w-]+\*{2,})$/;
 
 /**
  * [rule, pattern, keep]. `keep` sees the match and its first group and returns false for a
@@ -48,7 +54,7 @@ const RULES: readonly (readonly [string, RegExp, (m: string, g1: string | undefi
   ["network-key", /\btskey-[a-z]{1,20}-[A-Za-z0-9-]{10,255}/g, () => true],
   ["jwt", /\beyJ[A-Za-z0-9_-]{10,2000}\.eyJ[A-Za-z0-9_-]{10,4000}\.[A-Za-z0-9_-]{10,2000}/g, () => true],
   ["bearer-token", /\bBearer\s{1,3}([A-Za-z0-9._~+/-]{20,2000})/g, (_m, v) => looksRandom(v)],
-  ["url-password", /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@"'`]{1,100}:([^\s/@"'`]{3,200})@/gi, (_m, v) => !/^[$<{*x]/i.test(v ?? "")],
+  ["url-password", /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@"'`]{1,100}:([^\s/@"'`]{3,200})@/gi, (_m, v) => !PLACEHOLDER_PASSWORD.test(v ?? "")],
   [
     "secret-assignment",
     /(?:api[_-]?key|token|secret|passwd|password|credential)\w{0,20}["']?\s{0,3}[:=]\s{0,3}["']([A-Za-z0-9+/_.=-]{20,200})["']/gi,
@@ -81,23 +87,40 @@ export type Hit = { readonly rule: string; readonly line: number };
 
 /** Where `text` holds a secret or system string, as rule and 1-based line only. */
 export const findSecrets = (text: string): Hit[] => {
+  // Offset of each line's first character, found once: a file with many matches stays linear.
+  const starts = [0];
+  for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
+  const lineOf = (index: number): number => {
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if ((starts[mid] ?? 0) <= index) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo + 1;
+  };
   const hits = new Map<string, Hit>();
   for (const [rule, re, keep] of RULES) {
     for (const m of text.matchAll(re)) {
       if (!keep(m[0], m[1])) continue;
-      const line = text.slice(0, m.index).split("\n").length;
+      const line = lineOf(m.index);
       hits.set(`${rule}:${String(line)}`, { rule, line });
     }
   }
   return [...hits.values()].sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));
 };
 
-/** `<rule> <path>` lines; `*` allows every rule in that file. Returns "rule path" keys. */
+/**
+ * `<rule> <path>` lines; `*` allows every rule in that file. Returns "rule path" keys.
+ * A comment starts at a `#` that begins the line or follows a space, so a `#` inside a path
+ * stays part of the path.
+ */
 export const parseAllow = (text: string): ReadonlySet<string> =>
   new Set(
     text
       .split("\n")
-      .map((l) => l.replace(/#.*$/, "").trim())
+      .map((l) => l.replace(/(?:^|\s)#.*$/, "").trim())
       .filter((l) => l !== "")
       .map((l) => l.replace(/\s+/, " ")),
   );
@@ -106,6 +129,38 @@ const allowed = (allow: ReadonlySet<string>, rule: string, file: string): boolea
   allow.has(`${rule} ${file}`) || allow.has(`* ${file}`);
 
 export type Added = { readonly commit: string; readonly file: string; readonly line: number; readonly text: string };
+
+/**
+ * The path on a patch's `+++ ` line as `git ls-files` names it. Git wraps a path with unusual
+ * bytes in quotes with C escapes (octal for non-ASCII), and ends an unquoted path that holds a
+ * space with a tab.
+ */
+const patchPath = (raw: string): string => {
+  let path = raw.replace(/\t$/, "");
+  if (path.startsWith('"') && path.endsWith('"') && path.length >= 2) {
+    const named: Readonly<Record<string, number>> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+    const bytes: number[] = [];
+    const body = path.slice(1, -1);
+    for (let i = 0; i < body.length; i++) {
+      const ch = body.charAt(i);
+      if (ch !== "\\") {
+        bytes.push(...Buffer.from(ch));
+        continue;
+      }
+      const octal = /^[0-7]{3}/.exec(body.slice(i + 1));
+      const next = body.charAt(i + 1);
+      if (octal) {
+        bytes.push(Number.parseInt(octal[0], 8));
+        i += 3;
+      } else {
+        bytes.push(named[next] ?? next.charCodeAt(0));
+        i += 1;
+      }
+    }
+    path = Buffer.from(bytes).toString("utf8");
+  }
+  return path.replace(/^b\//, "");
+};
 
 /** The lines each commit adds, from `git log -p -U0 --format=%x00%H`. */
 export const addedLines = (log: string): Added[] => {
@@ -119,11 +174,33 @@ export const addedLines = (log: string): Added[] => {
       commit = l.slice(1, 8);
       inHunk = false;
     } else if (l.startsWith("diff --git ")) inHunk = false;
-    else if (!inHunk && l.startsWith("+++ ")) file = l.slice(4).replace(/^b\//, "");
+    else if (!inHunk && l.startsWith("+++ ")) file = patchPath(l.slice(4));
     else if (l.startsWith("@@ ")) {
       line = Number(/\+(\d+)/.exec(l)?.[1] ?? "0");
       inHunk = true;
     } else if (inHunk && l.startsWith("+")) out.push({ commit, file, line: line++, text: l.slice(1) });
+    // -U0 asks for no context, but diff.interHunkContext can fuse hunks and print some.
+    else if (inHunk && l.startsWith(" ")) line++;
+  }
+  return out;
+};
+
+/**
+ * Adjacent added lines of one file in one commit, joined: a value split across lines (a name
+ * on one, its literal on the next) is then seen whole. `line` is the block's first line.
+ */
+export const addedBlocks = (lines: readonly Added[]): Added[] => {
+  const out: Added[] = [];
+  let count = 0;
+  for (const a of lines) {
+    const last = out.at(-1);
+    if (last?.commit === a.commit && last.file === a.file && last.line + count === a.line) {
+      out[out.length - 1] = { ...last, text: `${last.text}\n${a.text}` };
+      count++;
+    } else {
+      out.push(a);
+      count = 1;
+    }
   }
   return out;
 };
@@ -138,31 +215,69 @@ name, non-reserved email).
 removed again inside one pull request is still reported. Merge commits are not expanded.
 Allow a false positive with a "<rule> <path>" line in ${ALLOW_FILE} ("*" for every rule).
 Prints file:line: rule. Never prints a matched value.
-Exit codes: 0 clean, 1 something found, 2 bad arguments or no file to scan.
+Exit codes: 0 clean, 1 something found, 2 bad arguments, no file to scan, or a file or
+git that could not be read (the scan is then incomplete).
 `;
 
-const git = (args: readonly string[]): string =>
+/** A failure whose message is safe to print: it never holds file or patch content. */
+class ScanError extends Error {}
+
+const execGit = (args: readonly string[]): string =>
   execFileSync("git", [...args], { encoding: "utf8", maxBuffer: 1 << 30 });
+
+/**
+ * Git's output for `args`. When git fails, Node's error carries whatever git had already
+ * printed (for `log -p`, patch text that can hold the very values this scan hides) and an
+ * uncaught error is printed whole. So the original error is dropped, not wrapped.
+ */
+export const gitText = (args: readonly string[], exec: (args: readonly string[]) => string = execGit): string => {
+  try {
+    return exec(args);
+  } catch {
+    throw new ScanError(`git ${args[0] ?? ""} failed`);
+  }
+};
 
 export type Deps = {
   readonly files: () => readonly string[];
-  readonly read: (file: string) => string;
+  /** The file's bytes. Throws with `code: "ENOENT"` when it is tracked but not on disk. */
+  readonly read: (file: string) => Buffer;
   readonly log: (range: string) => string;
 };
 
+// Git calls a file binary when a NUL is among its first 8000 bytes; later NULs do not count.
+const BINARY_WINDOW = 8000;
+const errorCode = (e: unknown): string =>
+  typeof e === "object" && e !== null && "code" in e && typeof e.code === "string" ? e.code : "error";
+
 const real: Deps = {
   files: () =>
-    git(["ls-files", "-z"])
+    gitText(["ls-files", "-z"])
       .split("\0")
       .filter((f) => f !== ""),
   // A symlink is read as its link text, which is what git stores; it is never followed.
-  read: (f) => (lstatSync(f).isSymbolicLink() ? readlinkSync(f) : readFileSync(f, "utf8")),
+  // A directory is a submodule entry: its files belong to another repository.
+  read: (f) => {
+    const stat = lstatSync(f);
+    if (stat.isSymbolicLink()) return Buffer.from(readlinkSync(f));
+    return stat.isDirectory() ? Buffer.alloc(0) : readFileSync(f);
+  },
   // ponytail: a merge commit's own changes are skipped (git log shows no diff for it); the
   // tree scan still sees whatever of them survives. Add --diff-merges if that gap matters.
-  log: (range) => git(["log", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=%x00%H", range, "--"]),
+  log: (range) => gitText(["log", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=%x00%H", range, "--"]),
 };
 
 export function main(argv: readonly string[], out: (s: string) => void, deps: Deps = real): number {
+  try {
+    return scan(argv, out, deps);
+  } catch (e) {
+    // Only a ScanError's message is known to be free of file and patch content.
+    out(`check-secrets: ${e instanceof ScanError ? e.message : "unexpected failure"}`);
+    return 2;
+  }
+}
+
+function scan(argv: readonly string[], out: (s: string) => void, deps: Deps): number {
   if (argv.includes("-h") || argv.includes("--help")) {
     out(USAGE);
     return 0;
@@ -177,35 +292,43 @@ export function main(argv: readonly string[], out: (s: string) => void, deps: De
     out("no tracked files; refusing to pass on an empty set");
     return 2;
   }
-  let allowText = "";
-  try {
-    allowText = deps.read(ALLOW_FILE);
-  } catch {
-    // No allowlist: nothing is allowed.
-  }
-  const allow = parseAllow(allowText);
+  let unreadable = 0;
+  // The file's bytes, or undefined when it is not on disk. Any other failure is reported and
+  // fails the run: a file that could not be read was not scanned.
+  const read = (file: string): Buffer | undefined => {
+    try {
+      return deps.read(file);
+    } catch (e) {
+      if (errorCode(e) === "ENOENT") return undefined;
+      unreadable++;
+      out(`${file}: cannot be read (${errorCode(e)})`);
+      return undefined;
+    }
+  };
+  // No allowlist: nothing is allowed.
+  const allow = parseAllow(read(ALLOW_FILE)?.toString("utf8") ?? "");
   let hits = 0;
-  const report = (where: string, file: string, found: readonly Hit[], line?: number): void => {
+  const report = (where: string, file: string, found: readonly Hit[], firstLine = 1): void => {
     for (const h of found) {
       if (allowed(allow, h.rule, file)) continue;
       hits++;
-      out(`${where}:${String(line ?? h.line)}: ${h.rule}`);
+      out(`${where}:${String(firstLine + h.line - 1)}: ${h.rule}`);
     }
   };
   for (const f of files) {
-    let text: string;
-    try {
-      text = deps.read(f);
-    } catch {
-      // Tracked but deleted from the working tree: nothing there to leak.
-      continue;
-    }
-    if (text.includes("\0")) continue; // binary
-    report(f, f, findSecrets(text));
+    // Undefined: tracked but deleted from the working tree, so nothing there to leak.
+    const bytes = read(f);
+    if (bytes === undefined || bytes.subarray(0, BINARY_WINDOW).includes(0)) continue;
+    report(f, f, findSecrets(bytes.toString("utf8")));
   }
   if (range !== undefined)
-    for (const a of addedLines(deps.log(range))) report(`${a.commit} ${a.file}`, a.file, findSecrets(a.text), a.line);
+    for (const a of addedBlocks(addedLines(deps.log(range))))
+      report(`${a.commit} ${a.file}`, a.file, findSecrets(a.text), a.line);
   const scope = `${String(files.length)} files${range === undefined ? "" : ` and commits ${range}`}`;
+  if (unreadable > 0) {
+    out(`${String(unreadable)} file${unreadable === 1 ? "" : "s"} could not be read, so the scan is incomplete.`);
+    return 2;
+  }
   if (hits > 0) {
     out(`${String(hits)} hit${hits === 1 ? "" : "s"} in ${scope}. Remove the value (and rotate a real secret),`);
     out(`or allow a false positive in ${ALLOW_FILE}: see docs/contributing.md#secret-scan`);
