@@ -39,7 +39,8 @@ does the full teardown. Pass one or more flags to remove only that part;
 flags are combinable.
 
   --commands    Only unlink ~/.claude/commands/* entries pointing into this repo.
-  --plugins     Only unlink ~/.claude/skills/* entries pointing into this repo's plugins/.
+  --plugins     Only unlink ~/.claude/skills/* entries pointing into this repo's plugins/
+                (and remove ~/.claude/gateway-delegate, that opt-in plugin's state).
   --claude-md   Only restore ~/.claude/CLAUDE.md / CLAUDE.personal.md.
   --git-hooks   Only unset this checkout's git core.hooksPath, and only if it is scripts/hooks.
   -h, --help    Show this message and exit.
@@ -274,6 +275,23 @@ export const removeSavedOptInPlugins = (home: string, log: Log): void => {
   }
 };
 
+/**
+ * Remove the opt-in gateway-delegate plugin's run-time state (the delegated
+ * agent's config folder and transcripts). Only that exact directory, and only
+ * a real one: a symlink there is left alone, so nothing outside it is deleted.
+ * A state folder moved with DELEGATE_STATE_DIR is the user's to remove.
+ */
+export const removeDelegateState = (home: string, log: Log): void => {
+  const dir = join(home, ".claude", "gateway-delegate");
+  try {
+    if (!lstatSync(dir).isDirectory()) return;
+  } catch {
+    return;
+  }
+  rmSync(dir, { recursive: true });
+  log(`Removed ${dir}`);
+};
+
 /** The whole teardown; returns the exit code. */
 export const teardown = (
   opts: Options,
@@ -288,6 +306,7 @@ export const teardown = (
   const rc = opts.plugins
     ? (unlinkDirContents(join(home, ".claude", "skills"), join(repoRoot, "plugins"), log),
       removeSavedOptInPlugins(home, log),
+      removeDelegateState(home, log),
       deregisterPluginHooks(home, repoRoot, log))
     : EXIT_OK;
   if (opts.gitHooks) unsetHooksPath(repoRoot, log);

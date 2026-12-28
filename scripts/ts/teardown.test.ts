@@ -225,6 +225,37 @@ describe("symlinks", () => {
     expect(lines).toContain(`Removed ${claude("agent-config.plugins")}`);
   });
 
+  it("removes the gateway-delegate state folder with the plugin links", () => {
+    installLinks();
+    write(claude("gateway-delegate/child-config/projects/session.jsonl"), "{}\n");
+    mkdirSync(claude("gateway-delegate/empty-cwd"));
+    write(claude("gateway-delegate-notes/mine.txt"), "keep\n");
+    run(["--plugins"]);
+    expect(existsSync(claude("gateway-delegate"))).toBe(false);
+    expect(lines).toContain(`Removed ${claude("gateway-delegate")}`);
+    expect(readFileSync(claude("gateway-delegate-notes/mine.txt"), "utf8")).toBe("keep\n");
+  });
+
+  it("leaves a gateway-delegate symlink or file alone, and what the link points at", () => {
+    installLinks();
+    write(join(sandbox, "elsewhere", "precious.txt"), "keep\n");
+    symlinkSync(join(sandbox, "elsewhere"), claude("gateway-delegate"));
+    run();
+    expect(isLink(claude("gateway-delegate"))).toBe(true);
+    expect(existsSync(join(sandbox, "elsewhere", "precious.txt"))).toBe(true);
+    rmSync(claude("gateway-delegate"));
+    write(claude("gateway-delegate"), "a file\n");
+    run();
+    expect(readFileSync(claude("gateway-delegate"), "utf8")).toBe("a file\n");
+  });
+
+  it("keeps the gateway-delegate state folder when plugins are not torn down", () => {
+    installLinks();
+    mkdirSync(claude("gateway-delegate"), { recursive: true });
+    run(["--commands", "--claude-md"]);
+    expect(existsSync(claude("gateway-delegate"))).toBe(true);
+  });
+
   it("is idempotent: a second run reports nothing but Done.", () => {
     installLinks();
     write(claude("CLAUDE.personal.md"), "personal\n");
