@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "gateway-delegate",
+  "version": "0.1.0",
+  "description": "MCP tool `delegate`: hand a self-contained, read-only task to a separate headless Claude Code agent that runs through an Anthropic-compatible LLM gateway you configure. Opt-in.",
+  "author": {
+    "name": "Dustin Fadler",
+    "url": "https://github.com/dfadler"
+  },
+  "homepage": "https://github.com/dfadler/agent-config",
+  "repository": "https://github.com/dfadler/agent-config",
+  "mcpServers": {
+    "gateway-delegate": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/ts/server.ts"]
+    }
+  }
+}

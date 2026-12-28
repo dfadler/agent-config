@@ -1,0 +1,90 @@
+// Model names live on the gateway, not on this machine: a model is resolved
+// against the list the gateway publishes, by exact id or else by family, and the
+// default is the newest Sonnet.
+import { isRecord } from "./mcp.ts";
+import type { Gateway, Problem } from "./settings.ts";
+
+const CACHE_MS = 5 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 5000;
+
+export type ListModels = (gw: Gateway) => Promise<readonly string[] | undefined>;
+
+/**
+ * A fetcher for the gateway's model ids, cached for five minutes per address.
+ * Resolves undefined when the list cannot be had (gateway down, or one that
+ * publishes no list).
+ */
+export const createModelList = (now: () => number = Date.now): ListModels => {
+  const cache = new Map<string, { readonly at: number; readonly ids: readonly string[] }>();
+  return async (gw) => {
+    const hit = cache.get(gw.url);
+    if (hit !== undefined && now() - hit.at < CACHE_MS) return hit.ids;
+    try {
+      const res = await fetch(`${gw.url}/v1/models`, {
+        headers: { authorization: `Bearer ${gw.key}` },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (!res.ok) return undefined;
+      const body: unknown = await res.json();
+      if (!isRecord(body) || !Array.isArray(body["data"])) return undefined;
+      const ids = body["data"].flatMap((m: unknown) =>
+        isRecord(m) && typeof m["id"] === "string" && m["id"] !== "" ? [m["id"]] : [],
+      );
+      cache.set(gw.url, { at: now(), ids });
+      return ids;
+    } catch {
+      return undefined;
+    }
+  };
+};
+
+/** `claude-sonnet-5-6` -> `sonnet`. */
+const family = (id: string): string => id.replace(/^claude-/, "").replace(/[-.\d]+$/, "");
+
+const version = (id: string): readonly number[] => (id.match(/\d+/g) ?? []).map(Number);
+
+/** Sort order: highest version first, compared number by number (10-0 beats 9-9). */
+const newestFirst = (a: string, b: string): number => {
+  const x = version(a);
+  const y = version(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const diff = (y[i] ?? 0) - (x[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+};
+
+/**
+ * The model to run. `ids` is the gateway's list, or undefined when it could
+ * not be fetched: a named model then passes through unchecked and the child
+ * reports any failure, and with no name there is nothing to default to.
+ */
+export const pickModel = (
+  ids: readonly string[] | undefined,
+  named: string | undefined,
+): { readonly model: string } | Problem => {
+  if (ids === undefined) {
+    return named !== undefined
+      ? { model: named }
+      : {
+          problem:
+            "could not get the model list from the gateway, so there is no default model; " +
+            "is it reachable? Otherwise pass `model`.",
+        };
+  }
+  const has = `The gateway has: ${ids.join(", ")}`;
+  if (named !== undefined && ids.includes(named.replace(/\[.*\]$/, ""))) return { model: named };
+  // Not an exact id: go by family, so "sonnet" or an id whose version the gateway
+  // no longer has gets the newest listed version of that family.
+  const want = (named ?? "sonnet").toLowerCase();
+  const match = ids
+    .filter((id) => family(id) !== "" && want.includes(family(id)))
+    .sort(newestFirst)[0];
+  if (match !== undefined) return { model: match };
+  return {
+    problem:
+      named !== undefined
+        ? `the gateway has no model like "${named}". ${has}`
+        : `no Sonnet model on the gateway to use as the default; pass \`model\`. ${has}`,
+  };
+};

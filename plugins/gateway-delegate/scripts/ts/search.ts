@@ -1,0 +1,213 @@
+// MCP server (stdio) that gives the delegated agent read-only listing and
+// plain-text search, confined to one folder. Bare mode has no Grep or Glob, so
+// server.ts hands this to the child with --mcp-config.
+//
+//   node search.ts <root> [excluded file ...]
+//
+// Confinement: every path is resolved with realpath and must be the root or
+// inside it, and the walk never follows symlinks. Excluded files (the gateway
+// settings file) are never listed or searched, since the child's Read deny rule
+// does not cover MCP tools. Search is a literal substring match: a
+// model-supplied regular expression could hang the server.
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, join, relative, sep } from "node:path";
+import { failure, serve, text, type Json, type Server, type Tool } from "./mcp.ts";
+
+// Folders that hold copies, dependencies or caches, never the project's own files.
+const SKIP_DIRS = new Set([".git", "node_modules", ".venv", "__pycache__"]);
+const skipDir = (dir: string, name: string): boolean =>
+  SKIP_DIRS.has(name) || (name === "worktrees" && basename(dir) === ".claude");
+
+const MAX_MS = 15000;
+const MAX_HITS = 200;
+const MAX_BYTES = 1024 * 1024;
+const MAX_LINE = 300;
+export const DEFAULT_MAX_FILES = 20000;
+
+const real = (p: string): string | undefined => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return undefined;
+  }
+};
+
+export interface SearchOptions {
+  readonly root: string;
+  readonly excluded?: readonly string[];
+  readonly maxFiles?: number;
+  readonly now?: () => number;
+}
+
+export interface Search {
+  readonly listFiles: (args: Json) => string;
+  readonly search: (args: Json) => string;
+}
+
+/** Listing and search confined to `root`. Both throw an Error to refuse a request. */
+export const createSearch = (options: SearchOptions): Search => {
+  const root = realpathSync(options.root);
+  const excluded = new Set(
+    (options.excluded ?? []).flatMap((p) => {
+      const r = real(p);
+      return r === undefined ? [] : [r];
+    }),
+  );
+  const maxFiles = options.maxFiles ?? DEFAULT_MAX_FILES;
+  const now = options.now ?? Date.now;
+  // Never let a partial result pass for a complete one.
+  const incomplete = `[INCOMPLETE: stopped at ${String(maxFiles)} files; other files were not looked at. Pass a subfolder as path.]`;
+
+  /** The real path of `path` (relative to the root); throws if it leaves the root. */
+  const inside = (path: unknown): string => {
+    if (path !== undefined && typeof path !== "string") throw new Error("path must be a string");
+    const shown = path ?? ".";
+    const target = real(join(root, shown));
+    if (target === undefined) throw new Error(`not found: ${shown}`);
+    if (target !== root && !target.startsWith(root + sep)) {
+      throw new Error(`outside the working folder: ${shown}`);
+    }
+    return target;
+  };
+
+  /*
+   * Files under `start`, nearest folders first, so one huge folder cannot crowd
+   * out the rest. Symlinks are skipped, not followed. `capped` says the list is
+   * incomplete.
+   */
+  const walk = (start: string): { readonly files: readonly string[]; readonly capped: boolean } => {
+    if (!statSync(start).isDirectory()) {
+      return { files: excluded.has(start) ? [] : [start], capped: false };
+    }
+    const files: string[] = [];
+    const queue = [start];
+    for (let dir = queue.shift(); dir !== undefined; dir = queue.shift()) {
+      let entries;
+      try {
+        entries = readdirSync(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+        const full = join(dir, e.name);
+        if (e.isSymbolicLink() || excluded.has(full)) continue;
+        if (e.isDirectory()) {
+          if (!skipDir(dir, e.name)) queue.push(full);
+        } else if (e.isFile()) {
+          if (files.length >= maxFiles) return { files, capped: true };
+          files.push(full);
+        }
+      }
+    }
+    return { files, capped: false };
+  };
+
+  const rel = (f: string): string => relative(root, f) || ".";
+
+  const listFiles = (args: Json): string => {
+    const { files, capped } = walk(inside(args["path"]));
+    return [files.map(rel).join("\n") || "no files", ...(capped ? [incomplete] : [])].join("\n");
+  };
+
+  const search = (args: Json): string => {
+    const pattern = args["pattern"];
+    if (typeof pattern !== "string" || pattern === "") {
+      throw new Error("pattern must be a non-empty string");
+    }
+    const ignoreCase = args["ignore_case"] === true;
+    const needle = ignoreCase ? pattern.toLowerCase() : pattern;
+    const { files, capped } = walk(inside(args["path"]));
+    const hits: string[] = [];
+    const notes = capped ? [incomplete] : [];
+    const started = now();
+    scan: for (const [n, file] of files.entries()) {
+      if (now() - started > MAX_MS) {
+        notes.push(
+          `[INCOMPLETE: stopped after ${String(MAX_MS / 1000)}s, ${String(n)} of ${String(files.length)} files searched. Pass a subfolder as path.]`,
+        );
+        break;
+      }
+      let body;
+      try {
+        if (statSync(file).size > MAX_BYTES) continue;
+        body = readFileSync(file, "utf8");
+      } catch {
+        continue;
+      }
+      // Binary.
+      if (body.includes("\0")) continue;
+      for (const [i, line] of body.split("\n").entries()) {
+        if (!(ignoreCase ? line.toLowerCase() : line).includes(needle)) continue;
+        hits.push(`${rel(file)}:${String(i + 1)}: ${line.slice(0, MAX_LINE)}`);
+        if (hits.length >= MAX_HITS) {
+          notes.push(
+            `[INCOMPLETE: stopped at ${String(MAX_HITS)} matches; narrow the pattern or path.]`,
+          );
+          break scan;
+        }
+      }
+    }
+    return [hits.join("\n") || "no matches", ...notes].join("\n");
+  };
+
+  return { listFiles, search };
+};
+
+const PATH_ARG = {
+  type: "string",
+  description:
+    "File or folder to look in, relative to the working folder. Default: the whole working folder.",
+};
+
+export const TOOLS: readonly Tool[] = [
+  {
+    name: "list_files",
+    description:
+      "List the files under the working folder (or a subfolder), one relative path per line. " +
+      "Skips symlinks, .git, node_modules, .venv, __pycache__ and .claude/worktrees. " +
+      "A line starting [INCOMPLETE means the list was cut short.",
+    inputSchema: { type: "object", properties: { path: PATH_ARG } },
+  },
+  {
+    name: "search",
+    description:
+      "Find lines containing a piece of text in files under the working folder. Plain text, " +
+      "not a regular expression. Returns file:line: text. A line starting [INCOMPLETE means " +
+      "not every file was searched: narrow the path and search again before concluding " +
+      "anything is absent.",
+    inputSchema: {
+      type: "object",
+      required: ["pattern"],
+      properties: {
+        pattern: { type: "string", description: "The exact text to look for." },
+        path: PATH_ARG,
+        ignore_case: { type: "boolean", description: "Match regardless of letter case." },
+      },
+    },
+  },
+];
+
+export const searchServer = (options: SearchOptions): Server => {
+  const s = createSearch(options);
+  return {
+    name: "cwdsearch",
+    tools: TOOLS,
+    call: (name, args) => {
+      try {
+        return text(name === "list_files" ? s.listFiles(args) : s.search(args));
+      } catch (e) {
+        return failure(`search failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
+  };
+};
+
+if (import.meta.main) {
+  const [root, ...excluded] = process.argv.slice(2);
+  if (root === undefined) {
+    process.stderr.write("usage: node search.ts <root> [excluded file ...]\n");
+    process.exit(2);
+  }
+  const cap = Number(process.env["SEARCH_MAX_FILES"]);
+  serve(searchServer({ root, excluded, ...(cap > 0 ? { maxFiles: cap } : {}) }));
+}

@@ -1,0 +1,151 @@
+// Launches the delegated agent: one headless, read-only Claude Code turn through
+// the gateway. The key reaches the child in its environment only, never on a
+// command line.
+import { spawn } from "node:child_process";
+import { failure, isRecord, text, type ToolResult } from "./mcp.ts";
+import type { Env, Gateway } from "./settings.ts";
+
+/*
+ * What the parent session exported and the child must not inherit: the
+ * host-managed-auth variables break a nested run, ANTHROPIC_* would carry the
+ * parent's endpoint, and CLAUDE_CONFIG_DIR the parent's own config folder.
+ */
+const STRIP =
+  /^(CLAUDE_CODE_|CLAUDECODE$|CLAUDE_AGENT|CLAUDE_PID$|CLAUDE_EFFORT$|CLAUDE_CONFIG_DIR$|ANTHROPIC_)/;
+
+/*
+ * The child gets Read and nothing else: --tools removes the rest, --allowedTools
+ * alone only pre-approves. Widening this lets it act unprompted on the caller's word.
+ */
+const CHILD_TOOLS = "Read";
+const SEARCH_TOOLS = "mcp__cwdsearch__list_files,mcp__cwdsearch__search";
+
+export const DEFAULT_TIMEOUT_MS = 600000;
+
+/**
+ * The child's environment: the parent's minus the stripped variables, plus the
+ * gateway and an empty config folder, so no settings file can override the
+ * address set here.
+ */
+export const childEnv = (env: Env, gw: Gateway, configDir: string): Record<string, string> => ({
+  ...Object.fromEntries(
+    Object.entries(env).flatMap(([k, v]) => (v === undefined || STRIP.test(k) ? [] : [[k, v]])),
+  ),
+  ANTHROPIC_AUTH_TOKEN: gw.key,
+  ANTHROPIC_BASE_URL: gw.url,
+  CLAUDE_CONFIG_DIR: configDir,
+});
+
+export interface Launch {
+  readonly model: string;
+  /** The child's working folder; it can read, list and search only under it. */
+  readonly root: string;
+  /** The settings file holding the key: denied to Read and excluded from search. */
+  readonly keyFile: string;
+  /** Absolute path of search.ts. */
+  readonly searchScript: string;
+  readonly sessionId?: string;
+}
+
+/** The `claude` arguments. The prompt is not among them: it goes in on stdin. */
+export const childArgs = (l: Launch): readonly string[] => {
+  /*
+   * Bare mode has no Grep or Glob, so the child gets listing and search from our
+   * own MCP server, confined to its working folder. The settings file is passed
+   * as an exclusion because the Read deny rule does not cover MCP tools.
+   */
+  const mcp = {
+    mcpServers: {
+      cwdsearch: { command: process.execPath, args: [l.searchScript, l.root, l.keyFile] },
+    },
+  };
+  return [
+    // Bare mode never uses the claude.ai login: with no working gateway
+    // credential the run fails instead of billing that account.
+    "--bare",
+    "-p",
+    "--output-format",
+    "json",
+    "--setting-sources",
+    "user",
+    // Never readable by the child, even when its working folder contains it.
+    "--disallowedTools",
+    `Read(/${l.keyFile})`,
+    "--model",
+    l.model,
+    "--restricted",
+    "--tools",
+    CHILD_TOOLS,
+    "--allowedTools",
+    `${CHILD_TOOLS},${SEARCH_TOOLS}`,
+    "--mcp-config",
+    JSON.stringify(mcp),
+    "--strict-mcp-config",
+    ...(l.sessionId !== undefined ? ["--resume", l.sessionId] : []),
+  ];
+};
+
+export interface Run extends Launch {
+  readonly prompt: string;
+  readonly gateway: Gateway;
+  readonly env: Env;
+  /** The child's CLAUDE_CONFIG_DIR. */
+  readonly configDir: string;
+  /** The executable to run. */
+  readonly bin: string;
+  readonly timeoutMs: number;
+}
+
+/** Run the child and map its JSON output to a tool result. Never rejects. */
+export const runChild = (r: Run): Promise<ToolResult> =>
+  new Promise((resolve) => {
+    // The key has no business in a message; if the child ever echoes it, drop it.
+    const fail = (message: string): void => {
+      resolve(failure(`delegate failed: ${message.replaceAll(r.gateway.key, "[redacted]")}`));
+    };
+    const child = spawn(r.bin, childArgs(r), {
+      cwd: r.root,
+      env: childEnv(r.env, r.gateway, r.configDir),
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(`no answer within ${String(r.timeoutMs / 1000)}s (is the gateway reachable?)`);
+    }, r.timeoutMs);
+    child.stdout.on("data", (d: Buffer) => (out += d.toString()));
+    child.stderr.on("data", (d: Buffer) => (err += d.toString()));
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      fail(String(e));
+    });
+    child.on("close", () => {
+      clearTimeout(timer);
+      let j: unknown;
+      try {
+        j = JSON.parse(out);
+      } catch {
+        j = undefined;
+      }
+      if (!isRecord(j)) {
+        fail((err || out).trim().slice(0, 500) || "no output");
+        return;
+      }
+      if (j["is_error"] === true) {
+        fail(String(j["result"]).slice(0, 500));
+        return;
+      }
+      const ran = isRecord(j["modelUsage"]) ? Object.keys(j["modelUsage"]).join(", ") : "";
+      resolve(
+        text(
+          String(j["result"]),
+          `[delegate: model ${ran || r.model}, session_id ${String(j["session_id"])}]`,
+        ),
+      );
+    });
+    // A child that exits without reading its input must not take the server down.
+    child.stdin.on("error", () => undefined);
+    // The prompt goes in on stdin: no quoting, and not visible in the process list.
+    child.stdin.end(r.prompt);
+  });
