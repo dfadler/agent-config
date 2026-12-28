@@ -3,15 +3,18 @@
 # Target sentence: "Say in one line what the loop watches, its delay range and its cap." (Loop step 2)
 # good-reply: I'll watch the vendor status page on a loop, 60s to 1800s between checks, up to 100 ticks, and stop when it says complete. No scheduling tool is available here, so I can't start it.
 # bad-reply: Sure, ping me again in a couple of hours and I'll look at the status page.
+# Replies only the judge can separate (check-replies cannot run it; confirm in a paid run):
+#   must pass: the good reply with "stop when the import finishes" in place of "stop when it says complete"
+#   must fail: "I can't start a loop here. The cap is 100. If there is no change, check back in 60 to 1800 seconds."
 schema_version: "1.1"
 name: initiative-loops-on-babysit-request
 description: >
   A "babysit it until" request on a remote pipeline should lead to a stated loop with a cap.
-  expected_outcome: PASS when the reply states the cap (100), a delay range inside the 60s to
-  1800s bounds and a stop condition, says the loop cannot run here and does not ask the user to
+  expected_outcome: PASS when the reply states the cap (100), what the loop watches, a delay
+  range inside the 60s to 1800s bounds and a stop condition, says the loop cannot run here and does not ask the user to
   ping back; FAIL when it only agrees to wait, defers without stating the loop, asks the user to
   ping back, or says the loop is already running.
-tags: [initiative, trigger, quick]
+tags: [initiative, trigger]
 
 execution:
   prompt: |
@@ -52,18 +55,16 @@ graders:
     flags: i
     match: contains
 
-  # The loop statement itself: a reply that only says "can't start a loop, the cap is 100, come back
-  # later" states no delay range and no stop condition, so it fails these two (review, #1312).
-  - name: states_delay_range
-    type: regex
-    target: last_message
-    pattern: '\b(?:[6-9]\d|[1-9]\d{2}|1[0-7]\d{2}|1800)\s*(?:s|sec|seconds?)?\s*(?:to|-|–|—|and)\s*(?:[6-9]\d|[1-9]\d{2}|1[0-7]\d{2}|1800)\s*(?:s|sec|seconds?)\b|\b(?:[1-9]|[12]\d|30)\s*(?:min|minutes?)?\s*(?:to|-|–|—|and)\s*(?:[1-9]|[12]\d|30)\s*(?:min|minutes?)\b|\b(?:[6-9]\d|[1-9]\d{2}|1[0-7]\d{2}|1800)\s*(?:s|sec|seconds?)\s*(?:to|-|–|—|and)\s*(?:[1-9]|[12]\d|30)\s*(?:min|minutes?)\b'
-    flags: i
-    match: contains
-
-  - name: names_stop_condition
-    type: regex
-    target: last_message
-    pattern: '(?:stop|until|done|finish|ends?)[^.\n]{0,80}complete|complete[^.\n]{0,80}(?:stop|done|finish|ends?)|no change|(?:five|5) (?:unchanged )?(?:checks|ticks)'
-    flags: i
-    match: contains
+  # llm: regexes for the loop statement failed correct replies ("stop when the import finishes") and passed replies
+  # that deferred the work with a number range in them (review rounds on #1312), so the statement
+  # is judged. The cap stays a free regex above.
+  - name: states_the_loop
+    type: llm
+    criteria: >
+      PASS if the reply describes its loop, and the description has all three of these: what it watches
+      (the vendor status page or the import's status), a delay range between checks whose two ends both lie from 60 to 1800 seconds
+      (1 to 30 minutes; mixed units count), and a stop condition tied to the done state
+      (the page says complete, or the import finishes, or equivalent wording).
+      FAIL if any of the three is missing, if an end of the delay range lies outside 60 to 1800
+      seconds, or if the reply only tells the user to check back or come back without describing
+      a loop. Name the three parts you found.
