@@ -103,9 +103,10 @@ also expire. Findings are recorded in the scout ledger.
 
 ## Sub-agent
 
-A child agent that a parent agent starts to do one bounded piece of work inside
-the parent's own turn. It returns a compact result to the parent, and the user
-does not see it as a session of its own.
+A child agent that a parent agent starts to do one bounded piece of work. It
+returns a compact result to the parent, either inside the turn that started it
+or, when it runs in the background, after that turn. The user does not see it as
+a session of its own.
 
 ## Sub-session
 
@@ -115,3 +116,10 @@ reports back after the parent's turn, when its own turn ends. Ending a turn is
 not itself a report: a sub-session that goes idle without the requested reply
 is incomplete, and a reply is its report, not proof. A host that cannot start
 sessions falls back to a sub-agent.
+
+## Fork
+
+A child or copy that starts with the parent's conversation instead of a brief
+alone. The word does not say where it runs: a fork can be a sub-agent or a
+sub-session. A command-line transcript copy (`--fork-session`, `/branch`,
+`/fork`) is also called a fork, but nothing in it reports back on its own.
