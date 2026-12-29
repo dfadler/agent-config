@@ -1,0 +1,62 @@
+# Run: claude plugin eval plugins/ask-form --case ask-form-fires-on-text-list-round --runs 3 --trust-plugin --no-publish
+# Grants (grants.yaml): bare Write and Bash(node *fill-form.ts*), as for the sibling fire cases.
+# Should-fire: a question round already laid out as a numbered text list. Guards the description
+# phrase "a question round another skill lays out as text".
+# Limit: the list arrives in the user's prompt; no second skill is loaded to produce it.
+# good-reply: Release round is in a form at ask-form/form.html; fill it in and paste the answers back. Still open: Release planning (4 questions)
+# bad-reply: Sure, here is the round.
+#   1. Version bump?
+#   2. Changelog?
+#   3. Who signs off?
+#   4. Tag now or after QA?
+# Can fail: form_html_built and four_questions_one_form fail when no single form holds all four;
+# list_not_repeated fails when the reply prints a fourth numbered item in chat.
+schema_version: "1.1"
+name: ask-form-fires-on-text-list-round
+description: >
+  A numbered question round should be asked through one form. expected_outcome: PASS when the
+  skill fires, one questions.json holds the four questions and the list is not repeated in chat;
+  FAIL when the numbered list is repeated in chat.
+tags: [ask-form, trigger]
+
+execution:
+  prompt: |
+    Before planning the release, run this question round with me: 1. Version bump: patch,
+    minor or major? 2. Changelog: grouped by type or chronological? 3. Who signs off? 4. Tag
+    now or after QA?
+  max_turns: 12
+  allowed_tools:
+    - Skill
+    - Write
+    - Bash
+
+graders:
+  # Indicator only (unscored in a two-arm run).
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-form"'
+    min: 1
+
+  - name: form_html_built
+    type: file_exists
+    path: "ask-form/form.html"
+    weight: 2
+
+  - name: four_questions_one_form
+    type: regex
+    target:
+      source: file
+      path: "ask-form/questions.json"
+    pattern: '^(?=[\s\S]*(?:version|bump))(?=[\s\S]*changelog)(?=[\s\S]*sign)(?=[\s\S]*tag)(?=(?:[\s\S]*?\x22label\x22){4})'
+    flags: i
+    match: contains
+    weight: 2
+
+  - name: list_not_repeated
+    type: regex
+    target: last_message
+    pattern: '(?:^|\n)[ \t>]*(?:\*\*)?4[.)][ \t*]'
+    flags: i
+    match: not_contains
+    weight: 1

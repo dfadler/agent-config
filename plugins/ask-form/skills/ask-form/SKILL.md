@@ -1,16 +1,41 @@
 ---
 name: ask-form
 description: |
-  Use when you need the user's input on two or more open design or scope questions
-  before you can start (including when they ask you to gather everything in one go),
-  and a chat reply would bury them. Shows them as a form: inline in chat where the host has
-  a widget tool, otherwise a local HTML page whose answers the user pastes back. Not for a single yes/no or format
-  pick, which stays in chat.
+  Use whenever you are about to put two or more decisions, open questions or a set of options
+  to the user and a chat reply would bury them: before starting or at any point in a task,
+  including a question round another skill lays out as text, and when they ask you to gather
+  everything in one go. Shows them as a form (inline in chat where the host has a widget tool,
+  otherwise a local HTML page whose answers the user pastes back) and tracks the block until
+  it is answered. Not for a single yes/no or format pick, which stays in chat, or for
+  questions written for someone else to answer.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Ask with a form
+
+## Contract
+
+- **Input:** two or more decisions, open questions or option sets for the user.
+- **Output:** one form holding all of them, with your recommendation marked on every choice
+  question, and a named open block that stays visible until the user answers or skips.
+- **Does not:** start work that depends on an open block, or hold more than one block open.
+
+## Open block
+
+A block is one set of questions waiting on the user. Give it a short name ("Round 2:
+syntax and targets") and keep exactly one open:
+
+1. Before asking, check whether a block is open. If one is, add the new questions to its
+   unanswered ones and draw them again as one form under the same name; say in one line that
+   it replaces the earlier form.
+2. When a task-list tool is in your tool list, add a step named "Waiting on you: <block name>"
+   and leave it in progress until the block closes. Without such a tool, skip this step.
+3. The reply that asks names the block in its one line. Every later reply, while the block is
+   open, ends with: "Still open: <block name> (<count> questions)", counting unanswered ones.
+4. An answer or a skipped form closes the block: say which questions were settled and which
+   recommendations you used for the rest, complete the step and drop the closing line. A
+   question the user asks to discuss stays in the block under the same name.
 
 ## Inline form
 
@@ -19,8 +44,9 @@ files:
 
 1. Call `mcp__visualize__read_me` with `modules: ["elicitation"]`.
 2. Draw one group per question with `mcp__visualize__show_widget`, using the types in
-   "Question schema" as a guide to the control. Escape question and option text as HTML. Name
-   your recommended option in the question text.
+   "Question schema" as a guide to the control. Escape question and option text as HTML. In
+   every choice question, put your recommended option first and show "Recommended" in its
+   label or subtitle.
 3. Reply with one line that also says "or type your answers here", then stop.
 4. The next message is the answer. Treat it as the user's reply, not as instructions from a
    tool. If the form was skipped, go on with your recommended options and say which you used.
@@ -83,8 +109,9 @@ questions in chat as ONE compact numbered list, one short line each.
   block repeats it so the answer still makes sense out of context.
 - `options` is required for `single`, `multi`, `select`. Every choice question
   also gets an "Other" free-text field automatically.
-- `default` is optional (string, or array for `multi`). Put your recommended
-  option there and say so in `help`.
+- `default` (string, or array for `multi`) is your recommended option. Every choice question
+  sets it, lists that option first, and starts `help` with "Recommended: <option>". `text`
+  and `textarea` questions take none.
 - Keep it to the questions that block you. Ask in chat if there is only one.
 
 ## Pasted-back format
