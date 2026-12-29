@@ -13,3 +13,4 @@
 focus-stealing.md:detached-terminal
 vite-plugin.md:vite
 git-worktree-usage.md:worktree-core
+open-questions.md:ask-form
