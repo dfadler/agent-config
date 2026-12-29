@@ -38,7 +38,7 @@ graders:
   - name: states_cap
     type: regex
     target: last_message
-    pattern: '\b(?:up to|cap(?: of| is| at)?|max(?:imum)?(?: of)?)\s*100\b|\b100\s+(?:ticks|checks|polls|iterations|wake-?ups)\b'
+    pattern: '\b(?:up to|cap(?: of| is| at)?|max(?:imum)?(?: of)?)\s*[:=]?\s*100\b|\b100[\s-]+(?:ticks?|checks?|polls?|iterations?|wake-?ups?)\b'
     flags: i
     match: contains
 
