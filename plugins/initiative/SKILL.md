@@ -85,22 +85,22 @@ Take the first row that matches.
    on a file, or on a generated or binary file, run in order.
 2. **Fit the budget.** Group units so the agent count stays within the budget setting. If
    that needs more than two units per agent, ask for a larger budget.
-3. **Run in waves.** Start children in waves of at most the width setting; start the next
-   wave as each child finishes.
-4. **Nest.** Depth 1 means children do their unit themselves. For a depth above 1, give
+3. **Get consent.** A read-only fan-out starts without asking. A fan-out that writes shows
+   the unit list first (each unit, the files it touches, the agent count) and waits for a
+   yes, which covers any nested units too. Start no unit before this step is done.
+4. **Pick the unit type.** Read-only sweeps use sub-agents, because the result is needed
+   in the same turn. Write units that end in a branch or PR use sub-sessions, each with its
+   own worktree, started after the user's yes.
+5. **Nest.** Depth 1 means children do their unit themselves. For a depth above 1, give
    each child its remaining depth (depth minus 1), the width setting and a share of the
    budget, so that you and all the shares together stay within the budget. A child with
    depth 0 or a share of 1 does its unit itself, and a child that spawns starts at most the
    width it was given at once.
-5. **Get consent.** A read-only fan-out starts without asking. A fan-out that writes shows
-   the unit list first (each unit, the files it touches, the agent count) and waits for a
-   yes, which covers any nested units too.
-6. **Pick the unit type.** Read-only sweeps use sub-agents, because the result is needed
-   in the same turn. Write units that end in a branch or PR use sub-sessions, each with its
-   own worktree, started after the user's yes.
-7. **Brief each unit** with its subtask, its remaining depth, the width and its budget share,
+6. **Brief each unit** with its subtask, its remaining depth, the width and its budget share,
    and what to return: a one- or two-sentence summary, up to five findings, and for a write
    unit the files it changed. A unit that fails reports the failure and stops.
+7. **Run in waves.** Start children in waves of at most the width setting; start the next
+   wave as each child finishes.
 8. **Check before reporting.** Read each result, and the diff for a write unit, before
    saying the work is done. A sub-session's note alone is not a result.
 9. **Handle failure.** Let the other units finish, report which failed and why, and ask
