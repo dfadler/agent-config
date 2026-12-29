@@ -213,8 +213,8 @@ value, because CI logs are public too.
 Write examples with reserved values, which pass: `example.com`, `host.tail0000.ts.net`,
 `/Users/you`, `/home/runner`, `<token>`. For a real false positive (a scanner's own test
 fixture, say), add a `<rule> <path>` line to `.secret-scan-allow` with a comment saying why; the
-path is exact and `*` allows every rule in that file. A comment starts at a `#` that begins the
-line or follows a space. A real secret is not a false positive:
+path is exact and `*` allows every rule in that file. A comment is a whole line that starts
+with `#`; a `#` after a rule and path is part of the path. A real secret is not a false positive:
 rotate it, since the commit stays readable after the line is removed.
 
 It exits 1 when it finds something, and 2 when a file or git could not be read, because the scan

@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { expect, it } from "vitest";
 import { addedBlocks, addedLines, findSecrets, gitText, main, parseAllow } from "./check-secrets.ts";
 
@@ -67,14 +68,18 @@ it("reports the 1-based line and never the value", () => {
 });
 
 it("parses allow lines, dropping comments and blanks", () => {
-  expect([...parseAllow("# why\n\nemail  a/b.ts # note\n* c.ts\n")]).toEqual(["email a/b.ts", "* c.ts"]);
+  expect([...parseAllow("# why\n\n  # indented\nemail  a/b.ts\n* c.ts\n")]).toEqual(["email a/b.ts", "* c.ts"]);
 });
 
 it("keeps a # that is part of an allowlisted path", () => {
-  expect([...parseAllow("private-host config#example\n* a#b.md # why\n")]).toEqual([
+  // A comment is a whole line, so no path can be cut short by one.
+  expect([...parseAllow("private-host config#example\nprivate-host config #example\n* a # b.md\n")]).toEqual([
     "private-host config#example",
-    "* a#b.md",
+    "private-host config #example",
+    "* a # b.md",
   ]);
+  const spaced = { "config #example": "ok\n", config: "ssh a.tail1a2b3c.ts.net\n" };
+  expect(run({ ...spaced, ".secret-scan-allow": "private-host config #example\n" }).code).toBe(1);
   const files = { "config#example": "ok\n", config: "ssh a.tail1a2b3c.ts.net\n" };
   const r = run({ ...files, ".secret-scan-allow": "private-host config#example\n" });
   expect(r.code).toBe(1);
@@ -170,8 +175,18 @@ it("decodes the paths git quotes or tab-terminates, so the allowlist matches the
     "+++ \"b/q\\\"t\\\\n.txt\"",
     "@@ -0,0 +1 @@",
     "+fine",
+    // With core.quotePath=false git leaves non-ASCII as it is inside the quotes.
+    "diff --git \"a/e\\tmoji-😀.txt\" \"b/e\\tmoji-😀.txt\"",
+    "+++ \"b/e\\tmoji-😀.txt\"",
+    "@@ -0,0 +1 @@",
+    "+fine",
   ].join("\n");
-  expect(addedLines(log).map((a) => a.file)).toEqual(["fixtures/café.txt", "with space.txt", 'q"t\\n.txt']);
+  expect(addedLines(log).map((a) => a.file)).toEqual([
+    "fixtures/café.txt",
+    "with space.txt",
+    'q"t\\n.txt',
+    "e\tmoji-😀.txt",
+  ]);
   const allow = "private-host fixtures/café.txt\nprivate-host with space.txt\n";
   expect(run({ "a.md": "ok\n", ".secret-scan-allow": allow }, ["--commits", "a..b"], log).code).toBe(0);
   expect(run({ "a.md": "ok\n" }, ["--commits", "a..b"], log).code).toBe(1);
@@ -242,6 +257,13 @@ it("a failed git call throws a fixed message and carries none of git's output", 
   for (const key of ["cause", "stdout", "stderr", "output"]) expect(thrown).not.toHaveProperty(key);
   expect(thrown instanceof Error ? String(thrown.stack) : "").not.toContain("ghp_");
   expect(gitText(["x"], () => "ok")).toBe("ok");
+});
+
+it("a real failing git prints nothing of its own: stderr is not passed through", () => {
+  const script = `import("${new URL("./check-secrets.ts", import.meta.url).href}").then((m) => { try { m.gitText(["log", "no-such-rev-zz..nor-this"]); } catch (e) { console.log(e.message); } });`;
+  const child = spawnSync(process.execPath, ["-e", script], { encoding: "utf8" });
+  expect(child.stdout.trim()).toBe("git log failed");
+  expect(child.stderr).toBe("");
 });
 
 it("exits 2 with a value-free line when git fails during --commits", () => {

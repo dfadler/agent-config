@@ -113,15 +113,15 @@ export const findSecrets = (text: string): Hit[] => {
 
 /**
  * `<rule> <path>` lines; `*` allows every rule in that file. Returns "rule path" keys.
- * A comment starts at a `#` that begins the line or follows a space, so a `#` inside a path
- * stays part of the path.
+ * A comment is a whole line that starts with `#`. There are no trailing comments: a path may
+ * hold a `#`, with or without a space before it, and no delimiter could tell that from a note.
  */
 export const parseAllow = (text: string): ReadonlySet<string> =>
   new Set(
     text
       .split("\n")
-      .map((l) => l.replace(/(?:^|\s)#.*$/, "").trim())
-      .filter((l) => l !== "")
+      .map((l) => l.trim())
+      .filter((l) => l !== "" && !l.startsWith("#"))
       .map((l) => l.replace(/\s+/, " ")),
   );
 
@@ -140,20 +140,22 @@ const patchPath = (raw: string): string => {
   if (path.startsWith('"') && path.endsWith('"') && path.length >= 2) {
     const named: Readonly<Record<string, number>> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
     const bytes: number[] = [];
-    const body = path.slice(1, -1);
+    // By code point, not UTF-16 unit: half of a surrogate pair does not encode. The bytes are
+    // joined again below, so splitting a multi-code-point emoji here loses nothing.
+    const body = Array.from(path.slice(1, -1));
     for (let i = 0; i < body.length; i++) {
-      const ch = body.charAt(i);
+      const ch = body[i] ?? "";
       if (ch !== "\\") {
         bytes.push(...Buffer.from(ch));
         continue;
       }
-      const octal = /^[0-7]{3}/.exec(body.slice(i + 1));
-      const next = body.charAt(i + 1);
+      const octal = /^[0-7]{3}/.exec(body.slice(i + 1, i + 4).join(""));
+      const next = body[i + 1] ?? "";
       if (octal) {
         bytes.push(Number.parseInt(octal[0], 8));
         i += 3;
       } else {
-        bytes.push(named[next] ?? next.charCodeAt(0));
+        bytes.push(...(next in named ? [named[next] ?? 0] : Buffer.from(next)));
         i += 1;
       }
     }
@@ -222,8 +224,9 @@ git that could not be read (the scan is then incomplete).
 /** A failure whose message is safe to print: it never holds file or patch content. */
 class ScanError extends Error {}
 
+// Git's own stderr is not passed through either: it would reach the public log unfiltered.
 const execGit = (args: readonly string[]): string =>
-  execFileSync("git", [...args], { encoding: "utf8", maxBuffer: 1 << 30 });
+  execFileSync("git", [...args], { encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"] });
 
 /**
  * Git's output for `args`. When git fails, Node's error carries whatever git had already
