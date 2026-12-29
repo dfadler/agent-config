@@ -205,3 +205,19 @@ assert hooks[1]['command'] == 'foreign', hooks
   run_doctor --fix
   assert_output_contains "no shell-form hook entries"
 }
+
+@test "CLAUDE_CONFIG_DIR: --fix repairs that dir's settings and leaves HOME/.claude alone" {
+  export CLAUDE_CONFIG_DIR="$SANDBOX/other-config"
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  sed "s|$HOME/.claude|$CLAUDE_CONFIG_DIR|g" "$HOME/.claude/settings.json" >"$CLAUDE_CONFIG_DIR/settings.json"
+  printf '{"hooks": {}}\n' >"$HOME/.claude/settings.json"
+  home_before="$(cat "$HOME/.claude/settings.json")"
+  run_doctor --fix
+  assert_success
+  assert_output_contains "Removing dangling Stop hook"
+  [ -n "$(ls "$CLAUDE_CONFIG_DIR"/settings.json.bak-* 2>/dev/null)" ]
+  ! grep -q memory-hygiene-stop-hook "$CLAUDE_CONFIG_DIR/settings.json"
+  grep -q /opt/other-tool "$CLAUDE_CONFIG_DIR/settings.json"
+  [ "$(cat "$HOME/.claude/settings.json")" = "$home_before" ]
+  [ -z "$(ls "$HOME"/.claude/settings.json.bak-* 2>/dev/null)" ]
+}
