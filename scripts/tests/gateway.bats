@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# bin/claude-eval, shell/gateway.zsh and `setup.sh --gateway`. `security` and
+# bin/claude-eval, shell/gateway.zsh and `setup.sh --include=gateway`. `security` and
 # `claude` are stubbed, so the real Keychain and gateway are never touched.
 
 load helpers
@@ -77,29 +77,44 @@ clean() { env -i HOME="$HOME" PATH="$PATH" "$@"; }
   [[ "$output" == *"after=unset"* ]]
 }
 
-@test "setup without --gateway does not install claude-eval" {
+@test "a bare setup does not install claude-eval" {
   run "$REPO_ROOT/setup.sh" --no-companions
   [ "$status" -eq 0 ]
   [ ! -e "$HOME/.local/bin/claude-eval" ]
 }
 
-@test "setup --gateway links a working claude-eval, is idempotent and never reads the token" {
-  run "$REPO_ROOT/setup.sh" --no-companions --gateway
+@test "--include=gateway links a working claude-eval, never prints the token, and is remembered" {
+  run "$REPO_ROOT/setup.sh" --no-companions --include=gateway
   [ "$status" -eq 0 ]
   [ "$(readlink "$HOME/.local/bin/claude-eval")" = "$REPO_ROOT/bin/claude-eval" ]
   [[ "$output" == *"source $REPO_ROOT/shell/gateway.zsh"* ]]
   [[ "$output" != *"stub-token"* ]]
-  run "$REPO_ROOT/setup.sh" --no-companions --gateway
-  [ "$status" -eq 0 ]
-  [[ "$output" != *"Linked $HOME/.local/bin"* ]]
   run clean "$HOME/.local/bin/claude-eval" claude
   [[ "$output" == *"ANTHROPIC_AUTH_TOKEN=stub-token"* ]]
+  rm "$HOME/.local/bin/claude-eval"
+  run "$REPO_ROOT/setup.sh" --no-companions
+  [ "$status" -eq 0 ]
+  [ -L "$HOME/.local/bin/claude-eval" ]
 }
 
-@test "setup --gateway leaves an existing claude-eval file alone" {
+@test "--skip=gateway removes the link and keeps it off" {
+  "$REPO_ROOT/setup.sh" --no-companions --include=gateway
+  run "$REPO_ROOT/setup.sh" --no-companions --skip=gateway
+  [ "$status" -eq 0 ]
+  [ ! -e "$HOME/.local/bin/claude-eval" ]
+  run "$REPO_ROOT/setup.sh" --no-companions
+  [ ! -e "$HOME/.local/bin/claude-eval" ]
+}
+
+@test "--list-features shows gateway as opt-in" {
+  run "$REPO_ROOT/setup.sh" --list-features
+  [[ "$output" == *"gateway  off (opt-in; --include=gateway)"* ]]
+}
+
+@test "--include=gateway leaves an existing claude-eval file alone" {
   mkdir -p "$HOME/.local/bin"
   echo mine >"$HOME/.local/bin/claude-eval"
-  run "$REPO_ROOT/setup.sh" --no-companions --gateway
+  run "$REPO_ROOT/setup.sh" --no-companions --include=gateway
   [ "$status" -eq 0 ]
   [ "$(cat "$HOME/.local/bin/claude-eval")" = mine ]
 }

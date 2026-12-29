@@ -31,7 +31,7 @@ export const MANAGED_END = "# >>> agent-config managed end <<<";
 // The value setup.sh gives core.hooksPath; teardown unsets it only when it matches.
 const HOOKS_PATH = "scripts/hooks";
 
-export const USAGE = `Usage: ./teardown.sh [--commands] [--plugins] [--claude-md] [--git-hooks] [--gateway]
+export const USAGE = `Usage: ./teardown.sh [--commands] [--plugins] [--claude-md] [--git-hooks]
 
 Removes this repo's symlinks from ~/.claude and restores ~/.claude/CLAUDE.md
 from ~/.claude/CLAUDE.personal.md (the inverse of setup.sh). With no flags,
@@ -39,10 +39,10 @@ does the full teardown. Pass one or more flags to remove only that part;
 flags are combinable.
 
   --commands    Only unlink ~/.claude/commands/* entries pointing into this repo.
-  --plugins     Only unlink ~/.claude/skills/* entries pointing into this repo's plugins/.
+  --plugins     Only unlink ~/.claude/skills/* entries pointing into this repo's plugins/,
+                and the gateway wrapper (~/.local/bin/claude-eval).
   --claude-md   Only restore ~/.claude/CLAUDE.md / CLAUDE.personal.md.
   --git-hooks   Only unset this checkout's git core.hooksPath, and only if it is scripts/hooks.
-  --gateway     Only unlink ~/.local/bin/claude-eval, if it points into this repo.
   -h, --help    Show this message and exit.
 `;
 
@@ -248,24 +248,22 @@ export interface Options {
   readonly plugins: boolean;
   readonly claudeMd: boolean;
   readonly gitHooks: boolean;
-  readonly gateway: boolean;
 }
 
 /** `Options`, or the offending argument. No flags selects everything. */
 export const parseArgs = (argv: readonly string[]): Options | { readonly bad: string } | "help" => {
-  let o = { commands: false, plugins: false, claudeMd: false, gitHooks: false, gateway: false };
+  let o = { commands: false, plugins: false, claudeMd: false, gitHooks: false };
   for (const a of argv) {
     if (a === "-h" || a === "--help") return "help";
     else if (a === "--commands") o = { ...o, commands: true };
     else if (a === "--plugins") o = { ...o, plugins: true };
     else if (a === "--claude-md") o = { ...o, claudeMd: true };
     else if (a === "--git-hooks") o = { ...o, gitHooks: true };
-    else if (a === "--gateway") o = { ...o, gateway: true };
     else return { bad: a };
   }
-  return Object.values(o).includes(true)
+  return o.commands || o.plugins || o.claudeMd || o.gitHooks
     ? o
-    : { commands: true, plugins: true, claudeMd: true, gitHooks: true, gateway: true };
+    : { commands: true, plugins: true, claudeMd: true, gitHooks: true };
 };
 
 /** Delete the opt-in plugins list setup.sh saved (--include=<opt-in plugin>). */
@@ -291,12 +289,10 @@ export const teardown = (
   const rc = opts.plugins
     ? (unlinkDirContents(join(home, ".claude", "skills"), join(repoRoot, "plugins"), log),
       removeSavedOptInPlugins(home, log),
+      unlinkIfOwned(join(home, ".local", "bin", "claude-eval"), join(repoRoot, "bin", "claude-eval"), log),
       deregisterPluginHooks(home, repoRoot, log))
     : EXIT_OK;
   if (opts.gitHooks) unsetHooksPath(repoRoot, log);
-  if (opts.gateway) {
-    unlinkIfOwned(join(home, ".local", "bin", "claude-eval"), join(repoRoot, "bin", "claude-eval"), log);
-  }
   log("Done.");
   return rc;
 };

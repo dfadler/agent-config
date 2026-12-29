@@ -140,7 +140,8 @@ default convention it drops it for that run only). `teardown.sh` deletes the fil
 that also names other plugins enables only what it names), and the choice is saved in
 `~/.claude/agent-config.plugins` and reapplied by bare `./setup.sh` and `./upgrade.sh`.
 `--skip=read-guard` removes one. `teardown.sh --plugins` deletes the file. The list lives
-in `OPT_IN_PLUGINS` in `setup.sh`.
+in `OPT_IN_PLUGINS` in `setup.sh`. `gateway` is selected the same way but is not a plugin:
+see [Personal gateway wrapper](#personal-gateway-wrapper-opt-in).
 
 **Standing overrides.** To keep a choice without retyping flags, create
 `~/.claude/agent-config.json` (optional; with no file, nothing changes and Node is not
@@ -237,13 +238,14 @@ or remove it any time from `~/.claude/settings.json`'s `permissions.allow` array
 ## Personal gateway wrapper (opt-in)
 
 ```bash
-~/Development/agent-config/setup.sh --gateway
+~/Development/agent-config/setup.sh --include=gateway
 ```
 
 Links `bin/claude-eval` to `~/.local/bin/claude-eval` (which must be on `PATH`) and
 prints the three steps it leaves to you. It needs zsh and macOS `security`. An existing
 `~/.local/bin/claude-eval` that is a real file is reported and left alone; move it aside
 and re-run.
+The choice is remembered like other opt-in features; `--skip=gateway` removes the link.
 
 1. In `~/.zshrc`: `source ~/Development/agent-config/shell/gateway.zsh`, replacing any
    hand-written `claude-personal` / `claude-eval` functions.
@@ -273,7 +275,7 @@ created in `~/.claude` and restores `~/.claude/CLAUDE.md` from
 empty (the placeholder setup.sh created when there was nothing to migrate), it is
 removed and `CLAUDE.md` is left absent.
 
-`--gateway` unlinks `~/.local/bin/claude-eval`; the URL file, the Keychain item and your
+A full run or `--plugins` also unlinks `~/.local/bin/claude-eval`; the URL file, the Keychain item and your
 `~/.zshrc` line are yours to remove.
 
 It also unsets this checkout's `core.hooksPath` when it is still exactly `scripts/hooks`

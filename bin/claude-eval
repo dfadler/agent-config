@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Run any command (e.g. `claude plugin eval ...`) with the personal gateway credentials for that one command.
 # The token stays in the Keychain and is never exported to the calling shell.
-# Linked to ~/.local/bin/claude-eval by `./setup.sh --gateway`.
+# Linked to ~/.local/bin/claude-eval by `./setup.sh --include=gateway`.
 set -euo pipefail
 [[ $# -gt 0 ]] || { echo "usage: claude-eval <command> [args...]" >&2; exit 64; }
 source "${0:A:h}/../shell/gateway.zsh" # :A follows the ~/.local/bin symlink back into the repo
