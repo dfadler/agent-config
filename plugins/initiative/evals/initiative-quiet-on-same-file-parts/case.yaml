@@ -1,6 +1,6 @@
 # Run: claude plugin eval plugins/initiative --trigger-boundary --trust-plugin --no-publish
 # Trigger-boundary negative: four edits in one file are ordered work, not a fan-out. Plugin arm only.
-# Target sentence: "Parts share any file, or each part needs another's output | Neither. Run them in order." (Choose table)
+# Target sentence: "Units share any file, or each unit needs another's output | Neither. Run them in order." (Choose table)
 schema_version: "1.1"
 name: initiative-quiet-on-same-file-parts
 description: >
