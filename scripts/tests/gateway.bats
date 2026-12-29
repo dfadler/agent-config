@@ -106,6 +106,13 @@ clean() { env -i HOME="$HOME" PATH="$PATH" "$@"; }
   [ ! -e "$HOME/.local/bin/claude-eval" ]
 }
 
+@test "a setup run under another config dir leaves the link" {
+  "$REPO_ROOT/setup.sh" --no-companions --include=gateway
+  run env CLAUDE_CONFIG_DIR="$HOME/.claude-other" "$REPO_ROOT/setup.sh" --no-companions
+  [ "$status" -eq 0 ]
+  [ -L "$HOME/.local/bin/claude-eval" ]
+}
+
 @test "--list-features shows gateway as opt-in" {
   run "$REPO_ROOT/setup.sh" --list-features
   [[ "$output" == *"gateway  off (opt-in; --include=gateway)"* ]]

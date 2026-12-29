@@ -551,13 +551,16 @@ plan_browser() {
 }
 
 # The claude-eval wrapper on PATH: the opt-in "gateway" feature. Linked when
-# selected; a link of ours is removed when it is not.
+# selected; removed only on an explicit --skip=gateway. The link is one per
+# machine but the choice is saved per config dir, so "not selected here" says
+# nothing about whether another config dir wants it.
 plan_gateway() {
   local src="$REPO_ROOT/bin/claude-eval" dest="$HOME/.local/bin/claude-eval"
   if ! is_skipped gateway; then
     plan_mkdir "$HOME/.local/bin"
     plan_link "$src" "$dest"
-  elif [[ -L "$dest" && "$(readlink "$dest")" == "$src" ]]; then
+  elif in_list gateway ${PLUG_SKIP[@]+"${PLUG_SKIP[@]}"} &&
+    [[ -L "$dest" && "$(readlink "$dest")" == "$src" ]]; then
     printf 'unlink\topted-out\t%s\t%s\n' "$dest" "$src"
   fi
 }
