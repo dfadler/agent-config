@@ -94,28 +94,43 @@ export interface Run extends Launch {
   /** The executable to run. */
   readonly bin: string;
   readonly timeoutMs: number;
+  /** Aborting kills the child. */
+  readonly signal?: AbortSignal;
 }
 
 /** Run the child and map its JSON output to a tool result. Never rejects. */
 export const runChild = (r: Run): Promise<ToolResult> =>
   new Promise((resolve) => {
-    // The key has no business in a message; if the child ever echoes it, drop it.
+    // The key has no business in a result; if the child ever echoes it, drop it.
+    const redact = (s: string): string => s.replaceAll(r.gateway.key, "[redacted]");
+    // Redact before cutting: a cut through the key leaves a part no match finds.
     const fail = (message: string): void => {
-      resolve(failure(`delegate failed: ${message.replaceAll(r.gateway.key, "[redacted]")}`));
+      resolve(failure(`delegate failed: ${redact(message).slice(0, 500)}`));
     };
+    if (r.signal?.aborted === true) {
+      fail("cancelled");
+      return;
+    }
     const child = spawn(r.bin, childArgs(r), {
       cwd: r.root,
       env: childEnv(r.env, r.gateway, r.configDir),
       stdio: ["pipe", "pipe", "pipe"],
     });
+    const cancel = (): void => {
+      clearTimeout(timer);
+      child.kill("SIGKILL");
+      fail("cancelled");
+    };
+    r.signal?.addEventListener("abort", cancel, { once: true });
     let out = "";
     let err = "";
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       fail(`no answer within ${String(r.timeoutMs / 1000)}s (is the gateway reachable?)`);
     }, r.timeoutMs);
-    child.stdout.on("data", (d: Buffer) => (out += d.toString()));
-    child.stderr.on("data", (d: Buffer) => (err += d.toString()));
+    // Decode across chunks, so a character split between two is not corrupted.
+    child.stdout.setEncoding("utf8").on("data", (d: string) => (out += d));
+    child.stderr.setEncoding("utf8").on("data", (d: string) => (err += d));
     child.on("error", (e) => {
       clearTimeout(timer);
       fail(String(e));
@@ -129,18 +144,18 @@ export const runChild = (r: Run): Promise<ToolResult> =>
         j = undefined;
       }
       if (!isRecord(j)) {
-        fail((err || out).trim().slice(0, 500) || "no output");
+        fail((err || out).trim() || "no output");
         return;
       }
       if (j["is_error"] === true) {
-        fail(String(j["result"]).slice(0, 500));
+        fail(String(j["result"]));
         return;
       }
       const ran = isRecord(j["modelUsage"]) ? Object.keys(j["modelUsage"]).join(", ") : "";
       resolve(
         text(
-          String(j["result"]),
-          `[delegate: model ${ran || r.model}, session_id ${String(j["session_id"])}]`,
+          redact(String(j["result"])),
+          redact(`[delegate: model ${ran || r.model}, session_id ${String(j["session_id"])}]`),
         ),
       );
     });

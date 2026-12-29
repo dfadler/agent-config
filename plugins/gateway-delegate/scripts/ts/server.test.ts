@@ -37,6 +37,17 @@ process.stdin.on("data", (d) => (stdin += d)).on("end", () => {
   }));
   const say = (o) => console.log(JSON.stringify(o));
   if (STUB_MODE === "hang") return setInterval(() => {}, 1000);
+  if (STUB_MODE === "slow") return setTimeout(() => say({ result: "late", session_id: "s-1" }), 200);
+  if (STUB_MODE === "split") {
+    const bytes = Buffer.from(JSON.stringify({ result: "caf\u00e9", session_id: "s-1" }));
+    const cut = bytes.indexOf(0xc3) + 1;
+    process.stdout.write(bytes.subarray(0, cut));
+    return setTimeout(() => process.stdout.write(bytes.subarray(cut)), 100);
+  }
+  if (STUB_MODE === "echo-key") return say({ result: "key is " + ANTHROPIC_AUTH_TOKEN, session_id: "s-1" });
+  if (STUB_MODE === "long-error") {
+    return say({ is_error: true, result: "x".repeat(495) + ANTHROPIC_AUTH_TOKEN });
+  }
   if (STUB_MODE === "silent") return;
   if (STUB_MODE === "garbage") {
     process.stderr.write("boom, key was " + ANTHROPIC_AUTH_TOKEN);
@@ -270,7 +281,98 @@ describe("child output", () => {
   });
 });
 
+describe("child output and lifetime", () => {
+  it("keeps a character split between two chunks", async () => {
+    expect(texts(await delegate({ prompt: "hi" }, { STUB_MODE: "split" }))[0]).toBe("caf\u00e9");
+  });
+
+  it("removes the key from a successful answer", async () => {
+    const r = await delegate({ prompt: "hi" }, { STUB_MODE: "echo-key" });
+    expect(texts(r)[0]).toBe("key is [redacted]");
+  });
+
+  it("removes the key before cutting a long error, leaving no part of it", async () => {
+    const r = await delegate({ prompt: "hi" }, { STUB_MODE: "long-error" });
+    expect(texts(r)[0]).toBe(`delegate failed: ${"x".repeat(495)}[reda`);
+  });
+
+  it("does not let a huge DELEGATE_TIMEOUT_MS fire at once", async () => {
+    const r = await delegate({ prompt: "hi" }, { STUB_MODE: "slow", DELEGATE_TIMEOUT_MS: "1e12" });
+    expect(texts(r)[0]).toBe("late");
+  });
+
+  it("kills the child and sends no reply when the request is cancelled", async () => {
+    const server = delegateServer(
+      createDelegate({ env: { ...env, STUB_MODE: "hang" }, home, pluginRoot: PLUGIN_ROOT }),
+    );
+    const running = new Map<unknown, AbortController>();
+    const call = handle(
+      JSON.stringify({
+        id: 7,
+        method: "tools/call",
+        params: { name: "delegate", arguments: { prompt: "hi" } },
+      }),
+      server,
+      running,
+    );
+    await vi.waitFor(() => {
+      expect(existsSync(recordFile)).toBe(true);
+      record();
+    });
+    await handle(
+      '{"method":"notifications/cancelled","params":{"requestId":7}}',
+      server,
+      running,
+    );
+    expect(await call).toBeUndefined();
+    const { pid } = record();
+    await vi.waitFor(() => {
+      expect(() => process.kill(pid, 0)).toThrow();
+    });
+  });
+
+  it("answers with an error when the state folder cannot be made", async () => {
+    const file = join(sandbox, "a-file");
+    writeFileSync(file, "x");
+    const reply = await handle(
+      JSON.stringify({
+        id: 1,
+        method: "tools/call",
+        params: { name: "delegate", arguments: { prompt: "hi" } },
+      }),
+      delegateServer(
+        createDelegate({
+          env: { ...env, DELEGATE_STATE_DIR: join(file, "state") },
+          home,
+          pluginRoot: PLUGIN_ROOT,
+        }),
+      ),
+    );
+    expect(reply).toContain('"isError":true');
+    expect(reply).toContain("delegate failed: ENOTDIR");
+  });
+});
+
 describe("folder rules", () => {
+  it("keeps state in CLAUDE_CONFIG_DIR when one is set", () => {
+    const other = join(sandbox, "claude-other");
+    expect(stateDir({ CLAUDE_CONFIG_DIR: other }, home)).toBe(join(other, "gateway-delegate"));
+  });
+
+  it("refuses a project holding the key file or a protected folder", async () => {
+    const other = join(project, "other-settings.json");
+    writeFileSync(other, readFileSync(settingsFile));
+    mkdirSync(join(project, "private"));
+    for (const extra of [
+      { GATEWAY_KEY_FILE: other },
+      { DELEGATE_PROTECTED_DIRS: join(project, "private") },
+    ]) {
+      const r = await delegate({ prompt: "hi", cwd: project }, extra);
+      expect(texts(r)[0]).toMatch(/contains the protected path/);
+    }
+    expect(existsSync(recordFile)).toBe(false);
+  });
+
   it.each([
     ["the home folder", () => home, /home folder or above/],
     ["the parent of home", () => dirname(home), /home folder or above/],

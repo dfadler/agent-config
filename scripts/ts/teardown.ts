@@ -41,7 +41,7 @@ flags are combinable.
   --commands    Only unlink ~/.claude/commands/* entries pointing into this repo.
   --plugins     Only unlink ~/.claude/skills/* entries pointing into this repo's plugins/,
                 the gateway wrapper (~/.local/bin/claude-eval), and remove
-                ~/.claude/gateway-delegate (the gateway-delegate plugin's state).
+                gateway-delegate/ in the Claude config folder (that plugin's state).
   --claude-md   Only restore ~/.claude/CLAUDE.md / CLAUDE.personal.md.
   --git-hooks   Only unset this checkout's git core.hooksPath, and only if it is scripts/hooks.
   -h, --help    Show this message and exit.
@@ -282,8 +282,8 @@ export const removeSavedOptInPlugins = (claudeDir: string, log: Log): void => {
  * a real one: a symlink there is left alone, so nothing outside it is deleted.
  * A state folder moved with DELEGATE_STATE_DIR is the user's to remove.
  */
-export const removeDelegateState = (home: string, log: Log): void => {
-  const dir = join(home, ".claude", "gateway-delegate");
+export const removeDelegateState = (claudeDir: string, log: Log): void => {
+  const dir = join(claudeDir, "gateway-delegate");
   try {
     if (!lstatSync(dir).isDirectory()) return;
   } catch {
@@ -309,7 +309,7 @@ export const teardown = (
     ? (unlinkDirContents(join(claudeDir, "skills"), join(repoRoot, "plugins"), log),
       removeSavedOptInPlugins(claudeDir, log),
       unlinkIfOwned(join(home, ".local", "bin", "claude-eval"), join(repoRoot, "bin", "claude-eval"), log),
-      removeDelegateState(home, log),
+      removeDelegateState(claudeDir, log),
       deregisterPluginHooks(claudeDir, repoRoot, log))
     : EXIT_OK;
   if (opts.gitHooks) unsetHooksPath(repoRoot, log);

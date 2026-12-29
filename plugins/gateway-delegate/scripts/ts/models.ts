@@ -41,9 +41,19 @@ export const createModelList = (now: () => number = Date.now): ListModels => {
 /** `claude-sonnet-5-6` -> `sonnet`. */
 const family = (id: string): string => id.replace(/^claude-/, "").replace(/[-.\d]+$/, "");
 
-const version = (id: string): readonly number[] => (id.match(/\d+/g) ?? []).map(Number);
+const numbers = (id: string): readonly string[] => id.match(/\d+/g) ?? [];
 
-/** Sort order: highest version first, compared number by number (10-0 beats 9-9). */
+// An 8-digit number is a release date, not part of the version.
+const version = (id: string): readonly number[] =>
+  numbers(id)
+    .filter((n) => n.length !== 8)
+    .map(Number);
+
+/** The release date; an undated id counts as latest. */
+const released = (id: string): number =>
+  Number(numbers(id).find((n) => n.length === 8) ?? 99999999);
+
+/** Sort order: highest version first, compared number by number (10-0 beats 9-9), then date. */
 const newestFirst = (a: string, b: string): number => {
   const x = version(a);
   const y = version(b);
@@ -51,7 +61,7 @@ const newestFirst = (a: string, b: string): number => {
     const diff = (y[i] ?? 0) - (x[i] ?? 0);
     if (diff !== 0) return diff;
   }
-  return 0;
+  return released(b) - released(a);
 };
 
 /**

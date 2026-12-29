@@ -22,7 +22,8 @@ The plugin is opt-in: a bare `./setup.sh` or `./upgrade.sh` does not install it,
 the choice is remembered once made. The plugin manifest declares the MCP server, so
 there is no separate registration step. Start a new session and the tool appears as
 `delegate` from the server `plugin:gateway-delegate:gateway-delegate`.
-`./teardown.sh --plugins` removes the link and `~/.claude/gateway-delegate/`.
+`./teardown.sh --plugins` removes the link and `gateway-delegate/` in the Claude config
+folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`).
 
 ## Use
 
@@ -43,7 +44,7 @@ All are environment variables of the session that starts the server.
 | `GATEWAY_URL` | `env.ANTHROPIC_BASE_URL` in the settings file | Gateway address, for example `https://gateway.example.com`. |
 | `DELEGATE_MODEL` | newest Sonnet the gateway lists | Model used when a call names none. |
 | `DELEGATE_TIMEOUT_MS` | `600000` | The agent is killed after this long. |
-| `DELEGATE_STATE_DIR` | `~/.claude/gateway-delegate` | Run-time state (the agent's config folder and an empty working folder), created mode 0700. Teardown removes only the default location. |
+| `DELEGATE_STATE_DIR` | `gateway-delegate` in `CLAUDE_CONFIG_DIR`, else in `~/.claude` | Run-time state (the agent's config folder and an empty working folder), created mode 0700. Teardown removes only the default location. |
 | `DELEGATE_PROTECTED_DIRS` | none | Extra folders never allowed as `cwd`, separated like `PATH`. |
 | `DELEGATE_CLAUDE_BIN` | `claude` | Executable to run; the tests point it at a stub. |
 | `SEARCH_MAX_FILES` | `20000` | Most files one listing or search looks at. |
@@ -59,13 +60,16 @@ version of that family, and a name matching no family is refused with the list.
   no working gateway credential the run fails instead of falling back.
 - It gets the `Read` tool and the two search tools, under `--restricted`, with its
   working folder as the limit. It cannot edit files or run commands.
-- `cwd` is refused when it is the home folder or above it, or is in `~/.claude`, the
-  folder named by `CLAUDE_CONFIG_DIR`, the state folder, this plugin's folder or a
-  folder in `DELEGATE_PROTECTED_DIRS`. Symlinks are resolved first.
+- `cwd` is refused when it is the home folder or above it, or is in or contains
+  `~/.claude`, the folder named by `CLAUDE_CONFIG_DIR`, the state folder, a folder in
+  `DELEGATE_PROTECTED_DIRS` or the `GATEWAY_KEY_FILE` file. It is also refused inside
+  this plugin's folder. Paths are compared by file identity, so letter case and
+  symlinks do not get past this.
 - Listing and search resolve every path and refuse anything outside the working
-  folder, never follow symlinks, and never list or search the settings file.
+  folder, never follow symlinks, and never list or search the settings file. Files a
+  search could not look in are named in a `[SKIPPED` line.
 - The key is passed in the agent's environment, never on a command line, and is
-  removed from any error text. The prompt goes in on stdin.
+  removed from any answer or error text. The prompt goes in on stdin.
 - The host session's `CLAUDE_CODE_*`, `ANTHROPIC_*` and related variables are removed
   from the agent's environment, and it gets its own empty config folder.
 
@@ -78,8 +82,6 @@ version of that family, and a name matching no family is refused with the list.
 - File contents the agent reads under `cwd` are sent to the gateway.
 - A model id the gateway no longer lists is replaced by the newest of its family
   without asking; the result line names the model that ran.
-- Setup supports one Claude config folder. For a second one, link this plugin into
-  that folder's `skills/` by hand.
 - Tool descriptions are fixed when a conversation starts; a changed description shows
   up in the next one.
 

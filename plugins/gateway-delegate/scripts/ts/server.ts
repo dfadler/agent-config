@@ -49,7 +49,8 @@ export const TOOL: Tool = {
 
 /** Where run-time state lives: outside the checkout, in the user's Claude folder. */
 export const stateDir = (env: Env, home: string): string =>
-  env["DELEGATE_STATE_DIR"] || join(home, ".claude", "gateway-delegate");
+  env["DELEGATE_STATE_DIR"] ||
+  join(env["CLAUDE_CONFIG_DIR"] || join(home, ".claude"), "gateway-delegate");
 
 // Both end up on the child's command line, so neither may look like an option.
 const MODEL_NAME = /^[A-Za-z0-9][\w.:[\]-]*$/;
@@ -72,14 +73,14 @@ export interface Deps {
   readonly listModels?: ListModels;
 }
 
-export type Delegate = (args: Json) => Promise<ToolResult>;
+export type Delegate = (args: Json, signal?: AbortSignal) => Promise<ToolResult>;
 
 export const createDelegate = (deps: Deps): Delegate => {
   const { env, home, pluginRoot } = deps;
   const listModels = deps.listModels ?? createModelList();
   const fail = (problem: string): ToolResult => failure(`delegate failed: ${problem}`);
 
-  return async (args) => {
+  return async (args, signal) => {
     const prompt = args["prompt"];
     if (typeof prompt !== "string") return fail("prompt must be a string");
     let cwd, model, sessionId;
@@ -100,13 +101,15 @@ export const createDelegate = (deps: Deps): Delegate => {
 
     // The folder check comes first: it needs no gateway.
     if (cwd !== undefined) {
-      const bad = cwdProblem(cwd, home, [
+      const secrets = [
         join(home, ".claude"),
-        ...(env["CLAUDE_CONFIG_DIR"] ? [env["CLAUDE_CONFIG_DIR"]] : []),
+        env["CLAUDE_CONFIG_DIR"] ?? "",
+        env["GATEWAY_KEY_FILE"] ?? "",
         state,
-        pluginRoot,
-        ...(env["DELEGATE_PROTECTED_DIRS"] ?? "").split(delimiter).filter((d) => d !== ""),
-      ]);
+        ...(env["DELEGATE_PROTECTED_DIRS"] ?? "").split(delimiter),
+      ].filter((d) => d !== "");
+      // The plugin's folder holds no secret, so a checkout containing it is fine.
+      const bad = cwdProblem(cwd, home, secrets, [pluginRoot]);
       if (bad !== undefined) return fail(bad);
     }
 
@@ -128,7 +131,9 @@ export const createDelegate = (deps: Deps): Delegate => {
       env,
       configDir,
       bin: env["DELEGATE_CLAUDE_BIN"] || "claude",
-      timeoutMs: timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,
+      // setTimeout fires at once above 2^31-1.
+      timeoutMs: timeout > 0 ? Math.min(timeout, 2 ** 31 - 1) : DEFAULT_TIMEOUT_MS,
+      ...(signal !== undefined ? { signal } : {}),
     });
   };
 };
@@ -136,9 +141,9 @@ export const createDelegate = (deps: Deps): Delegate => {
 export const delegateServer = (delegate: Delegate): Server => ({
   name: "gateway-delegate",
   tools: [TOOL],
-  call: (_name, args) =>
+  call: (_name, args, signal) =>
     typeof args["prompt"] === "string"
-      ? delegate(args)
+      ? delegate(args, signal)
       : 'expected tool "delegate" with a string prompt',
 });
 

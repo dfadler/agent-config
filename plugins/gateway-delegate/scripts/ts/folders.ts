@@ -2,7 +2,7 @@
 // read everything under that folder, so the home folder, anything above it, and
 // the folders that hold transcripts, config and keys are refused.
 import { realpathSync, statSync } from "node:fs";
-import { isAbsolute, sep } from "node:path";
+import { dirname, isAbsolute, join, sep } from "node:path";
 
 const real = (p: string): string | undefined => {
   try {
@@ -12,29 +12,71 @@ const real = (p: string): string | undefined => {
   }
 };
 
-/** `a` is `b` or inside it. Compares with a trailing separator, so /a/bc is not inside /a/b. */
-const within = (a: string, b: string): boolean =>
-  `${a}${sep}`.startsWith(b.endsWith(sep) ? b : `${b}${sep}`);
+/*
+ * Which file or folder a path names, or undefined when there is none. Paths are
+ * compared by this, never as text: on a case-insensitive disk (macOS) realpath
+ * keeps the caller's letter case, so `.CLAUDE` and `.claude` differ as strings.
+ */
+export const fileId = (p: string): string | undefined => {
+  try {
+    const s = statSync(p, { bigint: true });
+    return `${String(s.dev)}:${String(s.ino)}`;
+  } catch {
+    return undefined;
+  }
+};
 
-/** Why `cwd` is refused, or undefined when it is acceptable. */
+/** Real path `a` is `b` or inside it. */
+const within = (a: string, b: string): boolean => {
+  const want = fileId(b);
+  if (want === undefined) return false;
+  for (let at = a; ; at = dirname(at)) {
+    if (fileId(at) === want) return true;
+    if (at === dirname(at)) return false;
+  }
+};
+
+/*
+ * Real path `p` is `dir` or reachable under it. Tries each tail of `p` below
+ * `dir`, not only `p`'s parents, so a second route to the same disk (macOS
+ * /System/Volumes/Data) counts too.
+ */
+const contains = (dir: string, p: string): boolean => {
+  const want = fileId(p);
+  const parts = p.split(sep);
+  return (
+    want !== undefined &&
+    [...parts.keys(), parts.length].some((i) => fileId(join(dir, ...parts.slice(i))) === want)
+  );
+};
+
+/**
+ * Why `cwd` is refused, or undefined when it is acceptable. It may be neither
+ * inside nor around a `secrets` path; an `internal` folder only must not hold it.
+ */
 export const cwdProblem = (
   cwd: string,
   home: string,
-  protectedDirs: readonly string[],
+  secrets: readonly string[],
+  internal: readonly string[] = [],
 ): string | undefined => {
   if (!isAbsolute(cwd)) return `cwd must be an absolute path: ${cwd}`;
   const target = real(cwd);
   if (target === undefined || !statSync(target).isDirectory()) return `cwd not found: ${cwd}`;
   const realHome = real(home);
   // No home to compare against: refuse, never guess.
-  if (realHome === undefined || within(realHome, target)) {
+  if (realHome === undefined || contains(target, realHome)) {
     return `cwd ${cwd} is the home folder or above it; pass the project folder instead`;
   }
-  for (const dir of protectedDirs) {
+  for (const dir of [...secrets, ...internal]) {
     const prot = real(dir);
     // Not there: nothing to protect.
-    if (prot !== undefined && within(target, prot)) {
+    if (prot === undefined) continue;
+    if (within(target, prot)) {
       return `cwd ${cwd} is in the protected folder ${dir}; pass the project folder instead`;
+    }
+    if (secrets.includes(dir) && contains(target, prot)) {
+      return `cwd ${cwd} contains the protected path ${dir}; pass a narrower folder instead`;
     }
   }
   return undefined;

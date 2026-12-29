@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
+import { removeDelegateState,
   MANAGED_BEGIN,
   MANAGED_END,
   parseArgs,
@@ -247,6 +247,15 @@ describe("symlinks", () => {
     write(claude("gateway-delegate"), "a file\n");
     run();
     expect(readFileSync(claude("gateway-delegate"), "utf8")).toBe("a file\n");
+  });
+
+  it("leaves the default install's state alone when tearing down another config folder", () => {
+    const other = join(sandbox, "claude-other");
+    mkdirSync(join(other, "gateway-delegate"), { recursive: true });
+    mkdirSync(claude("gateway-delegate"), { recursive: true });
+    removeDelegateState(other, () => undefined);
+    expect(existsSync(join(other, "gateway-delegate"))).toBe(false);
+    expect(existsSync(claude("gateway-delegate"))).toBe(true);
   });
 
   it("keeps the gateway-delegate state folder when plugins are not torn down", () => {

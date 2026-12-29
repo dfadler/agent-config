@@ -27,6 +27,18 @@ describe("pickModel", () => {
     });
   });
 
+  it("reads a date suffix as a date, not as a minor version", () => {
+    const ids = [
+      "claude-sonnet-4-20250514",
+      "claude-sonnet-4-5-20250929",
+      "claude-sonnet-4-5-20250101",
+    ];
+    expect(pickModel(ids, undefined)).toEqual({ model: "claude-sonnet-4-5-20250929" });
+    expect(pickModel([...ids, "claude-sonnet-4-5"], "sonnet")).toEqual({
+      model: "claude-sonnet-4-5",
+    });
+  });
+
   it("refuses a name matching no family, with the list", () => {
     expect(pickModel(IDS, "gpt-9")).toEqual({
       problem: `the gateway has no model like "gpt-9". The gateway has: ${IDS.join(", ")}`,

@@ -1,8 +1,12 @@
 import { spawn } from "node:child_process";
 import {
+  chmodSync,
+  existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -87,8 +91,16 @@ describe("listing and search inside the root", () => {
     write(join(work, "bin.dat"), "quokka\0binary\n");
     write(join(work, "huge.txt"), `quokka\n${"x".repeat(1024 * 1024)}`);
     expect(confined().search({ pattern: "quokka" })).toBe(
-      `${join("sub", "deep.txt")}:2: the marker is quokka`,
+      `${join("sub", "deep.txt")}:2: the marker is quokka\n` +
+        "[SKIPPED: 2 not searched (over 1 MiB, binary or unreadable): bin.dat, huge.txt]",
     );
+  });
+
+  it.skipIf(process.getuid?.() === 0)("names a folder it could not open", () => {
+    mkdirSync(join(work, "locked"), { mode: 0o000 });
+    expect(confined().listFiles({})).toContain("[SKIPPED: 1 not searched");
+    expect(confined().search({ pattern: "quokka" })).toMatch(/\[SKIPPED: .*locked\]$/);
+    chmodSync(join(work, "locked"), 0o700);
   });
 
   it("cuts a long line at 300 characters", () => {
@@ -146,6 +158,26 @@ describe("confinement", () => {
     });
     expect(s.search({ pattern: "excludedvalue" })).toBe("no matches");
   });
+
+  it("excludes a hard link to an excluded file, and a file rewritten since the start", () => {
+    const s = confined();
+    linkSync(join(work, "keyfile.json"), join(work, "copy.json"));
+    expect(s.search({ pattern: "excludedvalue" })).toBe("no matches");
+    rmSync(join(work, "copy.json"));
+    write(join(work, "new.json"), "excludedvalue\n");
+    renameSync(join(work, "new.json"), join(work, "keyfile.json"));
+    expect(s.search({ pattern: "excludedvalue" })).toBe("no matches");
+  });
+
+  it.skipIf(!existsSync(import.meta.filename.toUpperCase()))(
+    "excludes the file named in another letter case",
+    () => {
+      expect(confined().search({ pattern: "excludedvalue", path: "KEYFILE.JSON" })).toBe(
+        "no matches",
+      );
+      expect(confined().listFiles({ path: "KeyFile.json" })).toBe("no files");
+    },
+  );
 
   it("still searches the same file when it is not excluded", () => {
     expect(createSearch({ root: work }).search({ pattern: "excludedvalue" })).toContain(

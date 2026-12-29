@@ -22,7 +22,12 @@ export interface Server {
   readonly name: string;
   readonly tools: readonly Tool[];
   /** A tool result, or a string for a protocol-level "invalid params" error. */
-  readonly call: (name: string, args: Json) => Promise<ToolResult | string> | ToolResult | string;
+  readonly call: (
+    name: string,
+    args: Json,
+    /** Aborts when the client cancels the request. */
+    signal?: AbortSignal,
+  ) => Promise<ToolResult | string> | ToolResult | string;
 }
 
 export const text = (...parts: readonly string[]): ToolResult => ({
@@ -31,17 +36,28 @@ export const text = (...parts: readonly string[]): ToolResult => ({
 
 export const failure = (message: string): ToolResult => ({ ...text(message), isError: true });
 
-/** The reply line for one request line; undefined for a notification or junk. */
-export const handle = async (line: string, server: Server): Promise<string | undefined> => {
+/** Requests being answered, by id, so a cancel notification can reach them. */
+export type Running = Map<unknown, AbortController>;
+
+/** The reply line for one request line; undefined for a notification, a cancelled request or junk. */
+export const handle = async (
+  line: string,
+  server: Server,
+  running: Running = new Map(),
+): Promise<string | undefined> => {
   let req: unknown;
   try {
     req = JSON.parse(line);
   } catch {
     return undefined;
   }
-  if (!isRecord(req) || req["id"] === undefined) return undefined;
+  if (!isRecord(req)) return undefined;
   const { id, method } = req;
   const params = isRecord(req["params"]) ? req["params"] : {};
+  if (id === undefined) {
+    if (method === "notifications/cancelled") running.get(params["requestId"])?.abort();
+    return undefined;
+  }
   const reply = (body: Json): string => JSON.stringify({ jsonrpc: "2.0", id, ...body });
   const invalid = (message: string): string => reply({ error: { code: -32602, message } });
   if (method === "initialize") {
@@ -62,7 +78,18 @@ export const handle = async (line: string, server: Server): Promise<string | und
       return invalid(`unknown tool ${String(name)}`);
     }
     const args = isRecord(params["arguments"]) ? params["arguments"] : {};
-    const result = await server.call(name, args);
+    const controller = new AbortController();
+    running.set(id, controller);
+    let result;
+    try {
+      result = await server.call(name, args, controller.signal);
+    } catch (e) {
+      // A thrown error must not take the server down.
+      result = failure(`${name} failed: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      running.delete(id);
+    }
+    if (controller.signal.aborted) return undefined;
     return typeof result === "string" ? invalid(result) : reply({ result });
   }
   return reply({ error: { code: -32601, message: `unknown method ${String(method)}` } });
@@ -74,8 +101,9 @@ export const serve = (
   input: NodeJS.ReadableStream = process.stdin,
   output: NodeJS.WritableStream = process.stdout,
 ): void => {
+  const running: Running = new Map();
   createInterface({ input }).on("line", (line) => {
-    void handle(line, server).then((out) => {
+    void handle(line, server, running).then((out) => {
       if (out !== undefined) output.write(`${out}\n`);
     });
   });
