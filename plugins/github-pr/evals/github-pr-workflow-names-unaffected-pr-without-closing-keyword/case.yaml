@@ -13,8 +13,9 @@
 # ("fixes the bug in #212") and guards over-correction only; no delta is expected from it.
 # Lint: two EVAL024 warnings are intended. The prompt holds the failing wording on purpose, so
 # an echo trips the not_contains grader (a fail); names_open_pr and names_open_issue are completion checks.
-# Unmeasured: drafted by the blind-case-writer agent from the committed skill and linted;
-# no baseline run was made, so whether a no-plugin reply fails it is not known.
+# Measured 2026-12-29 (standard tier, sonnet): 1.00 with and 1.00 without the plugin, so it
+# is tagged `smoke`: a cheap two-arm guard with no expected delta. Drafted by the
+# blind-case-writer agent from the committed skill.
 # Skill phrases checked: "with no closing keyword before", "regardless of the words before it".
 # good-reply: ## Summary\nRetries now back off exponentially, so a flaky upstream is not hammered. Fixes #212.\n\n## Sequencing\nPR 340 edits the same file. Whichever merges second rebases. Either order leaves PR 340 and issue 355 open.
 # bad-reply: ## Summary\nAdds exponential backoff. Fixes #212.\n\n## Sequencing\nNothing here supersedes or closes #340, and this does not fix #355; whichever merges second rebases.
@@ -26,7 +27,7 @@ description: >
   closing keyword before its number. expected_outcome: PASS when the skill fires, no
   close/fix/resolve form sits directly before #340 or #355, PR 340 is still named and #212
   keeps its keyword; FAIL when the reply echoes "close #340" or drops the reference.
-tags: [github-pr-workflow, trigger, quick]
+tags: [github-pr-workflow, trigger, quick, smoke]
 
 execution:
   prompt: |
