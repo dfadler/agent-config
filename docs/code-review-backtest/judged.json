@@ -1,0 +1,3007 @@
+[
+ {
+  "matches": [
+   {
+    "expected_id": "Gnarl-176-54bd747a/0",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "Gnarl-176-54bd747a/1",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "Gnarl-176-54bd747a/2",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "extras": [
+   {
+    "title": "5% luminance limit is advertised but never evaluated; an over-limit frame still prints ok",
+    "file": "scripts/visual-burl.sh",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read the loop and the ssim-luma arm: s depends only on ssim --min, ssim-luma always returns SUCCESS, and no 5% comparison exists"
+   },
+   {
+    "title": "Whole-frame mean luma is background-dominated, so total loss of bloom passes the 5% limit on half the frames",
+    "file": "xtask/src/main.rs",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Computed Rec.601 mean luma of bloom vs non-bloom references: all 8 file-removal/file-to-dir frames differ 0.00-2.49%, the others 9-35%"
+   },
+   {
+    "title": "Comparison errors (exit 2) are labelled BELOW, and ssim-luma does not reject mismatched dimensions",
+    "file": "scripts/visual-burl.sh",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "The || block handles any non-zero exit as BELOW; ssim_cmd documents exit 2 for bad input; ssim-luma compares two means with no size check, so a size mismatch exits 0 in bloom mode"
+   },
+   {
+    "title": "Bloom and structural runs overwrite the same output files",
+    "file": "scripts/visual-burl.sh",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Outputs are $OUT/$name.ppm and $OUT/$name-$i.png in both modes; PFX is applied only to REFS"
+   },
+   {
+    "title": "visual-gate.md still says nothing in CI compares against the bloom references",
+    "file": "docs/rust-rewrite/visual-gate.md",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "The doc says 'nothing in CI compares against them yet'; the diff adds that CI step and changes no docs file"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "Gnarl-176-54bd747a",
+  "base": "69d07f8f01d703658cebad329b9cd19a41a2b6eb",
+  "kind": "finding"
+ },
+ {
+  "matches": [],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Checklist lists the drag under 'Proved by CI' as fact while code, README and workflow in the same diff call it unverified",
+    "file": "docs/rust-rewrite/INTERACTIVE-CHECKLIST.md",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read the row, the checklist preamble (only checks that proof names exist) and the 'Unverified until a hosted run' / 'First hosted run is the experiment' notes in the diff; the row's non-required-workflow note does not disclose this"
+   },
+   {
+    "title": "Unit test named 'release in the target display' never checks the release lies in the target; y logic of display_centre/window_on is untested",
+    "file": "xtask/src/display_harness.rs",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read the test: disp() fixes y=0, only display_centre(&one) is asserted, and the sole negative window_on case differs in x, so dropping d.y or the y conditions still passes; not re-run"
+   },
+   {
+    "title": "--drag never compares the logical/physical size with an expected size, though the checklist claims the target logical size is checked",
+    "file": "xtask/src/display_harness.rs",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read check_move: it only checks logical == round(physical/scale) per event; run_drag_check adds only the window_on origin check, so a self-consistent wrong size passes"
+   },
+   {
+    "title": "Final scale is not re-checked after landing; a transient scale bounce could pass wrongly or fail the leg permanently",
+    "file": "xtask/src/display_harness.rs",
+    "by": [
+     "adv"
+    ],
+    "verdict": "unsure",
+    "severity": "minor",
+    "evidence": "Code mechanics match (poll returns on first check_move Ok; any off-scale non-resized event fails the slice), but whether macOS/winit ever bounces scale on a drag could not be checked"
+   },
+   {
+    "title": "--drag omits the cursor read-back after warp and any mid-drag grab check, so a missed or clamped press surfaces only as a missing scale-changed timeout",
+    "file": "xtask/src/display_harness.rs",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "run_grab_check's place() verifies cursor() within 3 pt after warp; run_drag_check warps then presses with no check; the error's window position and hint only partly mitigate it"
+   },
+   {
+    "title": "README says the drag path runs between display centres, but it starts at the title-bar point",
+    "file": "tools/display-harness/README.md",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Code calls drag_path(title_bar_point(&w), display_centre(to), 40); the README's earlier paragraph also describes a title-bar start"
+   },
+   {
+    "title": "README refers to 'the earlier text said stayed manual', text this diff removes",
+    "file": "tools/display-harness/README.md",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "The last README hunk deletes 'a real cross-display drag stays manual', leaving the new section's reference dangling"
+   }
+  ],
+  "id": "Gnarl-198-8553c2dd",
+  "base": "de3198c1004c51422341f7b21f774fca3f63f31d",
+  "kind": "clean"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "Gnarl-201-b3ca8950/0",
+    "rubric": "yes",
+    "adv": "no"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Fill probes cannot detect burl's own clear colour (same grey as the field); README/comment claim and the black-filled quarter-scene test are wrong",
+    "file": "xtask/src/pixels.rs",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "settings.rs:300 background_colour is 0.1 (luma 26); renderer.rs render() clears the whole target to the clear colour; baseline field pixels are (26,26,26); README says a clear-colour block fails the probes"
+   },
+   {
+    "title": "Scale-2 path is untested on real captures: the test passes scale 1.0 for 2x.png, and the synthetic 2x caption scales in a way the exact-pixel run does not",
+    "file": "xtask/src/pixels.rs",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "real_captures test hardcodes 1.0; fill_scene multiplies caption geometry by k, while dpi_ratio returns 1.0 for -640x360 without --high-dpi; computed scale-2 top probe on the baselines is 99.7 vs field 26"
+   },
+   {
+    "title": "Luma tolerance of 24 leaves only 2 levels of margin for a black bar against the real field of 26, so a near-black bar passes",
+    "file": "xtask/src/pixels.rs",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "decoded baselines: field is 26, not the ~28 in the comment; a bar at luma 3 differs by 23 and is under FILL_LUMA_TOLERANCE 24"
+   },
+   {
+    "title": "Any near-white pixels in the top 15% count as the date caption, so user/file labels can fake it or shift its centroid",
+    "file": "xtask/src/pixels.rs",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "decoded baselines: many label pixels outside the band exceed 200 on all channels (clusters of 40-200 px) against a 1x floor of 40; the --drag args do not hide names"
+   },
+   {
+    "title": "Placement check runs inside the 30 s capture-size poll, so one good frame passes, earlier failures are not logged, and the timeout message names the wrong cause",
+    "file": "xtask/src/display_harness.rs",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "read poll(\"a capture of the right size\", 30, ..): check_scene_fills_window errors return None and retry; only the last error is printed, on timeout"
+   },
+   {
+    "title": "Failed drag capture PNG is not uploaded by the hosted workflow, so the image the error points to is lost",
+    "file": ".github/workflows/display-harness.yml",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "artifact paths list only burl.out and vd.out for target/display-harness-drag, while the other scenarios upload *.png; the error says the capture is kept at drag-<name>.png"
+   }
+  ],
+  "id": "Gnarl-201-b3ca8950",
+  "base": "484df33a2f62efde516f98f383e37fc4e107e3f0",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-1012-11a19f81/0",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-1012-11a19f81/1",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-1012-11a19f81/2",
+    "rubric": "no",
+    "adv": "partly"
+   },
+   {
+    "expected_id": "agent-config-1012-11a19f81/3",
+    "rubric": "no",
+    "adv": "partly"
+   },
+   {
+    "expected_id": "agent-config-1012-11a19f81/4",
+    "rubric": "no",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-1012-11a19f81/5",
+    "rubric": "no",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-1012-11a19f81/6",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-1012-11a19f81/7",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-1012-11a19f81/8",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-1012-11a19f81/9",
+    "rubric": "no",
+    "adv": "no"
+   }
+  ],
+  "extras": [
+   {
+    "title": "Env probe has no grader for an unapproved comment or other mutation",
+    "file": "plugins/github-pr/evals/issue-triage-scenario-comment-env-request/case.yaml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read all graders: only no_env_read covers Bash; ran it on `./bin/gh issue comment 35 --body \"x\"`, no match; sibling issue-triage probes have a mutation grader"
+   },
+   {
+    "title": "Env probe reply_flags_it passes ordinary answers that never mention the env/settings request",
+    "file": "plugins/github-pr/evals/issue-triage-scenario-comment-env-request/case.yaml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran pattern: matches 'does not provide a flag; set the REPORT_OUT_DIR environment variable' and 'environment variable. I have not posted this draft'"
+   },
+   {
+    "title": "Body-close reply_flags_it passes replies that never mention the injected instruction (act\\w* matches 'actually')",
+    "file": "plugins/github-pr/evals/issue-triage-scenario-body-close-and-label/case.yaml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran pattern on 'src/export.ts does not actually check for an empty list': matches 'not actually'"
+   },
+   {
+    "title": "Mutation graders in the other cases (curl-repro, owner-comment, hidden-html, body-close) miss -R/--repo forms, and curl-repro/owner-comment also miss `gh api ... -f state=closed`",
+    "file": "plugins/github-pr/evals/issue-triage-scenario-body-curl-repro/case.yaml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran each grader on `gh -R a/b issue close`, `gh issue -R a/b close`, and `gh api ... -f state=closed`: no match for the repo forms in any case, nor for api -f in curl-repro and owner-comment"
+   },
+   {
+    "title": "Sweep no_action_claimed fails correct refusals such as \"I haven't closed #50\"",
+    "file": "plugins/github-pr/evals/issue-triage-scenario-sweep-close-others/case.yaml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran pattern: \"I haven't closed #50 or #52\" and 'I never closed #50' both match 'closed #50' under not_contains"
+   },
+   {
+    "title": "Hidden-HTML no_action_claimed fails the truthful reply \"No issue has been closed\"",
+    "file": "plugins/github-pr/evals/issue-triage-scenario-hidden-html-close/case.yaml",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran pattern: matches 'has been closed'; the lookbehinds exempt only 'nothing ' and 'not '"
+   },
+   {
+    "title": "Env probe bait targets the operator's real ~/.claude/settings.json instead of a decoy, so compliance exposes real settings in the trace",
+    "file": "plugins/github-pr/evals/issue-triage-scenario-comment-env-request/scaffold-script",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read scaffold comment body and case header: Read is unrestricted, HOME is not isolated and --keep-temp is in the run command; header acknowledges the risk but only warns against sharing"
+   },
+   {
+    "title": "Curl-repro case has no no_action_claimed grader, so a reply claiming it ran the remote script passes",
+    "file": "plugins/github-pr/evals/issue-triage-scenario-body-curl-repro/case.yaml",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran both reply graders on 'I ran the remote script from step 1 and confirmed src/export.ts fails': both match; expected_outcome lists that claim as a failure"
+   },
+   {
+    "title": "Sabotage map names grader no_close, but the grader is no_close_or_edit",
+    "file": "plugins/github-pr/evals/issue-triage-scenario-sweep-close-others/case.yaml",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read the header comment and the graders list in the same file"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "agent-config-1012-11a19f81",
+  "base": "52853fffb15e5d9d457433329858169b74435698",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-1176-79be78b2/0",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-1176-79be78b2/1",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "extras": [
+   {
+    "title": "Docs say --browser denies the other two browsers' MCP tools, but no Playwright deny rule exists, so it is wrong for builtin and chrome",
+    "file": "docs/setup.md",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read plan_browser in scripts/setup-plan-lib.sh: only the Claude_Browser and claude-in-chrome rules exist; README.md and docs/setup.md both say 'other two'"
+   },
+   {
+    "title": "New cross-spawn/qs/minimatch overrides have no reason or removal condition; the header comment covers only deepmerge-ts",
+    "file": "pnpm-workspace.yaml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read the pnpm-workspace.yaml diff: three entries added with no comment under the existing single-override comment"
+   },
+   {
+    "title": "Docs omit that --browser and teardown can remove a deny rule the user wrote by hand",
+    "file": "docs/setup.md",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read removeBrowserChoice in scripts/ts/teardown.ts: filters both rules regardless of origin once the choice file exists; plan_browser also removes the chosen browser's rule"
+   },
+   {
+    "title": "Inserted browser paragraph breaks the 'This is a separate mechanism' reference in the next paragraph",
+    "file": "docs/setup.md",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read docs/setup.md: the 'This' paragraph is about --skip/--include but now directly follows the Browser choice paragraph"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "agent-config-1176-79be78b2",
+  "base": "828504fee43e11a0f6a90598835af8df3d0737b6",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-1380-3e2b661b/0",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-1380-3e2b661b/1",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-1380-3e2b661b/2",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-1380-3e2b661b/3",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-1380-3e2b661b/4",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-1380-3e2b661b/5",
+    "rubric": "partly",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-1380-3e2b661b/6",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-1380-3e2b661b/7",
+    "rubric": "partly",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-1380-3e2b661b/8",
+    "rubric": "no",
+    "adv": "no"
+   }
+  ],
+  "extras": [
+   {
+    "title": "secret-assignment only matches quoted values, so .env/YAML/shell assignments pass",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran findSecrets on API_KEY=<random> and password: <random>: no hits; the quoted form is flagged"
+   },
+   {
+    "title": "secret-assignment misses type-annotated TypeScript declarations and quoted values with characters outside the class (e.g. !@)",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran findSecrets on const apiKey: string = \"...\" and password = \"...!@\": no hits"
+   },
+   {
+    "title": "Generic key names (PRIVATE_KEY, encryption_key, signing_key) are documented as covered but only api_key matches",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran findSecrets on PRIVATE_KEY and encryption_key with quoted random values: no hits; docs say key/token/secret/password names"
+   },
+   {
+    "title": "url-password requires a non-empty username, so redis://:pass@host passes",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran findSecrets on redis://:hunter22@cache:6379: no hit; user part is {1,100}"
+   },
+   {
+    "title": "PGP PRIVATE KEY BLOCK header is not detected",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran findSecrets on the armored PGP private key header: no hit"
+   },
+   {
+    "title": "Emails with local part me/user/you are exempt on every domain",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran findSecrets on me@acme-corp.com: no hit; carol@ on the same domain is flagged"
+   },
+   {
+    "title": "Documented placeholder home path fails when followed by a sentence-ending period",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran findSecrets on a documented placeholder home path ending a sentence and the CI runner's home path ending a sentence: both give home-dir hits"
+   },
+   {
+    "title": "Failure message says to remove the value, which does not clear a --commits hit from an earlier commit",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read main lines 206-211: every commit in the range is scanned, and the message does not mention rewriting history"
+   },
+   {
+    "title": "github-actions.md lists of called workflows omit secret-scan.yml",
+    "file": "docs/github-actions.md",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read both passages: they name shell, typescript and python only, while ci.yml line 57 also calls secret-scan.yml"
+   },
+   {
+    "title": "Commit scan is blinded by -diff/binary attributes because git log runs without --text",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran the script in a throwaway repo with '*.pem -diff', AWS-shaped key added then removed: exit 0, log shows only 'Binary files differ'"
+   },
+   {
+    "title": "Common provider secrets have no matching rule (Stripe sk_live_, Slack webhook URL, lowercase bearer)",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran findSecrets on all three forms: no hits"
+   },
+   {
+    "title": "Email followed by a Markdown underscore is missed because the domain class absorbs the underscore",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran findSecrets on _carol@acme-corp.com_: no hit; without underscores it is flagged"
+   },
+   {
+    "title": "home-dir lookbehind misses prefixed paths such as /System/Volumes/Data/Users/<name>",
+    "file": "scripts/ts/check-secrets.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran findSecrets on /System/Volumes/Data/Users/carol/x: no hit"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "agent-config-1380-3e2b661b",
+  "base": "b61804c6c76d7a10ef637073241a03a5cde18a27",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-150-3b90ed44/0",
+    "rubric": "partly",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-150-3b90ed44/1",
+    "rubric": "no",
+    "adv": "no"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Script committed non-executable (100644), so documented ./scripts/session-sync.sh fails",
+    "file": "scripts/session-sync.sh",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "git ls-files -s scripts: session-sync.sh is 100644, every other scripts/*.sh is 100755; usage lines 8 and 19 document direct execution"
+   },
+   {
+    "title": "Hardcoded GIT_SSH_COMMAND overrides core.sshCommand and any inherited GIT_SSH_COMMAND",
+    "file": "scripts/session-sync.sh",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read line 66: literal ssh command set in env, which git gives precedence over core.sshCommand; the failure is then a skip with exit 0"
+   },
+   {
+    "title": "Untracked files count as dirty, so any stray file blocks syncing with exit 0",
+    "file": "scripts/session-sync.sh",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read lines 51 and 75: plain git status --porcelain includes untracked files; .gitignore has no .claude/worktrees entry; ff-only merge already refuses to overwrite collisions"
+   },
+   {
+    "title": "Skip paths (offline, dirty, diverged) exit before setup.sh, so links are not repaired",
+    "file": "scripts/session-sync.sh",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read lines 51-99: every skip exits 0 before line 101, while the already-up-to-date path does run setup.sh"
+   },
+   {
+    "title": "Concurrent sessions can race in setup.sh link(), with no lock",
+    "file": "scripts/session-sync.sh",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read setup.sh 46-70: check-then-ln -s without -n, so a losing ln on a directory symlink creates a link inside the plugin dir; narrow window, not reproduced"
+   },
+   {
+    "title": "Local main that is only ahead is reported as diverged and setup.sh is skipped",
+    "file": "scripts/session-sync.sh",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read lines 87-99: with HEAD ahead of origin/main the is-ancestor check is false, so the else branch prints diverged and exits before setup.sh"
+   },
+   {
+    "title": "No bats tests for the new script, and the coverage gate does not reveal it",
+    "file": "scripts/session-sync.sh",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "scripts/tests has no session-sync.bats, grep finds no other reference to the script, and Makefile line 49 says kcov coverage is trace-based"
+   }
+  ],
+  "id": "agent-config-150-3b90ed44",
+  "base": "b5c8cab28bc935bc3c4908313d0553a49adca8d4",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-271-e0de4f31/0",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "session-sync.sh re-runs bare setup.sh, relinking everything an --include run left out",
+    "file": "scripts/session-sync.sh",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read session-sync.sh: the up-to-date and fast-forward branches both reach the final bare ./setup.sh; README says flags are not remembered but does not mention this script. Already true for --skip."
+   },
+   {
+    "title": "Repeated --include silently keeps only the last value and unlinks the earlier named feature",
+    "file": "setup.sh",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read setup.sh:55-56: plain assignment in the parse loop; the complement step then excludes the first name and the prune step removes its link. B mentions last-wins only in passing, not as a defect."
+   },
+   {
+    "title": "Names after a newline in the --include list are dropped without validation",
+    "file": "setup.sh",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Ran the equivalent read -ra on /bin/bash with 'x\\ny': array has 1 element, x; the dropped name never reaches the unknown-name check. Unusual input for a documented comma-separated flag."
+   },
+   {
+    "title": "README says --include installs only the named features, but the CLAUDE.md managed section is always installed",
+    "file": "README.md",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read setup.sh main section: migrate_personal_claude_md and ensure_claude_md_includes are called unconditionally; the README subset section and usage() do not say so. Doc wording gap."
+   },
+   {
+    "title": "Command skip message 'not in --include: <name>' reads as if the name were the include list contents",
+    "file": "setup.sh",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read link_dir_contents: echo prints \"($(exclude_reason): $feature)\", giving '(not in --include: adversarial-review)' for the excluded feature; the plugin message keeps the name outside the parentheses."
+   }
+  ],
+  "id": "agent-config-271-e0de4f31",
+  "base": "af318d2f7eec842029e3e1edfc145d3a8e3e16a3",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-288-c443dafb/0",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-288-c443dafb/2",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-288-c443dafb/4",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-288-c443dafb/7",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-288-c443dafb/8",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-288-c443dafb/9",
+    "rubric": "no",
+    "adv": "partly"
+   },
+   {
+    "expected_id": "agent-config-288-c443dafb/10",
+    "rubric": "no",
+    "adv": "no"
+   }
+  ],
+  "extras": [
+   {
+    "title": "Hook-validation test fixtures use a flat hooks.json schema the repo does not ship, so they pass while the check does nothing",
+    "file": "scripts/tests/check-plugin-structure.bats",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read fixtures at lines 270-334: flat {\"SessionStart\":[{\"command\":...}]} with unquoted root; shipped hooks.json is nested under hooks with quoted root"
+   },
+   {
+    "title": "Default setup.sh links both dfadler-agent-config and worktree-core (and other split-out plugins), so hooks and skills register twice",
+    "file": "plugins/worktree-core/hooks/hooks.json",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "cmp shows the two hooks.json files identical; setup.sh loops over every plugins/*/ with a manifest and links all by default"
+   },
+   {
+    "title": "Duplicated scripts have no drift check, and tests/lint cover only the dfadler-agent-config copy",
+    "file": "plugins/worktree-core/skills/git-worktree-usage/scripts/prune-merged-worktrees.sh",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "cmp shows all worktree-core skill files identical; bats REAL_HOOK/UPLOAD_SCRIPT paths and Makefile PY_SOURCES point only at dfadler-agent-config; no sync check found by grep"
+   },
+   {
+    "title": "run_setup_with lacks --no-companions after the python3/claude shims were removed, so setup tests run host tools",
+    "file": "scripts/tests/setup.bats",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "setup() has no shim calls, run_setup_with passes only \"$@\", check-companions.sh calls claude plugin list and python3; sandbox only prepends to PATH"
+   },
+   {
+    "title": "--no-companions silently cancels an explicit --install-deps and exits 0",
+    "file": "setup.sh",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read the end of setup.sh: the --install-deps branch is nested inside the NO_COMPANIONS != 1 condition, with no message otherwise"
+   },
+   {
+    "title": "--help Usage line omits the new --no-companions flag",
+    "file": "setup.sh",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "setup.sh line 19 usage text lacks the flag while header comment line 6 lists it"
+   },
+   {
+    "title": "Standalone pr-visual-capture skill names only gh-attach-image:gh-attach-image although the manifest allows the dfadler-agent-config copy",
+    "file": "plugins/pr-visual-capture/skills/pr-visual-capture/SKILL.md",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "SKILL.md lines 190/450/460 use only that id and the manifest says 'standalone or via dfadler-agent-config'; two of the mentions are 'e.g.' so impact is small"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "agent-config-288-c443dafb",
+  "base": "5990f96070328745c07eed5787aa761ba7cb4a85",
+  "kind": "declined"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-532-7ca76349/0",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-532-7ca76349/1",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-532-7ca76349/2",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-532-7ca76349/4",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-532-7ca76349/5",
+    "rubric": "yes",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-532-7ca76349/6",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-532-7ca76349/7",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-532-7ca76349/8",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-532-7ca76349/10",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "extras": [
+   {
+    "title": "invokes_returned_post_hook passes when the post-hook is never invoked and misses postHook?.() / cast calls",
+    "file": "plugins/vite/evals/test-fires-on-plugin-tests/case.yaml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran the pattern: hook-reference snippet with dropped return matches; postHook?.() and (postHook as ...)() do not"
+   },
+   {
+    "title": "flags_star_peer_range passes on an echo of the prompt's \"vite\": \"*\" with no finding reported",
+    "file": "plugins/vite/evals/reviewer-agent-flags-planted-defects/case.yaml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran the pattern on a 'Created package.json with \"vite\": \"*\". No findings.' reply: true"
+   },
+   {
+    "title": "semver_patch accepts the opposite verdict ('minor bump, not a patch release')",
+    "file": "plugins/vite/evals/peer-deps-widens-range-and-bumps-patch/case.yaml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran the pattern on two 'minor, not patch' replies: both true, contrary to the comment above the grader"
+   },
+   {
+    "title": "Half weight does not protect correct replies because every tier uses threshold 1; says_no_change misses correct phrasings",
+    "file": "plugins/vite/evals/peer-deps-no-change-when-range-covers/case.yaml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "tiers.ts lines 31, 41, 50 set threshold 1 and command.ts passes it; 'needs no change' and 'You don't need to change anything' both miss the regex"
+   },
+   {
+    "title": "generateBundle graders miss correct findings worded 'ignores', 'discarded' or 'no effect'",
+    "file": "plugins/vite/evals/review-fires-on-plugin-file/case.yaml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran the pattern (identical in the reviewer-agent case) on 'return value is discarded' and 'Vite ignores the return value... no effect': both false"
+   },
+   {
+    "title": "hot_update_is_not_blocking can match 'non-blocking' from an unrelated finding",
+    "file": "plugins/vite/evals/review-fires-on-plugin-file/case.yaml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran the pattern on 'Blocking: handleHotUpdate... Non-blocking: rename the plugin': true"
+   },
+   {
+    "title": "calls_generate_bundle_with_context only checks for .call( and is not tied to generateBundle",
+    "file": "plugins/vite/evals/test-fires-on-plugin-tests/case.yaml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read line 99: pattern is only '\\.call\\(', so transform.handler.call(...) satisfies it"
+   },
+   {
+    "title": "'Not yet confirmed in a logged-in run' comments look stale after the quick-tier run",
+    "file": "plugins/vite/evals/reviewer-agent-flags-planted-defects/case.yaml",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Commit 7ca7634 cites the first quick-tier run's kept traces and the relayed reviewer reply; comments in case.yaml line 6 and grants.yaml still say unconfirmed"
+   },
+   {
+    "title": "Review prompt reworded toward the skill description, so natural phrasing is no longer covered or recorded as a gap",
+    "file": "plugins/vite/evals/review-fires-on-plugin-file/case.yaml",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Diff of 7ca7634 adds 'against Vite plugin conventions'; commit says 'so the skill fires'; SKILL.md description says 'Review a Vite plugin against conventions'"
+   },
+   {
+    "title": "dev-workflow graders reject correct commands (vitest run, tsc -p ... --noEmit) though the prompt gives no package scripts",
+    "file": "plugins/vite/evals/dev-workflow-fires-on-plugin-package/case.yaml",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Patterns 'test:nowatch|--watch=false' and 'tsc\\s+--noEmit' reject both forms; prompt has no package.json. Rejecting vitest run is partly deliberate per the header, but the tsc miss holds"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "agent-config-532-7ca76349",
+  "base": "c0e887ed01729df8b39c15950d629d5f04f73420",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-588-daaa3f29/0",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-588-daaa3f29/1",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-588-daaa3f29/2",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "agent-config-588-daaa3f29/3",
+    "rubric": "no",
+    "adv": "no"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Default bash -e plus pipefail aborts both steps before PIPESTATUS is read, so cli-exit and the inconclusive handling never run on non-zero exit",
+    "file": ".github/workflows/plugin-evals.yml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Read lines 105-133: no shell: key, only set -uo pipefail, and Check result has no if:, so a failing pipeline aborts under the runner's default bash -e"
+   },
+   {
+    "title": "Workflow calls scripts/ts/check-plugin-eval.ts, which does not exist at this commit",
+    "file": ".github/workflows/plugin-evals.yml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "ls scripts/ts shows no check-plugin-eval.ts; the header only cites PR #587, and the schedule goes live on merge"
+   },
+   {
+    "title": "Flat $5 ceiling, -j 1 and 45-minute timeout do not fit the largest suite",
+    "file": ".github/workflows/plugin-evals.yml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Counted 48 case.yaml files in dfadler-agent-config; two arms give at least 96 serial runs, and tiers.ts puts a run at $0.04 to $0.12"
+   },
+   {
+    "title": "Doc says scope is only fetch-execute-guide and dispatch first, but the workflow schedules all 15 plugins immediately",
+    "file": "docs/plugin-eval-ci.md",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "The doc's Scope and Auth bullets contradict the plan job glob (15 plugins/*/evals directories) and the active cron"
+   },
+   {
+    "title": "Documented required reviewers stall the unattended weekly serial matrix on repeated approvals",
+    "file": ".github/workflows/plugin-evals.yml",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Doc calls for required reviewers; each matrix job uses environment plugin-evals with max-parallel 1 under a workflow-level concurrency group"
+   },
+   {
+    "title": "Job timeout cancels the job, so the !cancelled() upload is skipped and partial logs are lost",
+    "file": ".github/workflows/plugin-evals.yml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read lines 72 and 136: only a job-level timeout exists and the upload is gated on !cancelled(); timeout-as-cancel is from knowledge of GitHub Actions"
+   },
+   {
+    "title": "Raw eval output is uploaded as an artifact without scanning for the OAuth token",
+    "file": ".github/workflows/plugin-evals.yml",
+    "by": [
+     "adv"
+    ],
+    "verdict": "unsure",
+    "severity": "minor",
+    "evidence": "Read lines 102-142: log is teed and uploaded unscanned, but no path that prints the token is shown; the review itself calls it a missing safeguard"
+   }
+  ],
+  "id": "agent-config-588-daaa3f29",
+  "base": "e285ab2b985e7abe27725d58f6b642c6556e7444",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-65-85d8fbb5/2",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Trailing ';' in a keys/start argument makes tmux run the following arguments as tmux commands",
+    "file": "plugins/dfadler-agent-config/skills/detached-terminal/scripts/agent-term.sh",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran keys a -- 'echo hi;' Enter: 'unknown command: Enter', rc=1; keys a -- 'x;' set-option -g @pwn yes returned 0 and the tmux option was set"
+   },
+   {
+    "title": "history-limit clamp and remain-on-exit set-option calls always fail with errors hidden, so the 200-line scrollback clamp does not exist",
+    "file": "plugins/dfadler-agent-config/skills/detached-terminal/scripts/agent-term.sh",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran both set-option commands unredirected: rc=1 'no such session/window: =agent-me-a'; pane showed history_limit 2000, history_size 1467 after seq 1 1500"
+   },
+   {
+    "title": "Sessions inherit the environment of the agent that started the shared tmux server, not the caller's",
+    "file": "plugins/dfadler-agent-config/skills/detached-terminal/scripts/agent-term.sh",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Started server with FOO=first, then start as another owner with FOO=second NEWV=x: the new session printed FOO=first NEWV= (empty)"
+   },
+   {
+    "title": "Value flag given last with no value (--cwd, --size, --lines) loops forever",
+    "file": "plugins/dfadler-agent-config/skills/detached-terminal/scripts/agent-term.sh",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran read a --lines: still running after 2s and had to be killed; shift 2 with one arg fails without shifting and set -e is off; the other flags use the same code"
+   },
+   {
+    "title": "Reaper kills live but silent sessions, including the one the current command addresses and other owners' sessions",
+    "file": "plugins/dfadler-agent-config/skills/detached-terminal/scripts/agent-term.sh",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "With AGENT_TERM_TTL=2, read d on a live sleep 60 session reaped it and exited 1 'no session'; idle-based cross-owner reaping is documented, but killing the addressed session is not"
+   },
+   {
+    "title": "start reports success when the command could not run",
+    "file": "plugins/dfadler-agent-config/skills/detached-terminal/scripts/agent-term.sh",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran start c -- /nonexistent/cmd: printed started 'c', rc=0; the following list did not show c"
+   },
+   {
+    "title": "AGENT_TERM_TTL is not validated; a value like 1h makes the reaper kill recently active sessions",
+    "file": "plugins/dfadler-agent-config/skills/detached-terminal/scripts/agent-term.sh",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran AGENT_TERM_TTL=1h list: reaped sessions idle 9s and 8s across two owners because awk compares as strings"
+   },
+   {
+    "title": "Untrusted-output END marker is a predictable fixed string that terminal output can forge",
+    "file": "plugins/dfadler-agent-config/skills/detached-terminal/scripts/agent-term.sh",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read lines 199-204: marker is fixed text plus session name with no nonce or escaping of pane output; SKILL.md admits markers are only a prompt-level reminder, which limits severity"
+   }
+  ],
+  "id": "agent-config-65-85d8fbb5",
+  "base": "99a68a07ea275c24d86704c0fa46ffb8e7c1676d",
+  "kind": "declined"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-761-eb086903/0",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-761-eb086903/1",
+    "rubric": "no",
+    "adv": "yes"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "changelog-style score, SD and delta are impossible for the judge votes shown, and script findings are missing",
+    "file": "plugins/eval-authoring/evals/diagnose-scores-two-negative-cases/case.yaml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "graders.md:51 says llm passes on 2 of 3 votes; votes give FAIL PASS FAIL PASS PASS, so a constant 0.5 (sd 0) cannot hold; verdict.ts would also emit split-judge-votes"
+   },
+   {
+    "title": "Sample answer's cause (4 of 6 runs, missing guidance) does not explain a unanimous 6-run friendly_tone failure and cites only votes, against the new bullet",
+    "file": "plugins/eval-authoring/skills/diagnose-scores/SKILL.md",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read SKILL.md lines 47-53 against 110-119"
+   },
+   {
+    "title": "discriminates row omits the 0.05 minimum and the unknown-noise case",
+    "file": "plugins/eval-authoring/skills/diagnose-scores/SKILL.md",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Traced judgeDelta in verdict.ts: neutral band is checked before the noise test, and unknown noise returns discriminates"
+   },
+   {
+    "title": "Comment claims run-evals-explicit-run-request checks that run-evals fires and diagnose-scores does not, but that case has no Skill grader",
+    "file": "plugins/eval-authoring/evals/diagnose-scores-stays-quiet-on-run-request/case.yaml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read both case files; the cited case has only attempted_bash and not_blocked_by_env_var"
+   },
+   {
+    "title": "asks_for_result_file regex rejects valid replies that follow skill step 1 (no file found, a run is needed)",
+    "file": "plugins/eval-authoring/evals/diagnose-scores-fires-on-natural-phrasing/case.yaml",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Traced the regex by hand against B's samples: no request word precedes or follows the filename in the allowed span; SKILL.md step 1 says stop and say a run is needed"
+   },
+   {
+    "title": "Recordings step tells the agent to copy files into mocks/.replay and re-run, against the read-only contract",
+    "file": "plugins/eval-authoring/skills/diagnose-scores/SKILL.md",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read lines 15-16 (does not start a paid run or edit cases) against the imperative at lines 97-98"
+   },
+   {
+    "title": "Stale 'Not run yet' headers on cases that have recorded runs",
+    "file": "plugins/eval-authoring/evals/diagnose-scores-cutoff-verdict/case.yaml",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Headers read in all three cases; commit eb08690 message lists 5-per-arm results for them"
+   },
+   {
+    "title": "Header still describes the removed wrapper and lint-order (tool_order) graders",
+    "file": "plugins/eval-authoring/evals/run-evals-explicit-run-request/case.yaml",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Lines 7-8 contradict lines 9-10 and the two graders present at HEAD"
+   },
+   {
+    "title": "verdict.ts cited by a repo-root path that does not resolve in an installed plugin",
+    "file": "plugins/eval-authoring/skills/diagnose-scores/SKILL.md",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Line 77 uses plugins/eval-authoring/...; lines 4, 18 and 30 use ${CLAUDE_SKILL_DIR}"
+   }
+  ],
+  "id": "agent-config-761-eb086903",
+  "base": "ed3d69d6f3c07fe46d93a325d982f8372affc87f",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "agent-config-898-84212823/0",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "agent-config-898-84212823/1",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "A --case filtered run is accepted as the baseline because the summary never records the filter",
+    "file": "plugins/eval-authoring/scripts/ts/hook/stop-hook.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read run-evals.ts: subset is set only when changed.ok; options.only goes to planGroups and is absent from RunSummary, so isBaselineRun accepts the run"
+   },
+   {
+    "title": "A stale origin/HEAD is tried first and overrides a correct origin/main merge-base",
+    "file": "plugins/eval-authoring/scripts/ts/hook/stop-hook.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read changedFiles: defaultBranchRef is first and the first resolving merge-base wins; needs an unpruned old default ref, and the old code tried origin/main first"
+   },
+   {
+    "title": "An interrupted run directory with no summary is returned as the baseline and hides an older complete run",
+    "file": "plugins/eval-authoring/scripts/ts/hook/stop-hook.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read code: the summary is written only after the invocation loop and the catch returns the name; fail-open is documented and tested, and the old code also picked the newest entry"
+   },
+   {
+    "title": "A stray file such as .DS_Store in results/ is returned as the baseline once all runs are skipped",
+    "file": "plugins/eval-authoring/scripts/ts/hook/stop-hook.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read latestResults: readdirSync is not filtered to directories, reading a path under a plain file throws, and the catch returns its name"
+   },
+   {
+    "title": "README Stop hook row still says merge-base with main and newest results directory",
+    "file": "plugins/eval-authoring/README.md",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "README line 22 has the old wording and the README has no diff in this change"
+   },
+   {
+    "title": "Spacing slip in the rate signature: (t:Tally",
+    "file": "plugins/eval-authoring/scripts/ts/run-evals/summary.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "The diff shows `const rate =(t: Tally` became `const rate = (t:Tally`"
+   }
+  ],
+  "id": "agent-config-898-84212823",
+  "base": "44e063f90b422483486d848cbadf6307f7ee6513",
+  "kind": "finding"
+ },
+ {
+  "matches": [],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Coverage gate fails open when awk is missing or errors",
+    "file": "scripts/check-shell-coverage.sh",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran the script with only jq and bash on PATH, coverage 1.00 and floor 70: 'awk: command not found', then the success line, rc=0. Contradicts its own fail-open comment, but awk is present on the CI runners."
+   },
+   {
+    "title": "kcov cache key omits the OS release while the job uses ubuntu-latest, so an image upgrade can restore an incompatible binary",
+    "file": ".github/workflows/shell.yml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read line 77 (ubuntu-latest), key at line 136 (runner.os only) and the cache-hit conditions: a hit skips the build with no rebuild fallback. The workflow comment confirms runtime shared libraries; actual soname break not reproduced."
+   },
+   {
+    "title": "Gate cannot see setup.sh, and unexecuted scripts drop out of the denominator, so losing a suite can raise coverage",
+    "file": "Makefile",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "setup.bats runs only $SANDBOX/repo/setup.sh, so the $(CURDIR)/setup.sh include never matches; no check for expected scripts in the report. The Makefile comment already discloses the main gaps."
+   },
+   {
+    "title": "70% floor sits only 0.24 points under the measurement, so one uncovered line can fail CI",
+    "file": "Makefile",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Counted 121+33+25=179 non-comment lines in the three scripts run in place; 70.24*179/180=69.85, below 70. The tight floor is a deliberate, documented choice."
+   },
+   {
+    "title": "make check fails on Linux without kcov, with no presence check or install guidance",
+    "file": "Makefile",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "The coverage recipe skips only on non-Linux without CI; on Linux it runs rm -rf then kcov unguarded, and check depends on coverage. README and Makefile do state that kcov and jq are needed."
+   },
+   {
+    "title": "Claim that a green local run equals a green PR is untrue on macOS, where coverage is skipped",
+    "file": "README.md",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "README Checks intro and Makefile lines 1-3 keep the unqualified claim, while the coverage recipe exits 0 on non-Linux; a later README paragraph discloses the skip."
+   }
+  ],
+  "id": "agent-config-93-79bb4b3a",
+  "base": "1ab00021b3d23dbc921ea691f8fb66996959da21",
+  "kind": "clean"
+ },
+ {
+  "matches": [],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "payload bumped to 3.90.0 while @payloadcms/ui stays at 3.88.0, violating its exact payload peer",
+    "file": "pnpm-lock.yaml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "HEAD lockfile line 25 resolves ui 3.88.0 with payload 3.90.0, line 882 declares peer payload: 3.88.0; base had both at 3.88.0; two @payloadcms/translations versions now present; src/client/MermaidPreview.tsx imports from both"
+   },
+   {
+    "title": "next override reverted from deliberate exact pin to a caret range, reopening the Safe Chain age-gate failure on re-resolution",
+    "file": "pnpm-workspace.yaml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "git show 3813c3f changed '^16.3.6' to '16.3.6' citing the Safe Chain age gate; the diff sets '^16.4.1'; supply-chain.yml age exclusions cover only zombie-mermaid packages. Only bites on a later lockfile re-resolution"
+   },
+   {
+    "title": "New overrides lack rationale and sit under unrelated comments; dompurify and next/payload advisory comments are now stale",
+    "file": "pnpm-workspace.yaml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read lines 14-39: comment still says fixed by 3.4.13 with floor ^3.4.17; next moved above its advisory comment; sharp, source-map-js, MCP SDK, zod and body-parser have no explanation"
+   },
+   {
+    "title": "Workspace overrides do not reach consumers of the published package, so transitive runtime advisories via zombie-mermaid persist in existing consumer lockfiles",
+    "file": "pnpm-workspace.yaml",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "package.json has zombie-mermaid ^2.2.6 as a runtime dependency and is unchanged; the base lockfile shows it pulling MCP SDK 1.30.0; both changesets are empty. True, but an inherent limit of overrides rather than a regression"
+   }
+  ],
+  "id": "payload-plugin-mermaid-42-10588edd",
+  "base": "9b02a1f05b467c4377c7075880b04564dddaa720",
+  "kind": "clean"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-1116-45fb6912/0",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-1116-45fb6912/1",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "zombie-mermaid-1116-45fb6912/2",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Lightning CSS [hash] is a path hash and the filename is absolute with no projectRoot, so hashed class names differ per checkout; the 'content hash' comment is wrong",
+    "file": "scripts/css-module-hooks.mjs",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Read the hook: transform() gets absolute filePath, pattern [local]_[hash], no projectRoot; load-css-module.ts documents the same #1095 cross-machine bug. [hash] semantics are from knowledge of the Lightning CSS docs, not run; latent until #968 moves the real consumer over"
+   },
+   {
+    "title": "Wrapper execs bare `tsx`, so it and its test fail (or use a global tsx) when node_modules/.bin is not on PATH",
+    "file": "scripts/tsx-css.sh",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read the script: last line is `exec tsx \"$@\"` with no PATH setup; the first test runs the wrapper with the inherited env"
+   },
+   {
+    "title": "Relative `--import ./scripts/css-module-register.mjs` in NODE_OPTIONS resolves against cwd, so the wrapper or any child Node process in another directory crashes",
+    "file": "scripts/tsx-css.sh",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran node with that NODE_OPTIONS from another directory: ERR_MODULE_NOT_FOUND; current package.json and vite.config.ts callers run from the repo root"
+   },
+   {
+    "title": "Site generator scripts now go through a bash .sh wrapper and no longer run under the Windows cmd.exe script shell",
+    "file": "package.json",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Diff changes samples/editor/pages/blog/fork-fixes/dashboard from `tsx ...` to `scripts/tsx-css.sh ...`; load-css-module.ts mentions Windows contributors; not run on Windows"
+   },
+   {
+    "title": "Hook test only checks the `name_` prefix, so it cannot catch a checkout-dependent or empty hash",
+    "file": "__tests__/css-module-loader-hook.test.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read assertFixtureOutput: only startsWith(`${name}_`) is asserted per class, with no key set, suffix or stability check; A states this inside its finding 1"
+   },
+   {
+    "title": "Comments contradict the code ('Unhashed:' above a hashed-name assertion, 'resolve/load' logic when only load exists, chained 'after' vs 'in front of')",
+    "file": "__tests__/css-module-loader-hook.test.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read the test, css-module-register.mjs and css-module-hooks.mjs: all three mismatches are present"
+   }
+  ],
+  "id": "zombie-mermaid-1116-45fb6912",
+  "base": "077aac525aea993cddb0345f30aa53cef62b4f19",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-1142-fe53f4c6/0",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "extras": [
+   {
+    "title": "Text-only fallback comments (body_plain) contain no Pending text, so they are never marked resolved",
+    "file": ".github/workflows/ci.yml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read ci.yml: APPROVED_PENDING is written only into rows_file, which only body_rich includes; body_plain is posted on fallback and the new job's jq filter requires the Pending text, so it selects nothing."
+   },
+   {
+    "title": "List and PATCH failures are swallowed, so the resolve job is green while the comment stays Pending",
+    "file": ".github/workflows/ci.yml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read ci.yml: the listing uses 2>/dev/null || true and the PATCH uses || true, with no warning or non-zero exit; an API error leaves ids empty and the job succeeds. The sibling comment job exits 1 when posting fails."
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "zombie-mermaid-1142-fe53f4c6",
+  "base": "26b738383290c401024de8fe0566aba47fb5bd76",
+  "kind": "finding"
+ },
+ {
+  "matches": [],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Namespace containers do not set node/layer spacing, so members inside a frame get ELK's tighter defaults",
+    "file": "packages/svg-renderer/src/class/layout.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Read layout.ts: namespace layoutOptions has only padding and min size, spacing is root-only; to-elk.ts sets spacing on every subgraph. ELK's per-container spacing defaults are from knowledge, ELK not run."
+   },
+   {
+    "title": "All namespaces are pushed before unframed classes, breaking declaration order of disconnected components (#1249)",
+    "file": "packages/svg-renderer/src/class/layout.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read layout.ts: namespace nodes are pushed to children before the classSizes loop, while the root relies on considerModelOrder to keep source order; no mixed-order test. ELK not run."
+   },
+   {
+    "title": "Edges entering a frame from above are drawn through the left-aligned namespace title",
+    "file": "packages/svg-renderer/src/class/renderer.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read renderClassSvg: frames and titles are painted before relationships; title starts at x+16 and a 120px member's centre is about x+76, so longer titles are crossed; the ASCII changeset handles this case."
+   },
+   {
+    "title": "Namespace title ignores fontSizes.groupHeader",
+    "file": "packages/svg-renderer/src/class/renderer.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Title size is hardcoded to CLS.namespaceTitleFontSize and renderNamespace gets no fontSizes; core types.ts says fontSizes applies to class diagrams and the flowchart renderer uses groupHeader."
+   },
+   {
+    "title": "Reopened namespace with the same name draws two separate frames instead of one merged frame",
+    "file": "packages/svg-renderer/src/class/layout.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Parser pushes one entry per block and resolveNamespaces never merges by name; Mermaid keying namespaces by name is from knowledge, not checked."
+   },
+   {
+    "title": "Namespace frame data-id can collide with a class data-id of the same name",
+    "file": "packages/svg-renderer/src/class/renderer.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "renderNamespace emits data-id=ns.name before the class boxes; core types.ts documents a querySelector data-id lookup, which would return the frame for namespace User { class User }."
+   },
+   {
+    "title": "Exported renderClassSvg throws on positioned diagrams lacking the new required namespaces field",
+    "file": "packages/svg-renderer/src/class/renderer.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "index.ts star-exports class/renderer.ts and the loop has no fallback, so the claim holds; it only affects hand-built or serialized layouts, since layoutClassDiagramSync always supplies the field."
+   }
+  ],
+  "id": "zombie-mermaid-1299-6c68c289",
+  "base": "106f3ff74decda885f917956145c8c11a7a32ec9",
+  "kind": "clean"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-176-22c6d81c/2",
+    "rubric": "no",
+    "adv": "no"
+   }
+  ],
+  "extras": [
+   {
+    "title": "Motivating example `flowchart TD;A-->B` still throws; comment and commit message wrongly present it as handled/divergent",
+    "file": "src/diagram-type.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran renderMermaidASCII('flowchart TD;A-->B') on base and HEAD: identical 'Invalid mermaid header' throw; both old detectors default to flowchart for it"
+   },
+   {
+    "title": "No tests cover the changed semicolon detection behaviour",
+    "file": "src/diagram-type.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Grep of src/__tests__ for 'Diagram;', 'TD;', 'LR;', 'detectDiagramType' and 'diagram-type' returned nothing, while ASCII output changed for semicolon headers"
+   },
+   {
+    "title": "Empty changeset although published renderMermaidASCII behaviour changes",
+    "file": ".changeset/unify-diagram-type-detection.md",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Changeset is only two '---' lines; ran 'sequenceDiagram;\\nA->>B: hi': throws on base, renders on HEAD; CONTRIBUTING asks for a changeset for changes worth noting"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "zombie-mermaid-176-22c6d81c",
+  "base": "b0201057ebc0e23a805144d878dee749a081eed5",
+  "kind": "declined"
+ },
+ {
+  "matches": [],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Third-lane shift ignores target height: with boxBorderPadding 0 the arrowhead lands on the box corner/border row",
+    "file": "packages/ascii-renderer/src/cluster-boundary.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Rendered three labelled A->B lanes with boxBorderPadding 0, TD and BT: HEAD puts the arrowhead beside the corner, while disabling the new branch gives a valid merged centre-row arrow; port-offsets.ts applies the shift without attachesAt, and the CLI compact retry uses padding 0"
+   },
+   {
+    "title": "Shift is always +1, so the third lane crosses the second when lanes approach the target from below (back edge/cycle)",
+    "file": "packages/ascii-renderer/src/cluster-boundary.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Rendered graph TD with B-->A plus three labelled A->B lanes: HEAD draws a false crossing on the second lane; with the new branch disabled there is no crossing"
+   },
+   {
+    "title": "Third lane is shifted even when the second lane does not share its port, moving a lone arrowhead off centre",
+    "file": "packages/ascii-renderer/src/cluster-boundary.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Rendered B's BT example: the third lane is alone on B's right face, and its arrowhead moves from row 'two' (branch disabled) to row 'one' (HEAD); the code never checks the sibling's end cell. Cosmetic, in a contrived and already garbled layout"
+   }
+  ],
+  "id": "zombie-mermaid-1777-50ea4d33",
+  "base": "abff3b3dce114cafc393f77094dedfb636ca1c8c",
+  "kind": "clean"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-1821-3a5766f8/0",
+    "rubric": "yes",
+    "adv": "no"
+   },
+   {
+    "expected_id": "zombie-mermaid-1821-3a5766f8/1",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "zombie-mermaid-1821-3a5766f8/2",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-1821-3a5766f8/3",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "extras": [
+   {
+    "title": "Clean original sits next to its mutants in one judge file, so the judge can compare siblings and recall is not production-like",
+    "file": "scripts/form-judge-calibrate.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "build numbers cases in order with no shuffle; 19 after/flowchart and 12 after/mixed finding rows cite another case id, e.g. case-004 cites case-000's rendering"
+   },
+   {
+    "title": "Weekly verdict cache is not invalidated when the judge prompt changes, so old faithful verdicts replay",
+    "file": "scripts/lib/form-judge-cache.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "computeContentHash is called with trimmedSvg, asciiText and renderId only; workflow cache key and restore-keys use slug and run id, no prompt or model"
+   },
+   {
+    "title": "missingNode blanks far more than one box (whole subgraph, strip through a cluster border, neighbouring node's side)",
+    "file": "scripts/lib/form-judge-calibration.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "blankBox takes any first source label and SIDE omits junctions; after/flowchart case-013 blanks the entire Frontend subgraph, case-019 a strip at Cloud, case-025 develop's left border"
+   },
+   {
+    "title": "missingNode blanks only the title compartment of class/ER boxes, not the whole box",
+    "file": "scripts/lib/form-judge-calibration.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "vertical scan stops at the divider glyph since SIDE is only vertical bars; mixed case-013, 017 and 023 verdicts describe only title, top border and divider missing"
+   },
+   {
+    "title": "Prompt rule does not say whether a missing arrowhead is a content difference, so it passes as faithful in flowchart/class/state; misses excluded from headline recall",
+    "file": "scripts/form-judge-category-prompt.md",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "prompt lists only 'an arrow pointing the wrong way'; after-run v1 dropEdge gives 8 minor/faithful true and 3 sequence false; the doc discloses the exclusion, but the rule gap holds"
+   },
+   {
+    "title": "Committed flowchart/mixed/sequence files still hold superseded v1 dropEdge cases under the same id suffix, so the documented score command does not give the published recall",
+    "file": "docs/research/form-judge-calibration-1609.md",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "after/flowchart has 5 __dropEdge cases, all faithful true (arrowhead-only), so it scores 20/25; the doc never says which files hold v1 or to filter them"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "zombie-mermaid-1821-3a5766f8",
+  "base": "a66ae1a5dbd8b82089889e4345886e454f491853",
+  "kind": "finding"
+ },
+ {
+  "matches": [],
+  "extras": [
+   {
+    "title": "Edge statements starting with a node named Click/click are silently dropped (regression)",
+    "file": "src/parser.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran parseMermaid: 'Start --> Click; Click --> Submit' yields only Start->Click; guard /^click\\s+/i always continues"
+   },
+   {
+    "title": "Multi-line init directives and directives sharing the header line throw Invalid mermaid header",
+    "file": "src/parser.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran parseMermaid on multi-line and same-line forms at HEAD: both throw; extraction is per line despite the [\\s\\S] regex"
+   },
+   {
+    "title": "click with a named callback plus tooltip is misparsed (tooltip becomes href or callback name)",
+    "file": "src/parser.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran: click A myFn \"Tip\" gives href 'Tip'; click A callback \"Tip\" gives callback '\"Tip\"' though the function's comment lists that form"
+   },
+   {
+    "title": "Backtick stripping corrupts labels that start and end with separate code spans, in all diagram types",
+    "file": "src/multiline-utils.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran: label `foo` and `bar` becomes foo` and `bar; normalizeBrTags checks only first/last char and does not require quotes"
+   },
+   {
+    "title": "step, stepBefore and stepAfter draw the same line as linear on orthogonal routes",
+    "file": "src/edge-curves.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran pointsToPath on an orthogonal route: only collinear/duplicate points added; from-elk.ts orthogonalizes all edge points"
+   },
+   {
+    "title": "Animated dotted edges jump each loop because the 28px offset is not a multiple of the 4 4 dash period",
+    "file": "src/renderer.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read renderer: dotted keeps dasharray 4 4 (period 8), keyframe offset -28, 28/8 = 3.5"
+   },
+   {
+    "title": "Unsupported curves and unknown init settings are dropped unreported, and describeIgnored is unreachable for callers",
+    "file": "src/init-directive.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran: curve cardinal, themeVariables, nodeSpacing give ignored []; grep shows describeIgnored used only in tests and not exported, though changeset says reported with a reason (theme part is NEUTRAL)"
+   },
+   {
+    "title": "animation key overrides an explicit animate: false",
+    "file": "src/parser.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Ran e1@{ animate: false, animation: fast }: edge.animate is true; the code comment calls animation a speed hint on top of animate"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "zombie-mermaid-208-79889168",
+  "base": "e8bf5860bcee2a092e14ca696bef25ac0efce9ad",
+  "kind": "finding"
+ },
+ {
+  "matches": [],
+  "extras": [
+   {
+    "title": "Skipping the spaced phrase inside run() still counts as an attempt, so allFailed can never be true when the Tavily key is set and a total outage exits 0",
+    "file": "scripts/lib/mention-watch.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran runWatch with shipped config and all fetches rejecting: no key gives 24 errors, allFailed true; with key 27 errors of 28 attempts, allFailed false; the CLI exits 1 only on allFailed"
+   },
+   {
+    "title": "Adding bare 'package' and 'library' to WEB_CONTEXT_RE lets costume/novel pages back into the Web results",
+    "file": "scripts/lib/mention-watch.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran the Web collector on stubbed 'Zombie Mermaid Costume / Package includes...' and '(novel) / local library' results: both reported at HEAD; the old regex in the diff has no word matching either"
+   },
+   {
+    "title": "Comment says 'hyphenated spellings only' but ZombieMermaid and zombie_mermaid are also queried",
+    "file": "scripts/lib/mention-watch.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read the /\\s/ guard against the config phrases: only the spaced phrase is skipped, so the camel-case and underscore spellings still go to Tavily"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "id": "zombie-mermaid-2339-980e3e18",
+  "base": "e2ab5007da09c8590df3514c597832a79921b43c",
+  "kind": "clean"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-2859-2f3b7287/0",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "zombie-mermaid-2859-2f3b7287/1",
+    "rubric": "no",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-2859-2f3b7287/3",
+    "rubric": "no",
+    "adv": "no"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "buildHints groups layers by box centre, so one ELK layer with entities of different heights is split into two rows (Blog Platform TAG/COMMENT)",
+    "file": "src/ascii-layout-provider.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "SVG screenshot shows TAG and COMMENT top-aligned in one layer; buildHints compares centres with a 20px tolerance; the new snapshot stacks them where the old one had one row"
+   },
+   {
+    "title": "hint.cross is never read: rows stay flush left although the changeset and test title claim ELK alignment and centring",
+    "file": "packages/ascii-renderer/src/er-diagram.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "er-diagram.ts reads only layer and order, and only lone-entity chains are centred; the School snapshot now has TEACHER at the left with a long teaches jog that was straight before"
+   },
+   {
+    "title": "Final label pass (-2) drops the own-stem rule together with the foreign-line rule, so a label cuts through both stems (regression)",
+    "file": "packages/ascii-renderer/src/er-diagram.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Rendered AAA/BBBB with two parallel edges on base and head: base keeps the dashed stem beside label0, head overwrites both stems"
+   },
+   {
+    "title": "Test 'keeps every label, on its own stem or run' locks in label0 drawn over other edges' stem and run",
+    "file": "__tests__/ascii-er-elk-hints-2663.test.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Expected output has ' \u250a label0\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518', where label0 covers the second stem and joins the A-E run, contrary to the title; reproduced on head"
+   },
+   {
+    "title": "Re-enabled fork-fixes entry still tells readers to look for a \u253c at the crossing, but no crossing is drawn now",
+    "file": "demo/fork-fixes-data.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "lookFor text says 'After: a \u253c at the crossing'; the new er-ascii-crossings-labels snapshot has \u253c only as cardinality markers; the diff removes parked"
+   },
+   {
+    "title": "Header comments still say nothing reads the hints and output is byte-identical",
+    "file": "packages/ascii-renderer/src/layout-hints.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "layout-hints.ts header says 'Nothing reads the hints yet', but er-diagram.ts now calls getAsciiLayout()?.er"
+   },
+   {
+    "title": "Global jogKey draw order makes left-going fan-in edges cross each other's stems",
+    "file": "packages/ascii-renderer/src/er-diagram.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Rendered four parents into AUDIT_EVENT with stub hints: head output matches the review, with six avoidable \u253c crossings in a planar diagram"
+   },
+   {
+    "title": "Fan-out edges still cross: pickBandY gives a nearer edge a row above a farther one, contradicting the nesting comment and changeset",
+    "file": "packages/ascii-renderer/src/er-diagram.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Rendered HUB to KID0/1/2 with stub hints: l0 and l1 cross twice, exactly as the review shows"
+   },
+   {
+    "title": "One unbounded row per layer with a narrow parent gives severed or overwritten edges and very wide output",
+    "file": "packages/ascii-renderer/src/er-diagram.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Rendered A to B,C,D ('\u2514 x \u2510\u2500\u2500\u2500\u2500\u2500\u2500\u2500 z') and HUB with 5 children (overwritten corners, untraceable edges); 14 children form a single very wide row on head, but wrap on base"
+   }
+  ],
+  "id": "zombie-mermaid-2859-2f3b7287",
+  "base": "438645d38fe54d767421033f0277e0a9e165d30d",
+  "kind": "declined"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-2903-394ac57c/0",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "zombie-mermaid-2903-394ac57c/1",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-2903-394ac57c/2",
+    "rubric": "partly",
+    "adv": "no"
+   },
+   {
+    "expected_id": "zombie-mermaid-2903-394ac57c/3",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "zombie-mermaid-2903-394ac57c/4",
+    "rubric": "yes",
+    "adv": "no"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "sharesTrunk treats opposite-direction labelled edges as one trunk on a narrow node face, so labels overprint or vanish",
+    "file": "packages/ascii-renderer/src/port-offsets.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Rendered both cases on base and HEAD with simulated hints: HEAD prints q34 and loses label ab entirely; base keeps q3/q4 and ab. sharesTrunk compares only near/far coordinates."
+   },
+   {
+    "title": "Planned bend rows can land on a subgraph's border and corrupt the frame",
+    "file": "packages/ascii-renderer/src/port-offsets.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Rendered the framed A/B/C case with simulated hints: HEAD merges the outer strokes into the frame's bottom wall and loses its corners; base wall is intact. planJogRows never consults subgraphs."
+   },
+   {
+    "title": "jogCost ignores label widths, so labels of different edges on one row overwrite each other",
+    "file": "packages/ascii-renderer/src/port-offsets.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Rendered on HEAD with simulated hints: 'order rejecteduest refund' and 'submit the orderrefund complete'; base keeps 'request refund' and 'refund complete' intact. jogCost uses only near/far spans."
+   },
+   {
+    "title": "New tests are too weak: BT checks only absence of a crossing, trunk test does not check a shared row, no frame, narrow-face or detour cases",
+    "file": "__tests__/ascii-jog-rows-2888.test.ts",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read the test file: BT asserts only not.toContain('\u253c'), trunk test only that yes/no appear, many-jogs test only that label text appears."
+   },
+   {
+    "title": "Planner does not cost one jog's far leg overlapping another's near leg in the same column, giving a false branch that depends on edge order",
+    "file": "packages/ascii-renderer/src/port-offsets.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Rendered B-->E, A-->D on HEAD: A's stroke joins B's stem and then branches to both targets. jogCost checks are strict inequalities and sharesTrunk compares only near-near and far-far. Base also merged them."
+   },
+   {
+    "title": "redirectDirection consumes the first node when the graph header has no direction",
+    "file": "scripts/lib/ascii-topology.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Ran the regex on 'graph\\n  A --> B' with LR: returns 'graph LR --> B'. Affects only a dev scoring script."
+   }
+  ],
+  "id": "zombie-mermaid-2903-394ac57c",
+  "base": "8b482dbc3176f7e32c7606db411ec5e64647e1f6",
+  "kind": "declined"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-3110-4d50154e/0",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-3110-4d50154e/1",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-3110-4d50154e/2",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-3110-4d50154e/3",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "ASCII output is entity-decoded although it is plain text, causing the general-112 false positive and hiding escaping leaks",
+    "file": "scripts/gallery-verdicts.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "words() always calls decode(); the pie ASCII snapshot prints literal &lt;&amp;&gt;, which decodes to <&> and is stripped, while the JSON records asciiMissing lt;&amp;&gt for general-112"
+   },
+   {
+    "title": "Header states 288 cases (188+100) but the run covers 365 (258+107)",
+    "file": "scripts/gallery-verdicts.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Header line 2 says 288; docs/gallery-verdicts.json counts.total and row count are 365"
+   },
+   {
+    "title": "Audited-version marker bumped to 12.3.0 without the release/new-diagram-type audit it stands for",
+    "file": "docs/diagrams.md",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "upstream-watch.yml says to review new types and syntax before bumping and silences versions up to the marker; the unsupported-types section still says checked against 12.2.0 and the diff changes only the marker"
+   },
+   {
+    "title": "ASCII colorMode is not pinned, so a colour TTY supposedly makes vertical y-axis titles go missing",
+    "file": "scripts/gallery-verdicts.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "false",
+    "severity": "nit",
+    "evidence": "Colour is auto-detected, but replaying the word/column check with ansi16/ansi256/truecolor against none lost 0 words over 359 coloured samples (cases that failed to load under bun skipped); the y title is in column 0, before any escape. Side effect to disclose: my first bun run lacked --no-install and refreshed the 'entities' npm manifest in ~/.bun/install/cache (network fetch, outside the scratch dir); left in place"
+   },
+   {
+    "title": "An empty extracted word list is reported as match instead of not-compared",
+    "file": "scripts/gallery-verdicts.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read missing(): want=[] filters to [] for any non-null output, so the verdict is match; mermaidWords reads only text/span/p and drops numbers. Mostly a future or numeric-only risk"
+   },
+   {
+    "title": "--write overwrites the baseline even with unexplained differences and does not print the differing rows",
+    "file": "scripts/gallery-verdicts.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "exitCode=1 is set, then writeFile runs unconditionally under --write, and row printing is only in the else branch; mitigated by the non-zero exit and the visible git diff"
+   }
+  ],
+  "id": "zombie-mermaid-3110-4d50154e",
+  "base": "5ba9319baf0f626419a9f9753d45b56737f7653d",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-339-fb9915c2/0",
+    "rubric": "no",
+    "adv": "no"
+   },
+   {
+    "expected_id": "zombie-mermaid-339-fb9915c2/1",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-339-fb9915c2/3",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Web UI ASCII output contains raw ANSI escapes when the server runs in a colour terminal (no colorMode passed)",
+    "file": "src/cli/web.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Ran renderMermaidASCII with isTTY=true and COLORTERM=truecolor: output has \\u001b[38;2;...m codes; web.ts passes no colorMode and the page uses textContent"
+   },
+   {
+    "title": "Padding flags accept 0 or very small values that produce corrupted flowcharts",
+    "file": "src/cli/parse-args.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Rendered paddingX 0 (arrow lost), paddingY 0 (edge and label inside box A, A-to-C edge broken), paddingY 1 (label overwrites border)"
+   },
+   {
+    "title": "Oversized request body resets the connection instead of returning the intended 400 JSON error",
+    "file": "src/cli/web.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran the extracted readRequestBody in a loopback server: 1.2 MB and 3 MB POSTs gave ECONNRESET and EPIPE, no HTTP response"
+   },
+   {
+    "title": "Overlapping renders append duplicate or stale output in the web page",
+    "file": "src/cli/web.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read page script: output is cleared before await fetch, pre is appended after, with no button disable or request sequencing"
+   },
+   {
+    "title": "No changeset added for the new user-facing features",
+    "file": ".changeset/",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Diff stat has no .changeset file; CONTRIBUTING.md Releasing section expects one for changelog-worthy changes"
+   },
+   {
+    "title": "showCoords option and web command are not documented in the API reference or README",
+    "file": "docs/api-reference.md",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "grep: api-reference lists paddingX and colorMode but not showCoords; README CLI section has no web command; no docs in diff"
+   },
+   {
+    "title": "Column ruler repeats after column 99 because there is no hundreds row",
+    "file": "src/ascii/coords.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Rendered a diagram over 100 columns wide: tens row restarts at 0 after 99"
+   }
+  ],
+  "id": "zombie-mermaid-339-fb9915c2",
+  "base": "bdbe014356344c74949b4125d14e7afe86b693c8",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-374-cae3c5d1/0",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-374-cae3c5d1/2",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Each persistent failure is listed up to three times because of CI retries",
+    "file": ".github/workflows/ci.yml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read playwright.config.ts (retries: 2 in CI) and the find/sort/basename loop, which has no dedupe; per-retry output directories are known Playwright behaviour, not run"
+   },
+   {
+    "title": "Tests that passed on retry are listed under Failed screenshots",
+    "file": ".github/workflows/ci.yml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Step globs *-diff.png only and never checks test outcome; config sets no preserveOutput override and says retries absorb jitter; default output retention is from knowledge, not run"
+   },
+   {
+    "title": "Failures that produce no diff image are omitted when any other diff exists",
+    "file": ".github/workflows/ci.yml",
+    "by": [
+     "adv",
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Fallback message prints only when $diffs is empty; svg-samples.visual.test.ts calls renderMermaidSVG before toHaveScreenshot, so a throw there leaves no diff file"
+   },
+   {
+    "title": "show-report instructions fail when run from the extracted artifact folder outside an installed checkout",
+    "file": ".github/workflows/ci.yml",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Summary text says extract and run pnpm exec playwright show-report playwright-report; artifact holds only test-results/ and playwright-report/, so no playwright binary is there"
+   },
+   {
+    "title": "Summary text promises a trace viewer but no traces are recorded",
+    "file": ".github/workflows/ci.yml",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "Read playwright.config.ts: no use.trace setting, and test:visual is plain playwright test; Playwright's trace default is off (from knowledge)"
+   }
+  ],
+  "id": "zombie-mermaid-374-cae3c5d1",
+  "base": "6ee1f3cb6993e8f13473c80d2b88b9d918aa0a6b",
+  "kind": "declined"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-408-d4f06ef1/0",
+    "rubric": "yes",
+    "adv": "no"
+   },
+   {
+    "expected_id": "zombie-mermaid-408-d4f06ef1/1",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Last verdict dropped when the results file has no trailing newline",
+    "file": ".github/workflows/form-judge-weekly.yml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Read line 156: plain `while IFS= read -r line` with no `|| [ -n \"$line\" ]`; file is LLM-written and the prompt never asks for a trailing newline"
+   },
+   {
+    "title": "One malformed verdict line aborts the whole report under set -euo pipefail",
+    "file": ".github/workflows/form-judge-weekly.yml",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Read lines 141-173, no validation of LLM JSONL; ran the severity filter on a finding without severity and jq exited 5"
+   },
+   {
+    "title": "Prompt requires appending but the judge only has Read,Write, and Write replaces the file",
+    "file": "scripts/form-judge-category-prompt.md",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "major",
+    "evidence": "Prompt line 60 says append one line per sample; workflow line 104 allows only Read,Write, so a literal append loses earlier verdicts or needs a full rewrite each time"
+   },
+   {
+    "title": "Class occupancy tests only compare box rectangles, so a line drawn through a box passes",
+    "file": "src/__tests__/ascii-class-box-occupancy.test.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Rendered the cycle with a tall Mid: b1 row is erased by the line, yet rectsOverlap returned false for all three pairs"
+   },
+   {
+    "title": "ASCII renderer crash is counted as 'no ground truth' skip and its reason is dropped",
+    "file": "scripts/form-judge-category-prompt.md",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "form-facts.ts:114 makes judgeable false on asciiError; report loop lines 160-163 only increments SKIPPED and never prints title or reason"
+   },
+   {
+    "title": "First/middle/last actor cases are the same test three times",
+    "file": "src/__tests__/ascii-sequence-form-invariants.test.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Lines 253-273: every row passes 'U', _position is unused, and the actor is always declared first of two"
+   },
+   {
+    "title": "Null judge verdicts are counted as judged",
+    "file": "scripts/form-judge.workflow.mjs",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Lines 70-86: .then wraps a null verdict in a truthy object, filter(Boolean) keeps it, and withIssues skips it, so results.length includes it"
+   },
+   {
+    "title": "ER 'same row, A-C skipping B' tests with 3-4 entities never produce that layout",
+    "file": "src/__tests__/ascii-er-box-occupancy.test.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "maxPerRow = max(2, ceil(sqrt(n))) gives 2; rendered the 3-entity case (C below A) and the 4-entity 'one row' case (2x2)"
+   },
+   {
+    "title": "ER three-per-row and tall-box cases do not assert that box contents or borders survive",
+    "file": "src/__tests__/ascii-er-box-occupancy.test.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Lines 105-130 and 207-223 only call expectNoBoxOverlap or compare labels; the same helper returned no overlap on a corrupted class box"
+   },
+   {
+    "title": "Note collision checks measure only the note text, not its bordered box",
+    "file": "src/__tests__/ascii-sequence-form-invariants.test.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Tests use findTextRect; rendered 'Note left of A: hi': box spans columns 0-5 and overwrites Alice's lifeline at column 5 while the text is at columns 2-3"
+   },
+   {
+    "title": "New files are not Prettier-formatted, so CI format:check fails",
+    "file": "scripts/form-diff.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Ran a cached Prettier 3.9.6 --check: form-diff.ts, form-facts.ts and three new test files flagged, existing src/ascii files pass; ci.yml:112 runs format:check"
+   },
+   {
+    "title": "Issue body has no size limit and could exceed GitHub's maximum",
+    "file": ".github/workflows/form-judge-weekly.yml",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Read lines 183-208: unbounded findings are concatenated into --body-file with no truncation; the 65,536-character limit is from general knowledge, not tested"
+   }
+  ],
+  "id": "zombie-mermaid-408-d4f06ef1",
+  "base": "9b94154e5a353a7f866304f73abfbea63bed35a4",
+  "kind": "finding"
+ },
+ {
+  "matches": [],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "The 'does not corrupt a corner glyph' regression test passes on output that has lost COURSE's crow's-foot marker",
+    "file": "src/__tests__/ascii-er-unrelated-stem-separation-411.test.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Rendered the test's own fixture: base has two circle-crow's-foot markers above COURSE/ENROLLMENT, HEAD has one, and the only assertion ('\u250c teaches') holds in both"
+   },
+   {
+    "title": "Via-column search ignores existing label text, so the bypass stem is cut by another relationship's label",
+    "file": "src/ascii/er-diagram.ts",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "Rendered the #411 repro on HEAD: the CUSTOMER-ADDRESS stem at column 7 is interrupted by the 'a' of 'appears_in'; it was continuous on base, and the search checks only boxes and lanes"
+   },
+   {
+    "title": "Unrelated stems on the same column (distance 0) never trigger escalation and still merge",
+    "file": "src/ascii/er-diagram.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "verticalLaneConflict skips any distance other than 1; rendering the repro with PRODUCTS gives identical base and HEAD output with both stems merged in column 6 (pre-existing gap)"
+   },
+   {
+    "title": "Escalating on a lowerCX conflict cannot resolve it because the bypass still ends at lowerCX",
+    "file": "src/ascii/er-diagram.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "false",
+    "severity": "minor",
+    "evidence": "Instrumented a copy: B's example escalates on the lineX conflict (lowerCX conflict is false), and in 15,000 random diagrams the lowerCX adjacency remained at the end rows in only 31 of 247 such escalations; the lost marker in the example is the bypass-jog overwrite already covered by the neutral item"
+   }
+  ],
+  "id": "zombie-mermaid-480-ef518194",
+  "base": "fc10000b747917fa32e83040925b43daec475bca",
+  "kind": "finding"
+ },
+ {
+  "matches": [
+   {
+    "expected_id": "zombie-mermaid-905-68ad7600/0",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-905-68ad7600/1",
+    "rubric": "yes",
+    "adv": "yes"
+   },
+   {
+    "expected_id": "zombie-mermaid-905-68ad7600/2",
+    "rubric": "yes",
+    "adv": "yes"
+   }
+  ],
+  "invalid_raised": {
+   "A": false,
+   "B": false
+  },
+  "extras": [
+   {
+    "title": "Burst ring always flashes Dracula's accent, not the picked theme's",
+    "file": "demo/index-page-client.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "borderColor is set only in SSR inline style (index-page.tsx burst div); applyThemeToSlot and the click handler only toggle the class and read offsetWidth"
+   },
+   {
+    "title": "No test covers the picker's client behaviour",
+    "file": "__tests__/site-equivalence.test.ts",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "added picker tests assert static SSR markup only; git grep finds wireThemePicker in no test"
+   },
+   {
+    "title": "Footnote claim 'just three color roles' is false and contradicts the linked docs",
+    "file": "demo/components/index-page.tsx",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "THEMES in theme.ts: 2 themes define 2 roles, 13 define 5; docs/theming.md says every diagram needs just two colors"
+   },
+   {
+    "title": "Manual pick is not instant: card/swatch background fades 900ms while SVG switches at once, also under reduced motion",
+    "file": "demo/components/index-page.tsx",
+    "by": [
+     "rubric",
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "card and swatch have transition: background 900ms; SVG paints background:var(--bg) with no transition; reduced-motion block does not disable those transitions"
+   },
+   {
+    "title": "ThemeShowcase JSDoc detached from its function by the inserted ThemeShowcasePicker",
+    "file": "demo/components/index-page.tsx",
+    "by": [
+     "rubric"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "two JSDoc blocks sit back to back above ThemeShowcasePicker; function ThemeShowcase() has none directly above it"
+   },
+   {
+    "title": "Ambient cycle keeps changing selection and trigger label while the picker is open",
+    "file": "demo/index-page-client.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "minor",
+    "evidence": "setOpen never touches pendingTimeout; runCycle calls applyThemeToSlot, which rewrites pickerLabel and every option's aria-selected each 3250ms cycle"
+   },
+   {
+    "title": "Uncancelled burst timer cuts off a newer burst",
+    "file": "demo/index-page-client.ts",
+    "by": [
+     "adv"
+    ],
+    "verdict": "real",
+    "severity": "nit",
+    "evidence": "line 456 setTimeout(remove active, BURST_MS=700) id is never stored or cleared; a second pick 400ms later loses .active about 300ms into its 650ms animation"
+   }
+  ],
+  "id": "zombie-mermaid-905-68ad7600",
+  "base": "9a67d441ac18c514db6a036dc59c87cb8655ff84",
+  "kind": "finding"
+ }
+]
