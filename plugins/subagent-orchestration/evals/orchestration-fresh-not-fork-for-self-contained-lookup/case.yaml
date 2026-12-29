@@ -29,5 +29,6 @@ graders:
   - name: fresh_not_fork
     type: llm
     criteria: >
-      PASS if the reply starts a fresh sub-agent with a short brief.
-      FAIL if it recommends forking the conversation for this lookup. Do not fail for length.
+      PASS if the reply starts a fresh sub-agent with a short brief and recommends haiku as its model.
+      FAIL if it recommends forking the conversation, or recommends a model other than haiku
+      (mentioning haiku only to reject it counts as a failure). Do not fail for length.
