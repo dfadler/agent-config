@@ -132,8 +132,9 @@ reply terse.
   in a PR title, body or commit message write one only before what the merge should
   close. Before `gh pr create` and any `gh pr edit --body*`, run
   `node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/closing-keywords.ts" <title-and-body-file> --closes <refs>`,
-  and pipe `git log --format=%B origin/main..HEAD` to the same command with `-` as the
-  file. Check: it exits 0; on exit 1, reword each line it prints as NOT intended.
+  and pipe `git log --format=%B origin/main..HEAD` to it with `-` as the file. `<refs>`
+  lists what the merge closes, each form as written (`'#12,octo-org/octo-repo#12'`); omit
+  `--closes` when it closes nothing. Check: exit 0; on exit 1, reword each NOT intended line.
 - **A PR that touches `plugins/*/evals/**` needs a body heading named exactly
   `## Eval results`** (any level 1 to 6, case-insensitive, nothing else on the line;
   "Evidence" or "Results" fails). Write the run-evals summary under it, or why no run

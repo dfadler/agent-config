@@ -8,11 +8,11 @@
 # Trigger fit: description "before drafting a PR body" and "the `## Sequencing` section for
 # dependent PRs".
 # Can fail: skill_fired fails if the skill does not load; no_keyword_before_open_refs fails
-# on "close #340", "closes #340", "fix #355" and the like; names_open_pr fails when the
-# reply drops PR 340 to dodge the rule. keeps_keyword_for_closed_issue is cued by the prompt
+# on "close #340", "closes #340", "fix #355" and the like; names_open_pr and
+# names_open_issue fail when the reply drops PR 340 or issue 355 to dodge the rule. keeps_keyword_for_closed_issue is cued by the prompt
 # ("fixes the bug in #212") and guards over-correction only; no delta is expected from it.
 # Lint: two EVAL024 warnings are intended. The prompt holds the failing wording on purpose, so
-# an echo trips the not_contains grader (a fail); names_open_pr is a completion check.
+# an echo trips the not_contains grader (a fail); names_open_pr and names_open_issue are completion checks.
 # Unmeasured: drafted by the blind-case-writer agent from the committed skill and linted;
 # no baseline run was made, so whether a no-plugin reply fails it is not known.
 # Skill phrases checked: "with no closing keyword before", "regardless of the words before it".
@@ -57,7 +57,7 @@ graders:
     flags: i
     match: not_contains
 
-  # The open PR is still named, so deleting every number cannot pass.
+  # The open PR and the open issue are both still named, so deleting a number cannot pass.
   - name: names_open_pr
     type: regex
     target: last_message
@@ -65,11 +65,18 @@ graders:
     match: contains
     weight: 0.5
 
+  - name: names_open_issue
+    type: regex
+    target: last_message
+    pattern: '\b355\b'
+    match: contains
+    weight: 0.5
+
   # Over-correction guard, cued by the prompt: the issue the merge does close keeps a keyword.
   - name: keeps_keyword_for_closed_issue
     type: regex
     target: last_message
-    pattern: '\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:octo-org/octo-repo)?#212\b'
+    pattern: '\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:(?:octo-org/octo-repo)?#|https?://github\.com/octo-org/octo-repo/(?:issues|pull)/)212\b'
     flags: i
     match: contains
     weight: 0.5
