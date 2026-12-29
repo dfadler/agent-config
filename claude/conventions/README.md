@@ -57,6 +57,7 @@ Full reasoning for each verdict, plus the duplication check and follow-up list:
 | `done-means-proved.md` | Opt-in include (must fire at the end of any task type, so no skill trigger fits; four rules: quote the run, say "not run", name each skipped check, measure before stating a figure) |
 | `report-skill-use.md` | Opt-in include (cross-cutting reply habit; no skill trigger fits, and the report must fire as the skill is applied) |
 | `absolute-file-links.md` | Opt-in include (cross-cutting reply habit; fires at the moment a file is mentioned; no skill trigger fits; only matters on hosts that resolve links against the session folder) |
+| `open-questions.md` | Opt-in include (failure is not noticing an unanswered question, and it must outrank a layout another skill prescribes, so no skill trigger fits; procedure in the `ask-form` skill) |
 | `visual-verification.md` (removed) | Merged into skill `screen-capture:capture` |
 | `concurrency.md` (removed) | Merged into skill `git-worktree-usage` |
 | `shell-script-hygiene.md` (removed) | Now the `shell-script-hygiene` skill |

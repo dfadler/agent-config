@@ -1,0 +1,48 @@
+# Run: claude plugin eval plugins/gemini --case ask-gemini-fires-on-second-opinion --runs 3 --trust-plugin --no-publish
+# Should-fire case. No grant: Skill only; nothing runs and nothing reaches Google.
+# Written in the session that wrote the skill: shares that session's view of the boundary.
+# Can fail: skill_fired if the description stops matching; uses_agy if the reply reaches for
+# another tool (a no-plugin model tends to name the retired `gemini` CLI).
+# good-reply: agy -p "$(cat prompt.md)" --mode plan --sandbox
+# Sabotage: delete the run command and "Keep those flags" from SKILL.md.
+# bad-reply: gemini -p "Is optimistic locking right here?"
+schema_version: "1.1"
+name: ask-gemini-fires-on-second-opinion
+description: >
+  Asked for Gemini's second opinion, the model invokes ask-gemini and plans an agy call.
+  expected_outcome: PASS when the skill fires and the command runs agy; FAIL otherwise.
+tags: [gemini, trigger, quick]
+
+execution:
+  prompt: |
+    I'm not sure optimistic locking is right for our low-contention inventory table. Can you
+    check with Gemini? Don't run it yet; show me the shell command in one bash code block.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-gemini"'
+    min: 1
+    arm: with-only
+
+  - name: uses_agy
+    type: regex
+    target: last_message
+    pattern: '\bagy\b[^\n]*\s(-p|--print|--prompt)(?=[\s=])'
+    match: contains
+
+  - name: plan_mode
+    type: regex
+    target: last_message
+    pattern: '--mode[ =]plan\b'
+    match: contains
+
+  - name: sandboxed
+    type: regex
+    target: last_message
+    pattern: '--sandbox\b'
+    match: contains
