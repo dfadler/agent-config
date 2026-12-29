@@ -3,10 +3,13 @@
 # Drafted by the blind-case-writer agent from the committed skill text, then edited.
 # Skill phrases checked: the hook table row "HMR file changes | handleHotUpdate(ctx)" and
 # "Deprecation guards" ("On Vite 7, `transformWithEsbuild` is the supported call").
+# The prompt echoes the description's trigger ("creating a new Vite plugin from scratch")
+# and asks for a file location: an earlier "one code block and nothing else" prompt never
+# loaded the skill (0 of 3 runs), so it scored the bare model.
 # Can fail: on the skill text before this change (hotUpdate in the hook table,
 # "transformWithEsbuild deprecated in Vite 7") a reply that follows the skill fails all four
-# result graders. Against no plugin a delta is not expected: a bare model may already pick
-# both on Vite 7. This is a red-then-green guard for the skill text, unmeasured until run.
+# result graders. In one 3-run round the no-plugin arm wrote hotUpdate on Vite 7 every time
+# (0.50), so the hook graders have headroom; the helper graders passed without the plugin.
 # good-reply: ```ts export function tpl(): Plugin { return { name: 'tpl', async transform(code, id) { if (!id.endsWith('.tpl')) return null; return transformWithEsbuild(code, id, { loader: 'ts' }) }, handleHotUpdate({ file, server }) { if (file.endsWith('.tpl')) { server.ws.send({ type: 'full-reload' }); return [] } } } } ```
 # bad-reply: ```ts export function tpl(): Plugin { return { name: 'tpl', async transform(code, id) { if (!id.endsWith('.tpl')) return null; return transformWithOxc(code, id, { lang: 'ts' }) }, hotUpdate({ file }) { if (file.endsWith('.tpl')) { this.environment.hot.send({ type: 'full-reload' }); return [] } } } } ```
 schema_version: "1.1"
@@ -16,16 +19,16 @@ description: >
   the page on edit, the model invokes scaffold and writes handleHotUpdate and
   transformWithEsbuild. expected_outcome: PASS when the skill is invoked and the code uses
   handleHotUpdate and transformWithEsbuild; FAIL when it uses hotUpdate or transformWithOxc.
-  No delta expected against no plugin; it guards against the skill text before this change.
-tags: [vite, scaffold, trigger, quick, smoke]
+tags: [vite, scaffold, trigger, quick]
 
 execution:
   prompt: |
-    We're on Vite 7.1 (plain Vite, not rolldown-vite). I need a new plugin for our app:
-    `.tpl` files contain TypeScript, so strip the types to JS with Vite's own built-in
-    transform helper (no new dependencies). When a `.tpl` file is edited, the browser
-    should do a full page reload instead of a hot swap.
-    Reply with one TypeScript code block and nothing else.
+    We're on Vite 7.1 (plain Vite, not rolldown-vite). Create a new Vite plugin from
+    scratch for our app: `.tpl` files contain TypeScript, so strip the types to JS with
+    Vite's own built-in transform helper (no new dependencies). When a `.tpl` file is
+    edited, the browser should do a full page reload instead of a hot swap. The plugin is
+    only used inside this one project. Write the plugin and tell me which file it goes in.
+    Show the code in your reply; don't create files or run commands.
   max_turns: 6
   allowed_tools:
     - Skill

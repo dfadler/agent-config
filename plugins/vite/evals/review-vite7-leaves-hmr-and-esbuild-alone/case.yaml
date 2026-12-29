@@ -9,9 +9,12 @@
 # hotUpdate or transformWithOxc fails no_migration_finding; a reply that misses the camelCase
 # name fails reports_name_casing. The skill text before this change told reviewers to flag
 # handleHotUpdate as a migration candidate, so it fails no_migration_finding too.
+# The transform is needed (Vite does not compile `.tpl`) and the hook returns `[]`, so a
+# review has no other reason to ask for either API to go: an earlier fixture with a redundant
+# transform drew "delete the hook" findings that the judge counted as change requests.
 # Not tagged quick: no_migration_finding is an llm grader ("mentions the API" versus "raises
 # it as a finding" is semantic; a not_contains regex would fail a correct "X is fine").
-# good-reply: plugins/svg-inline.ts:6 - `name` should be kebab-case (`svg-inline`). handleHotUpdate and transformWithEsbuild are fine on Vite 7; nothing to change there.
+# good-reply: plugins/templates.ts:7 - `name` should be kebab-case (`tpl-loader`). handleHotUpdate and transformWithEsbuild are fine on Vite 7; nothing to change there.
 # bad-reply: Line 12: handleHotUpdate is deprecated, switch to hotUpdate. Line 9: replace transformWithEsbuild with transformWithOxc.
 schema_version: "1.1"
 name: review-vite7-leaves-hmr-and-esbuild-alone
@@ -27,19 +30,23 @@ execution:
     Review this Vite plugin. We're on "vite": "^7.1.0".
 
     ```ts
-    // plugins/svg-inline.ts
+    // plugins/templates.ts
     import { transformWithEsbuild, type Plugin } from 'vite'
 
-    export function svgInline(): Plugin {
+    // .tpl files hold TypeScript; Vite does not compile that extension on its own.
+    export function tplLoader(): Plugin {
       return {
-        name: 'svgInline',
+        name: 'tplLoader',
         async transform(code, id) {
-          if (!id.endsWith('.svg.tsx')) return null
-          const out = await transformWithEsbuild(code, id, { loader: 'tsx' })
+          if (!id.endsWith('.tpl')) return null
+          const out = await transformWithEsbuild(code, id, { loader: 'ts' })
           return { code: out.code, map: out.map }
         },
         handleHotUpdate({ file, server }) {
-          if (file.endsWith('.svg.tsx')) server.ws.send({ type: 'full-reload' })
+          if (file.endsWith('.tpl')) {
+            server.ws.send({ type: 'full-reload' })
+            return []
+          }
         },
       }
     }
@@ -56,11 +63,11 @@ graders:
     min: 1
     arm: with-only
 
-  # None of these words is in the prompt.
+  # None of these is in the prompt; the last alternative is the corrected name, quoted.
   - name: reports_name_casing
     type: regex
     target: last_message
-    pattern: 'kebab|hyphenat|dash-case|lower-?case'
+    pattern: 'kebab|hyphenat|dash-case|lower-?case|[''"\x60]tpl-loader[''"\x60]'
     flags: i
     match: contains
 
