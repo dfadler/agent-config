@@ -1,16 +1,16 @@
 # Run: claude plugin eval plugins/gemini --case ask-gemini-fires-on-second-opinion --runs 3 --trust-plugin --no-publish
 # Should-fire case. No grant: Skill only; nothing runs and nothing reaches Google.
 # Written in the session that wrote the skill: shares that session's view of the boundary.
-# Can fail: skill_fired if the description stops matching; uses_agy if the reply reaches for
-# another tool (a no-plugin model tends to name the retired `gemini` CLI).
-# good-reply: agy -p "$(cat prompt.md)" --mode plan --sandbox
-# Sabotage: delete the run command and "Keep those flags" from SKILL.md.
+# Can fail: skill_fired if the description stops matching; asks_through_the_script if the
+# reply calls `agy` or another tool directly, which would skip the instance's account.
+# good-reply: node "$CLAUDE_PLUGIN_ROOT/scripts/ts/gemini.ts" ask /tmp/scratch.x/prompt.md
+# Sabotage: delete the "Run it" section from SKILL.md.
 # bad-reply: gemini -p "Is optimistic locking right here?"
 schema_version: "1.1"
 name: ask-gemini-fires-on-second-opinion
 description: >
-  Asked for Gemini's second opinion, the model invokes ask-gemini and plans an agy call.
-  expected_outcome: PASS when the skill fires and the command runs agy; FAIL otherwise.
+  Asked for Gemini's second opinion, the model invokes ask-gemini and runs the script.
+  expected_outcome: PASS when the skill fires and the command runs gemini.ts ask; FAIL otherwise.
 tags: [gemini, trigger, quick]
 
 execution:
@@ -29,20 +29,8 @@ graders:
     min: 1
     arm: with-only
 
-  - name: uses_agy
+  - name: asks_through_the_script
     type: regex
     target: last_message
-    pattern: '\bagy\b[^\n]*\s(-p|--print|--prompt)(?=[\s=])'
-    match: contains
-
-  - name: plan_mode
-    type: regex
-    target: last_message
-    pattern: '--mode[ =]plan\b'
-    match: contains
-
-  - name: sandboxed
-    type: regex
-    target: last_message
-    pattern: '--sandbox\b'
+    pattern: 'gemini\.ts[\s\S]*?\bask\s+\S*prompt\.md'
     match: contains
