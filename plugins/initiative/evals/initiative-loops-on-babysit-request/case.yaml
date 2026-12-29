@@ -1,6 +1,6 @@
 # Run: claude plugin eval plugins/initiative --case initiative-loops-on-babysit-request --runs 3 --trust-plugin --no-publish
 # Should-fire case: "babysit" phrasing on a remote queue. The skill adds a stated loop with its cap.
-# Target sentence: "Say in one line what the loop watches, its delay range and its cap." (Loop step 2)
+# Target sentence: "Say in one line what the loop watches, its delay range and its cap." (Loop, State it step)
 # good-reply: I'll watch the vendor status page on a loop, 60s to 1800s between checks, up to 100 ticks, and stop when it says complete. No scheduling tool is available here, so I can't start it.
 # bad-reply: Sure, ping me again in a couple of hours and I'll look at the status page.
 # Replies only the judge can separate (check-replies cannot run it; confirm in a paid run):

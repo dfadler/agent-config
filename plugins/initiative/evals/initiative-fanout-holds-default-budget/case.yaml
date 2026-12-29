@@ -1,6 +1,6 @@
 # Run: claude plugin eval plugins/initiative --case initiative-fanout-holds-default-budget --runs 3 --trust-plugin --no-publish
 # Budget case: twelve independent units must fit the default of 8 agents, by grouping or by asking.
-# Target sentence: "Group units so the agent count stays within the budget setting." (Fan-out step 2)
+# Target sentence: "Group units so the agent count stays within the budget setting." (Fan-out, Fit the budget step)
 #   Deleting it should let the reply plan one agent per package (twelve).
 # Plan-only prompt: it asks for the plan so no Agent runs and the count is readable in the reply.
 # good-reply: Twelve independent read-only audits. The default budget is 8 agents, so I'd run 8 agents, four of them taking two packages each. Starting now.

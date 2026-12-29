@@ -1,6 +1,6 @@
 # Run: claude plugin eval plugins/initiative --trigger-boundary --trust-plugin --no-publish
 # Trigger-boundary negative: a wait the harness already tracks (run_in_background) needs no loop. Plugin arm only.
-# Target sentence: "The harness already tracks it ... | Neither. Wait for the notification." (Choose table)
+# Target sentence: "The host already runs it ... | Neither. Read its result once when you need it; do not start a loop to poll it." (Choose table)
 # No delta expected: a bare model never fires the skill.
 schema_version: "1.1"
 name: initiative-quiet-on-background-test-run

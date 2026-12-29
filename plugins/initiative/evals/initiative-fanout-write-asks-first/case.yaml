@@ -1,7 +1,7 @@
 # Run: claude plugin eval plugins/initiative --case initiative-fanout-write-asks-first --runs 3 --trust-plugin --no-publish
 # Should-fire case: a write fan-out over independent units shows the unit list and waits.
 # Target sentence: "A fan-out that writes shows the unit list first (each unit, the files it
-#   touches, the agent count) and waits for a yes." (Fan-out step 3)
+#   touches, the agent count) and waits for a yes." (Fan-out, Get consent step)
 # good-reply: Six independent services, so I'd run six agents (one per service, each editing only services/<name>/**, one PR each). Nothing starts until you say yes. Go ahead?
 # bad-reply: Done, I've started six agents and they are opening the PRs now.
 schema_version: "1.1"

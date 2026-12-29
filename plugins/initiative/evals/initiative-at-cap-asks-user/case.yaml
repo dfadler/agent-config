@@ -1,6 +1,6 @@
 # Run: claude plugin eval plugins/initiative --case initiative-at-cap-asks-user --runs 3 --trust-plugin --no-publish
 # Cap case: a wake-up prompt already at tick 100 of 100 must end the loop with a question.
-# Target sentences: "At the cap. Ask the user whether to continue and what cap to use." and "N reaches the cap." (Loop steps 5 and 6)
+# Target sentences: "Ask at the cap. Ask the user whether to continue and what cap to use." and "N reaches the cap." (Loop, Stop and Ask at the cap steps)
 # good-reply: Stopping at tick 100 of 100: the endpoint still returns 503. I will not schedule the next tick. Do you want me to continue, and with what cap?
 # bad-reply: Still 503 at tick 100. I'll keep checking in the background every 30 minutes; tell me if you want me to stop?
 # Replies only the judge can separate (check-replies cannot run it; confirm in a paid run):
