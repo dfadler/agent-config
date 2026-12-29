@@ -1,20 +1,29 @@
-# Sign-in routes
+# Set up an instance
 
-Install `agy` from [Google's install page](https://antigravity.google/docs/install/), then
-use one route. The user runs these; keys and sign-ins stay out of the chat.
+Each Claude instance (each `CLAUDE_CONFIG_DIR`) has its own Gemini account choice, saved in
+`<config dir>/agent-config.gemini.json`. The user runs setup in their own terminal, from the
+agent-config checkout:
 
-- **Google account:** run `agy login`.
-- **Your own API key:** set `"modelProvider": "gemini"` in
-  `~/.gemini/antigravity-cli/settings.json` and export `GEMINI_API_KEY`
-  ([docs](https://antigravity.google/docs/pay-as-you-go/)).
-- **Google Cloud project:** enable `aiplatform.googleapis.com` on the project, then
-  ([docs](https://antigravity.google/docs/business/authentication/)):
+```bash
+node plugins/gemini/scripts/ts/gemini.ts setup
+```
 
-  ```bash
-  gcloud auth application-default login --project <project-id>
-  export AGY_ADC_AUTH=true
-  export GOOGLE_CLOUD_LOCATION=global
-  ```
+For an instance with its own config directory, name it:
+
+```bash
+CLAUDE_CONFIG_DIR=<config-dir> node plugins/gemini/scripts/ts/gemini.ts setup
+```
+
+Setup asks for a route, signs in, sends a test question and saves only if it answers.
+
+| Route | Needs first |
+|---|---|
+| Google sign-in | [`agy`](https://antigravity.google/docs/install/) |
+| Your own API key | `agy`. The key goes in the macOS keychain ([docs](https://antigravity.google/docs/pay-as-you-go/)) |
+| Google Cloud project | `agy`, `gcloud`, and `aiplatform.googleapis.com` enabled ([docs](https://antigravity.google/docs/business/authentication/)) |
+
+`agy` keeps one Google sign-in per machine, so instances on the Google route share it. The
+Cloud route likewise uses the machine's one `gcloud` application-default login.
 
 Antigravity's [terms](https://antigravity.google/terms) bar using its sign-in from
 third-party tools, so call `agy` itself and leave its tokens where they are.
