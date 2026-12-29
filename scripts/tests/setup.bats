@@ -81,6 +81,16 @@ refute_file_has() {
   [ "$(readlink "$HOME/.claude/skills/demo-plugin")" = "$FAKE_REPO/plugins/demo-plugin" ]
 }
 
+@test "CLAUDE_CONFIG_DIR redirects every write away from HOME/.claude" {
+  export CLAUDE_CONFIG_DIR="$SANDBOX/other-config"
+  run_setup
+  assert_success
+  [ ! -e "$HOME/.claude" ]
+  [ -f "$CLAUDE_CONFIG_DIR/CLAUDE.md" ]
+  [ "$(readlink "$CLAUDE_CONFIG_DIR/commands/demo.md")" = "$FAKE_REPO/claude/commands/demo.md" ]
+  [ "$(readlink "$CLAUDE_CONFIG_DIR/skills/demo-plugin")" = "$FAKE_REPO/plugins/demo-plugin" ]
+}
+
 @test "links the plugin as a directory, not its contents" {
   run_setup
   assert_success

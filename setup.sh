@@ -116,6 +116,8 @@ if [[ -n "$SKIP_LIST" && "$INCLUDE_SET" == 1 ]]; then
 fi
 
 REPO_ROOT="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Claude config dir: CLAUDE_CONFIG_DIR when set (e.g. a second account), else ~/.claude.
+CLAUDE_DIR="${CLAUDE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}"
 
 # --skip's and --include's values, each split on commas into an array.
 # Declared even when empty so `set -u` never trips on ${arr[@]} below —
@@ -294,7 +296,7 @@ esac
 # --include replaces the plugin/command overrides below, and a convention named
 # on the command line is left alone. Without the file this block does nothing
 # and Node is not needed.
-FEATURES_FILE="$HOME/.claude/agent-config.json"
+FEATURES_FILE="$CLAUDE_DIR/agent-config.json"
 JSON_SKIPPED=()
 if [[ -f "$FEATURES_FILE" ]]; then
   if ! command -v node >/dev/null 2>&1 ||
@@ -563,13 +565,13 @@ apply_plan() {
         esac
         ;;
       register-hook)
-        ensure_hook_registered "$a" "${d:-}" "$b" "$HOME/.claude/settings.json" "$c"
+        ensure_hook_registered "$a" "${d:-}" "$b" "$CLAUDE_DIR/settings.json" "$c"
         ;;
       deregister-hook)
-        ensure_hook_deregistered "$a" "$b" "$HOME/.claude/settings.json" "${c:-}"
+        ensure_hook_deregistered "$a" "$b" "$CLAUDE_DIR/settings.json" "${c:-}"
         ;;
       migrate-hook)
-        migrate_hook_to_exec_form "$a" "$b" "$c" "$d" "$HOME/.claude/settings.json"
+        migrate_hook_to_exec_form "$a" "$b" "$c" "$d" "$CLAUDE_DIR/settings.json"
         ;;
       default-setting)
         ensure_setting_default "$a" "$b" "$c"
