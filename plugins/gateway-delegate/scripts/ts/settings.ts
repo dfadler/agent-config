@@ -32,6 +32,14 @@ const settingsEnv = (file: string): Readonly<Record<string, unknown>> => {
   }
 };
 
+// The key is sent to this address, so it must not cross a network in the clear.
+const isSafeUrl = (url: string): boolean => {
+  if (!URL.canParse(url)) return false;
+  const { protocol, hostname } = new URL(url);
+  const local = /^(localhost|.*\.localhost|127(\.\d+){3}|\[::1\])$/.test(hostname);
+  return protocol === "https:" || (protocol === "http:" && local);
+};
+
 /** The gateway to use, or why there is none. Fails closed: no address or no key is a problem. */
 export const loadGateway = (env: Env, home: string): Gateway | Problem => {
   const keyFile = str(env["GATEWAY_KEY_FILE"]) ?? join(home, ".claude", "settings.json");
@@ -42,6 +50,11 @@ export const loadGateway = (env: Env, home: string): Gateway | Problem => {
   if (url === undefined || url === "") {
     return {
       problem: `no gateway address: set GATEWAY_URL, or env.ANTHROPIC_BASE_URL in ${keyFile}`,
+    };
+  }
+  if (!isSafeUrl(url)) {
+    return {
+      problem: "the gateway address must use https (http is allowed for this machine only)",
     };
   }
   const key = str(fromFile["ANTHROPIC_AUTH_TOKEN"]);

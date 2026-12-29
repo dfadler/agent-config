@@ -84,10 +84,13 @@ export const createSearch = (options: SearchOptions): Search => {
    */
   const walk = (
     start: string,
+    started: number,
   ): {
     readonly files: readonly string[];
     readonly capped: boolean;
     readonly unread: readonly string[];
+    /** The time budget ran out with folders still unlisted. */
+    readonly late: boolean;
   } => {
     const excluded = excludedIds();
     const isExcluded = (p: string): boolean => excluded.size > 0 && excluded.has(fileId(p));
@@ -96,11 +99,12 @@ export const createSearch = (options: SearchOptions): Search => {
     if (!stats.isDirectory()) {
       // A pipe or device never ends: reading one would hang the server.
       if (!stats.isFile()) throw new Error(`not a regular file: ${rel(start)}`);
-      return { files: isExcluded(start) ? [] : [start], capped: false, unread };
+      return { files: isExcluded(start) ? [] : [start], capped: false, unread, late: false };
     }
     const files: string[] = [];
     const queue = [start];
     for (let dir = queue.shift(); dir !== undefined; dir = queue.shift()) {
+      if (expired(started)) return { files, capped: false, unread, late: true };
       let entries;
       try {
         entries = readdirSync(dir, { withFileTypes: true });
@@ -114,13 +118,16 @@ export const createSearch = (options: SearchOptions): Search => {
         if (e.isDirectory()) {
           if (!skipDir(dir, e.name)) queue.push(full);
         } else if (e.isFile()) {
-          if (files.length >= maxFiles) return { files, capped: true, unread };
+          if (files.length >= maxFiles) return { files, capped: true, unread, late: false };
           files.push(full);
         }
       }
     }
-    return { files, capped: false, unread };
+    return { files, capped: false, unread, late: false };
   };
+
+  const expired = (started: number): boolean => now() - started > MAX_MS;
+  const lateListing = `[INCOMPLETE: stopped after ${String(MAX_MS / 1000)}s listing folders; some were not looked at. Pass a subfolder as path.]`;
 
   const rel = (f: string): string => relative(root, f) || ".";
 
@@ -149,10 +156,11 @@ export const createSearch = (options: SearchOptions): Search => {
         ];
 
   const listFiles = (args: Json): string => {
-    const { files, capped, unread } = walk(inside(args["path"]));
+    const { files, capped, unread, late } = walk(inside(args["path"]), now());
     return [
       files.map(rel).join("\n") || "no files",
       ...(capped ? [incomplete] : []),
+      ...(late ? [lateListing] : []),
       ...skipNote(unread),
     ].join("\n");
   };
@@ -164,14 +172,15 @@ export const createSearch = (options: SearchOptions): Search => {
     }
     const ignoreCase = args["ignore_case"] === true;
     const needle = ignoreCase ? pattern.toLowerCase() : pattern;
-    const { files, capped, unread } = walk(inside(args["path"]));
+    const start = inside(args["path"]);
+    const started = now();
+    const { files, capped, unread, late } = walk(start, started);
     const skipped = [...unread];
     const hits: string[] = [];
-    const notes = capped ? [incomplete] : [];
+    const notes = [...(capped ? [incomplete] : []), ...(late ? [lateListing] : [])];
     const excluded = excludedIds();
-    const started = now();
     scan: for (const [n, file] of files.entries()) {
-      if (now() - started > MAX_MS) {
+      if (expired(started)) {
         notes.push(
           `[INCOMPLETE: stopped after ${String(MAX_MS / 1000)}s, ${String(n)} of ${String(files.length)} files searched. Pass a subfolder as path.]`,
         );

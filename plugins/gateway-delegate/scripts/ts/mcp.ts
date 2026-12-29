@@ -39,6 +39,8 @@ export const failure = (message: string): ToolResult => ({ ...text(message), isE
 /** Requests being answered, by id, so a cancel notification can reach them. */
 export type Running = Map<unknown, AbortController>;
 
+const SHUTDOWN = "shutdown";
+
 /** The reply line for one request line; undefined for a notification, a cancelled request or junk. */
 export const handle = async (
   line: string,
@@ -89,7 +91,8 @@ export const handle = async (
     } finally {
       running.delete(id);
     }
-    if (controller.signal.aborted) return undefined;
+    // A request the client cancelled gets no reply.
+    if (controller.signal.aborted && controller.signal.reason !== SHUTDOWN) return undefined;
     return typeof result === "string" ? invalid(result) : reply({ result });
   }
   return reply({ error: { code: -32601, message: `unknown method ${String(method)}` } });
@@ -102,9 +105,14 @@ export const serve = (
   output: NodeJS.WritableStream = process.stdout,
 ): void => {
   const running: Running = new Map();
-  createInterface({ input }).on("line", (line) => {
+  const lines = createInterface({ input });
+  lines.on("line", (line) => {
     void handle(line, server, running).then((out) => {
       if (out !== undefined) output.write(`${out}\n`);
     });
+  });
+  // The client is gone or going: stop the work, but still answer what was asked.
+  lines.on("close", () => {
+    for (const c of running.values()) c.abort(SHUTDOWN);
   });
 };

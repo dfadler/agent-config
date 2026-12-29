@@ -5,7 +5,7 @@ import { mkdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { DEFAULT_TIMEOUT_MS, runChild } from "./child.ts";
-import { cwdProblem } from "./folders.ts";
+import { cwdProblem, fileId } from "./folders.ts";
 import { failure, serve, type Json, type Server, type Tool, type ToolResult } from "./mcp.ts";
 import { createModelList, pickModel, type ListModels } from "./models.ts";
 import { loadGateway, type Env } from "./settings.ts";
@@ -99,6 +99,7 @@ export const createDelegate = (deps: Deps): Delegate => {
     const emptyCwd = join(state, "empty-cwd");
     for (const dir of [state, configDir, emptyCwd]) mkdirSync(dir, { recursive: true, mode: 0o700 });
 
+    let checked: string | undefined;
     // The folder check comes first: it needs no gateway.
     if (cwd !== undefined) {
       if (!isAbsolute(cwd)) return fail(`cwd must be an absolute path: ${cwd}`);
@@ -121,13 +122,20 @@ export const createDelegate = (deps: Deps): Delegate => {
        */
       const bad = cwdProblem(cwd, home, secrets, [pluginRoot, "/proc", "/sys", "/dev"]);
       if (bad !== undefined) return fail(bad);
+      checked = fileId(cwd);
     }
 
     const gateway = loadGateway(env, home);
     if ("problem" in gateway) return fail(gateway.problem);
 
     const picked = pickModel(await listModels(gateway), model ?? (env["DELEGATE_MODEL"] || undefined));
-    if ("problem" in picked) return fail(picked.problem);
+    // The model list is the gateway's text, so the key is taken out of it too.
+    if ("problem" in picked) return fail(picked.problem.replaceAll(gateway.key, "[redacted]"));
+
+    // The list fetch takes a while: refuse a folder swapped for another since the check.
+    if (cwd !== undefined && (fileId(cwd) !== checked || realpathSync(cwd) !== cwd)) {
+      return fail(`cwd ${cwd} was replaced after it was checked`);
+    }
 
     const timeout = Number(env["DELEGATE_TIMEOUT_MS"]);
     return runChild({

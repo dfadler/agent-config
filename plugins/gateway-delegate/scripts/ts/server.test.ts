@@ -5,17 +5,20 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createServer, type Server as HttpServer } from "node:http";
+import { createInterface } from "node:readline";
+import { PassThrough } from "node:stream";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { check } from "./gateway-check.ts";
-import { handle, isRecord, type Json, type ToolResult } from "./mcp.ts";
+import { handle, isRecord, serve, type Json, type ToolResult } from "./mcp.ts";
 import { createDelegate, delegateServer, processDelegate, stateDir, TOOL } from "./server.ts";
 
 /*
@@ -37,6 +40,11 @@ process.stdin.on("data", (d) => (stdin += d)).on("end", () => {
   }));
   const say = (o) => console.log(JSON.stringify(o));
   if (STUB_MODE === "hang") return setInterval(() => {}, 1000);
+  if (STUB_MODE === "tree") {
+    const kid = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore" });
+    fs.writeFileSync(STUB_RECORD + ".kid", String(kid.pid));
+    return setTimeout(() => {}, 30000);
+  }
   if (STUB_MODE === "slow") return setTimeout(() => say({ result: "late", session_id: "s-1" }), 200);
   if (STUB_MODE === "split") {
     const bytes = Buffer.from(JSON.stringify({ result: "caf\u00e9", session_id: "s-1" }));
@@ -329,6 +337,63 @@ describe("child output and lifetime", () => {
     await vi.waitFor(() => {
       expect(() => process.kill(pid, 0)).toThrow();
     });
+  });
+
+  const gone = (pid: number): Promise<void> =>
+    vi.waitFor(() => {
+      expect(() => process.kill(pid, 0)).toThrow();
+    });
+  const kid = (): number => Number(readFileSync(`${recordFile}.kid`, "utf8"));
+
+  it("kills the child's own subprocesses on timeout", async () => {
+    await delegate({ prompt: "hi" }, { STUB_MODE: "tree", DELEGATE_TIMEOUT_MS: "1500" });
+    await gone(kid());
+  });
+
+  it("stops the child and still answers when the client's input ends", async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    serve(
+      delegateServer(
+        createDelegate({ env: { ...env, STUB_MODE: "tree" }, home, pluginRoot: PLUGIN_ROOT }),
+      ),
+      input,
+      output,
+    );
+    const replies = createInterface({ input: output })[Symbol.asyncIterator]();
+    input.write(
+      `${JSON.stringify({ id: 1, method: "tools/call", params: { name: "delegate", arguments: { prompt: "hi" } } })}\n`,
+    );
+    await vi.waitFor(() => {
+      expect(kid()).toBeGreaterThan(0);
+    });
+    input.end();
+    expect((await replies.next()).value).toContain("delegate failed: cancelled");
+    await gone(record().pid);
+    await gone(kid());
+  });
+
+  it("removes the key from a refusal that quotes the gateway's model list", async () => {
+    const listModels = () => Promise.resolve([KEY]);
+    const r = await createDelegate({ env, home, pluginRoot: PLUGIN_ROOT, listModels })({
+      prompt: "hi",
+      model: "gpt-9",
+    });
+    expect(texts(r)[0]).toContain("The gateway has: [redacted]");
+  });
+
+  it("refuses a folder swapped for another after it was checked", async () => {
+    const listModels = () => {
+      renameSync(project, join(home, "moved"));
+      symlinkSync(join(home, ".claude"), project);
+      return Promise.resolve(IDS);
+    };
+    const r = await createDelegate({ env, home, pluginRoot: PLUGIN_ROOT, listModels })({
+      prompt: "hi",
+      cwd: project,
+    });
+    expect(texts(r)[0]).toMatch(/was replaced after it was checked/);
+    expect(existsSync(recordFile)).toBe(false);
   });
 
   it("answers with an error when the state folder cannot be made", async () => {

@@ -47,6 +47,22 @@ describe("loadGateway", () => {
     });
   });
 
+  it.each(["http://gateway.example.com", "http://192.0.2.1:8317", "ftp://gateway.example.com", "nonsense"])(
+    "refuses %s, which would not protect the key",
+    (url) => {
+      settings({ ANTHROPIC_AUTH_TOKEN: KEY, ANTHROPIC_BASE_URL: url });
+      expect(loadGateway({}, home)).toMatchObject({ problem: /must use https/ });
+    },
+  );
+
+  it.each(["http://localhost:8317", "http://127.0.0.1:8317", "http://[::1]:8317"])(
+    "accepts %s on this machine",
+    (url) => {
+      settings({ ANTHROPIC_AUTH_TOKEN: KEY, ANTHROPIC_BASE_URL: url });
+      expect(loadGateway({}, home)).toMatchObject({ url });
+    },
+  );
+
   it("refuses a relative GATEWAY_KEY_FILE", () => {
     expect(loadGateway({ GATEWAY_KEY_FILE: "settings.json" }, home)).toEqual({
       problem: "GATEWAY_KEY_FILE must be an absolute path",

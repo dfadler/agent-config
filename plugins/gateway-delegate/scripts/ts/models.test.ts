@@ -73,6 +73,33 @@ describe("pickModel", () => {
 });
 
 describe("createModelList", () => {
+  /** A fake gateway that serves `pages` in turn, recording the paths asked for. */
+  const paged = async (pages: readonly (readonly [number, unknown])[]) => {
+    const paths: (string | undefined)[] = [];
+    const s = createServer((req, res) => {
+      const [status, body] = pages[paths.push(req.url) - 1] ?? [500, {}];
+      res.statusCode = status;
+      res.end(JSON.stringify(body));
+    });
+    server = s;
+    await new Promise<void>((resolve) => s.listen(0, "127.0.0.1", resolve));
+    const address = s.address();
+    if (address === null || typeof address === "string") throw new Error("no port");
+    return { paths, gw: { url: `http://127.0.0.1:${String(address.port)}`, key: KEY, keyFile: "/x" } };
+  };
+  const first = [200, { data: [{ id: "a-1" }], has_more: true, last_id: "a-1" }] as const;
+
+  it("follows the cursor to every page of the list", async () => {
+    const { gw, paths } = await paged([first, [200, { data: [{ id: "b-2" }], has_more: false }]]);
+    expect(await createModelList()(gw)).toEqual(["a-1", "b-2"]);
+    expect(paths).toEqual(["/v1/models", "/v1/models?after_id=a-1"]);
+  });
+
+  it("returns no list, not part of one, when a later page fails", async () => {
+    const { gw } = await paged([first, [500, {}]]);
+    expect(await createModelList()(gw)).toBeUndefined();
+  });
+
   it("does not serve one key the list fetched with another", async () => {
     const gw = await gateway(200, listing);
     const list = createModelList();

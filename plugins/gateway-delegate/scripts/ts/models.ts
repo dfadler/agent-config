@@ -6,6 +6,7 @@ import type { Gateway, Problem } from "./settings.ts";
 
 const CACHE_MS = 5 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 5000;
+const MAX_PAGES = 20;
 
 export type ListModels = (gw: Gateway) => Promise<readonly string[] | undefined>;
 
@@ -22,22 +23,39 @@ export const createModelList = (now: () => number = Date.now): ListModels => {
     const hit = cache.get(cached);
     if (hit !== undefined && now() - hit.at < CACHE_MS) return hit.ids;
     try {
-      const res = await fetch(`${gw.url}/v1/models`, {
-        headers: { authorization: `Bearer ${gw.key}` },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-      if (!res.ok) return undefined;
-      const body: unknown = await res.json();
-      if (!isRecord(body) || !Array.isArray(body["data"])) return undefined;
-      const ids = body["data"].flatMap((m: unknown) =>
-        isRecord(m) && typeof m["id"] === "string" && m["id"] !== "" ? [m["id"]] : [],
-      );
-      cache.set(cached, { at: now(), ids });
+      const ids = await fetchIds(gw);
+      if (ids !== undefined) cache.set(cached, { at: now(), ids });
       return ids;
     } catch {
       return undefined;
     }
   };
+};
+
+/** Every page of the list, or undefined when any part of it cannot be had. */
+const fetchIds = async (gw: Gateway): Promise<readonly string[] | undefined> => {
+  const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  const ids: string[] = [];
+  let query = "";
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const res = await fetch(`${gw.url}/v1/models${query}`, {
+      headers: { authorization: `Bearer ${gw.key}` },
+      signal,
+    });
+    if (!res.ok) return undefined;
+    const body: unknown = await res.json();
+    if (!isRecord(body) || !Array.isArray(body["data"])) return undefined;
+    ids.push(
+      ...body["data"].flatMap((m: unknown) =>
+        isRecord(m) && typeof m["id"] === "string" && m["id"] !== "" ? [m["id"]] : [],
+      ),
+    );
+    if (body["has_more"] !== true) return ids;
+    const last = body["last_id"];
+    if (typeof last !== "string" || last === "") return undefined;
+    query = `?after_id=${encodeURIComponent(last)}`;
+  }
+  return undefined;
 };
 
 /** `claude-sonnet-5-6` and `claude-3-7-sonnet-20250219` -> `sonnet`. */

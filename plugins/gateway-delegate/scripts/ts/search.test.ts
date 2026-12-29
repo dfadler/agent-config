@@ -198,7 +198,8 @@ describe("confinement", () => {
     const s = createSearch({
       root: work,
       now: () => {
-        if (calls++ === 0) {
+        // The start and two folders come first.
+        if (calls++ === 3) {
           rmSync(join(work, "note.txt"));
           symlinkSync(join(out, "outside.txt"), join(work, "note.txt"));
         }
@@ -247,6 +248,14 @@ describe("caps", () => {
     expect(createSearch({ root: big() }).listFiles({})).not.toContain("[INCOMPLETE");
   });
 
+  it("applies the time budget while listing folders", () => {
+    let calls = 0;
+    const s = createSearch({ root: big(), now: () => (calls++ < 2 ? 0 : 16000) });
+    expect(s.listFiles({})).toMatch(/^zzz\.txt\n\[INCOMPLETE: stopped after 15s listing folders/);
+    calls = 0;
+    expect(s.search({ pattern: "filler" })).toContain("stopped after 15s listing folders");
+  });
+
   it("stops at 200 matches and says so", () => {
     write(join(work, "many.txt"), "hit\n".repeat(250));
     const lines = confined().search({ pattern: "hit", path: "many.txt" }).split("\n");
@@ -255,7 +264,8 @@ describe("caps", () => {
   });
 
   it("stops after 15 seconds and says how far it got", () => {
-    const ticks = [0, 0, 0, 16000];
+    // The start, three folders, then two files.
+    const ticks = [0, 0, 0, 0, 0, 0, 16000];
     const s = createSearch({ root: big(), now: () => ticks.shift() ?? 16000 });
     expect(s.search({ pattern: "filler" })).toMatch(
       /^aaa\/f0\.txt:1: filler\n\[INCOMPLETE: stopped after 15s, 2 of 11 files searched/,

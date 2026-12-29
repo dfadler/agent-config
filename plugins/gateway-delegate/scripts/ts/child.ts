@@ -115,28 +115,48 @@ export const runChild = (r: Run): Promise<ToolResult> =>
       cwd: r.root,
       env: childEnv(r.env, r.gateway, r.configDir),
       stdio: ["pipe", "pipe", "pipe"],
+      // Its own process group, so its search server can be killed with it.
+      detached: true,
     });
+    const killTree = (): void => {
+      try {
+        if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
+    };
+    // A detached child no longer gets the signals sent to this process's group.
+    const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+    const forward = (signal: NodeJS.Signals): void => {
+      killTree();
+      process.kill(process.pid, signal);
+    };
+    for (const s of signals) process.once(s, forward);
+    const done = (): void => {
+      clearTimeout(timer);
+      for (const s of signals) process.removeListener(s, forward);
+    };
     const cancel = (): void => {
       clearTimeout(timer);
-      child.kill("SIGKILL");
+      killTree();
       fail("cancelled");
     };
     r.signal?.addEventListener("abort", cancel, { once: true });
     let out = "";
     let err = "";
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      killTree();
       fail(`no answer within ${String(r.timeoutMs / 1000)}s (is the gateway reachable?)`);
     }, r.timeoutMs);
     // Decode across chunks, so a character split between two is not corrupted.
     child.stdout.setEncoding("utf8").on("data", (d: string) => (out += d));
     child.stderr.setEncoding("utf8").on("data", (d: string) => (err += d));
     child.on("error", (e) => {
-      clearTimeout(timer);
+      done();
       fail(String(e));
     });
     child.on("close", () => {
-      clearTimeout(timer);
+      done();
       let j: unknown;
       try {
         j = JSON.parse(out);

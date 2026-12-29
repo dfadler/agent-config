@@ -22,8 +22,8 @@ The plugin is opt-in: a bare `./setup.sh` or `./upgrade.sh` does not install it,
 the choice is remembered once made. The plugin manifest declares the MCP server, so
 there is no separate registration step. Start a new session and the tool appears as
 `delegate` from the server `plugin:gateway-delegate:gateway-delegate`.
-`./teardown.sh --plugins` removes the link and `gateway-delegate/` in the Claude config
-folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`).
+`./teardown.sh --plugins` removes the link and `gateway-delegate/` in the config folder
+being torn down (`CLAUDE_DIR`, else `CLAUDE_CONFIG_DIR`, else `~/.claude`).
 
 ## Use
 
@@ -41,7 +41,7 @@ All are environment variables of the session that starts the server.
 | Variable | Default | Meaning |
 |---|---|---|
 | `GATEWAY_KEY_FILE` | `~/.claude/settings.json` | Settings file to read; must be an absolute path. The key is `env.ANTHROPIC_AUTH_TOKEN` in it. |
-| `GATEWAY_URL` | `env.ANTHROPIC_BASE_URL` in the settings file | Gateway address, for example `https://gateway.example.com`. |
+| `GATEWAY_URL` | `env.ANTHROPIC_BASE_URL` in the settings file | Gateway address, for example `https://gateway.example.com`. Plain `http` is accepted only for this machine (`localhost`, `127.x`, `::1`). |
 | `DELEGATE_MODEL` | newest Sonnet the gateway lists | Model used when a call names none. |
 | `DELEGATE_TIMEOUT_MS` | `600000` | The agent is killed after this long. |
 | `DELEGATE_STATE_DIR` | `gateway-delegate` in `CLAUDE_CONFIG_DIR`, else in `~/.claude` | Run-time state (the agent's config folder and an empty working folder), created mode 0700. Teardown removes only the default location. |
