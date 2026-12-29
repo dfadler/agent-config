@@ -115,6 +115,7 @@ hook_lines() {
     printf 'link\t%s\t%s\n' "$FAKE_REPO/plugins/worktree-core" "$CLAUDE/skills/worktree-core"
     hook_lines
     printf 'default-setting\t%s\tworktree.autoPrune\ttrue\n' "$CLAUDE/settings.json"
+    printf 'default-setting\t%s\tmodel\t"sonnet"\n' "$CLAUDE/settings.json"
   )"
   [ "$output" = "$expected" ]
 }
@@ -130,13 +131,27 @@ hook_lines() {
   printf '{"worktree":{"autoPrune":false}}\n' >"$CLAUDE/settings.json"
   plan
   [ "$status" -eq 0 ]
-  lacks "default-setting"
+  lacks "worktree.autoPrune"
 }
 
 @test "plan: --skip=worktree-core leaves worktree.autoPrune alone" {
   plan --skip=worktree-core
   [ "$status" -eq 0 ]
-  lacks "default-setting"
+  lacks "worktree.autoPrune"
+}
+
+@test "plan: model is seeded to sonnet when absent" {
+  plan
+  [ "$status" -eq 0 ]
+  has "default-setting${T}$CLAUDE/settings.json${T}model${T}\"sonnet\""
+}
+
+@test "plan: a user's model value is never planned over" {
+  mkdir -p "$CLAUDE"
+  printf '{"model":"opus"}\n' >"$CLAUDE/settings.json"
+  plan
+  [ "$status" -eq 0 ]
+  lacks "${T}model${T}"
 }
 
 # The opt-in pre-commit hook (scripts/hooks/pre-commit) is wired by pointing

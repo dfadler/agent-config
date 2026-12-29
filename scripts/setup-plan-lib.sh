@@ -501,6 +501,10 @@ plan_settings() {
   if ! is_skipped worktree-core && ! setting_is_set "$settings" worktree.autoPrune; then
     printf 'default-setting\t%s\t%s\t%s\n' "$settings" worktree.autoPrune true
   fi
+  # Default model for new sessions. The value is JSON, hence the inner quotes.
+  if ! setting_is_set "$settings" model; then
+    printf 'default-setting\t%s\t%s\t%s\n' "$settings" model '"sonnet"'
+  fi
 }
 
 # Point this checkout's core.hooksPath at scripts/hooks (the opt-in pii-cleanup
