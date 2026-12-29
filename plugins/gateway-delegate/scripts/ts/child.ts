@@ -44,6 +44,10 @@ export interface Launch {
   readonly keyFile: string;
   /** Absolute path of search.ts. */
   readonly searchScript: string;
+  /** Which folder `root` named when it was checked; the search server refuses any other. */
+  readonly rootId?: string;
+  /** Folders the child may never read, wherever its working folder ends up. */
+  readonly protectedDirs?: readonly string[];
   readonly sessionId?: string;
 }
 
@@ -56,7 +60,11 @@ export const childArgs = (l: Launch): readonly string[] => {
    */
   const mcp = {
     mcpServers: {
-      cwdsearch: { command: process.execPath, args: [l.searchScript, l.root, l.keyFile] },
+      cwdsearch: {
+        command: process.execPath,
+        args: [l.searchScript, l.root, l.keyFile],
+        ...(l.rootId !== undefined ? { env: { SEARCH_ROOT_ID: l.rootId } } : {}),
+      },
     },
   };
   return [
@@ -68,9 +76,14 @@ export const childArgs = (l: Launch): readonly string[] => {
     "json",
     "--setting-sources",
     "user",
-    // Never readable by the child, even when its working folder contains it.
+    /*
+     * Never readable by the child, even when its working folder contains them. The
+     * folders are denied too: if the working folder is swapped for another between
+     * the check and the launch, the protected ones still cannot be read.
+     */
     "--disallowedTools",
     `Read(/${l.keyFile})`,
+    ...(l.protectedDirs ?? []).map((d) => `Read(/${d}/**)`),
     "--model",
     l.model,
     "--restricted",

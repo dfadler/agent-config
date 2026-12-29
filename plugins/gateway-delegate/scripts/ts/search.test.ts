@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { fileId } from "./folders.ts";
 import { handle } from "./mcp.ts";
 import { createSearch, searchServer, TOOLS } from "./search.ts";
 
@@ -50,6 +51,30 @@ afterEach(() => {
 });
 
 const confined = () => createSearch({ root: work, excluded: [join(work, "keyfile.json")] });
+
+describe("the folder the launcher checked", () => {
+  it("is served when it is still the one at that path", () => {
+    const s = createSearch({ root: work, rootId: fileId(work) ?? "none" });
+    expect(s.listFiles({})).toContain("note.txt");
+  });
+
+  it("is not served once a link to another folder took its place", () => {
+    const rootId = fileId(work) ?? "none";
+    renameSync(work, join(sandbox, "moved"));
+    symlinkSync(out, work);
+    const s = createSearch({ root: work, rootId });
+    expect(() => s.listFiles({})).toThrow(/was replaced after it was checked/);
+    expect(() => s.search({ pattern: "outsidemarker" })).toThrow(/was replaced after it was checked/);
+  });
+
+  it("is not served once a different folder took its place", () => {
+    const rootId = fileId(work) ?? "none";
+    renameSync(work, join(sandbox, "moved"));
+    mkdirSync(work);
+    writeFileSync(join(work, "planted.txt"), "planted\n");
+    expect(() => createSearch({ root: work, rootId }).listFiles({})).toThrow(/was replaced/);
+  });
+});
 
 describe("listing and search inside the root", () => {
   it("lists the project's own files: no symlink, no excluded file, no worktree copy", () => {

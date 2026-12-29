@@ -17,6 +17,7 @@ import { PassThrough } from "node:stream";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fileId } from "./folders.ts";
 import { check } from "./gateway-check.ts";
 import { handle, isRecord, serve, type Json, type ToolResult } from "./mcp.ts";
 import { createDelegate, delegateServer, processDelegate, stateDir, TOOL } from "./server.ts";
@@ -158,6 +159,7 @@ describe("child launch", () => {
         cwdsearch: {
           command: process.execPath,
           args: [join(PLUGIN_ROOT, "scripts", "ts", "search.ts"), project, settingsFile],
+          env: { SEARCH_ROOT_ID: fileId(project) },
         },
       },
     });
@@ -170,6 +172,8 @@ describe("child launch", () => {
       "user",
       "--disallowedTools",
       `Read(/${settingsFile})`,
+      `Read(/${join(home, ".claude")}/**)`,
+      `Read(/${join(home, ".claude", "gateway-delegate")}/**)`,
       "--model",
       "claude-haiku-5-5",
       "--restricted",
@@ -229,6 +233,7 @@ describe("child launch", () => {
           cwdsearch: {
             command: process.execPath,
             args: [join(PLUGIN_ROOT, "scripts", "ts", "search.ts"), empty, settingsFile],
+            env: { SEARCH_ROOT_ID: fileId(empty) },
           },
         },
       }),
@@ -380,6 +385,24 @@ describe("child output and lifetime", () => {
       model: "gpt-9",
     });
     expect(texts(r)[0]).toContain("The gateway has: [redacted]");
+  });
+
+  it("denies the child every protected folder by rule, so a later swap cannot expose one", async () => {
+    const extra = join(home, "vault");
+    mkdirSync(extra);
+    await createDelegate({
+      env: { ...env, DELEGATE_PROTECTED_DIRS: [extra, join(home, "missing")].join(delimiter) },
+      home,
+      pluginRoot: PLUGIN_ROOT,
+    })({ prompt: "hi", cwd: project, model: "claude-haiku-5-5" });
+    const { argv } = record();
+    const denied = argv.slice(argv.indexOf("--disallowedTools") + 1, argv.indexOf("--model"));
+    expect(denied).toEqual([
+      `Read(/${settingsFile})`,
+      `Read(/${join(home, ".claude")}/**)`,
+      `Read(/${join(home, ".claude", "gateway-delegate")}/**)`,
+      `Read(/${extra}/**)`,
+    ]);
   });
 
   it("refuses a folder swapped for another after it was checked", async () => {

@@ -1,7 +1,7 @@
 // MCP server (stdio, no dependencies) with one tool, `delegate`: runs a read-only
 // headless Claude Code agent through an Anthropic-compatible LLM gateway you
 // configure, and returns its answer. The plugin manifest starts it.
-import { mkdirSync, realpathSync } from "node:fs";
+import { mkdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { DEFAULT_TIMEOUT_MS, runChild } from "./child.ts";
@@ -99,6 +99,23 @@ export const createDelegate = (deps: Deps): Delegate => {
     const emptyCwd = join(state, "empty-cwd");
     for (const dir of [state, configDir, emptyCwd]) mkdirSync(dir, { recursive: true, mode: 0o700 });
 
+    const secrets = [
+      join(home, ".claude"),
+      env["CLAUDE_CONFIG_DIR"] ?? "",
+      env["GATEWAY_KEY_FILE"] ?? "",
+      state,
+      ...(env["DELEGATE_PROTECTED_DIRS"] ?? "").split(delimiter),
+    ].filter((d) => d !== "");
+    // The folders among them, by real path: also denied to the child's Read by rule.
+    const protectedDirs = secrets.flatMap((d) => {
+      try {
+        const real = realpathSync(d);
+        return statSync(real).isDirectory() ? [real] : [];
+      } catch {
+        return [];
+      }
+    });
+
     let checked: string | undefined;
     // The folder check comes first: it needs no gateway.
     if (cwd !== undefined) {
@@ -109,13 +126,6 @@ export const createDelegate = (deps: Deps): Delegate => {
       } catch {
         return fail(`cwd not found: ${cwd}`);
       }
-      const secrets = [
-        join(home, ".claude"),
-        env["CLAUDE_CONFIG_DIR"] ?? "",
-        env["GATEWAY_KEY_FILE"] ?? "",
-        state,
-        ...(env["DELEGATE_PROTECTED_DIRS"] ?? "").split(delimiter),
-      ].filter((d) => d !== "");
       /*
        * The plugin's folder holds no secret, so a checkout containing it is fine.
        * /proc shows processes' environments, the child's key among them.
@@ -138,10 +148,14 @@ export const createDelegate = (deps: Deps): Delegate => {
     }
 
     const timeout = Number(env["DELEGATE_TIMEOUT_MS"]);
+    // The search server serves only the folder that was checked, never one put in its place.
+    const rootId = checked ?? fileId(emptyCwd);
     return runChild({
       prompt,
       model: picked.model,
       root: cwd ?? emptyCwd,
+      ...(rootId !== undefined ? { rootId } : {}),
+      protectedDirs,
       keyFile: gateway.keyFile,
       searchScript: join(pluginRoot, "scripts", "ts", "search.ts"),
       ...(sessionId !== undefined ? { sessionId } : {}),

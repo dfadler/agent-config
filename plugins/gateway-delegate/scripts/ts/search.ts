@@ -45,6 +45,8 @@ const real = (p: string): string | undefined => {
 export interface SearchOptions {
   readonly root: string;
   readonly excluded?: readonly string[];
+  /** Which folder `root` named when the launcher checked it (`fileId`). */
+  readonly rootId?: string;
   readonly maxFiles?: number;
   readonly now?: () => number;
 }
@@ -57,6 +59,13 @@ export interface Search {
 /** Listing and search confined to `root`. Both throw an Error to refuse a request. */
 export const createSearch = (options: SearchOptions): Search => {
   const root = realpathSync(options.root);
+  /*
+   * The launcher checked one folder. If the path named another by the time this
+   * server started (a rename and a link in its place), serve nothing: the check
+   * was for the first.
+   */
+  const replaced =
+    options.rootId !== undefined && (root !== options.root || fileId(root) !== options.rootId);
   // By file identity, not path text, and read afresh: a rewritten file is a new one.
   const excludedIds = (): ReadonlySet<string | undefined> =>
     new Set((options.excluded ?? []).map(fileId).filter((id) => id !== undefined));
@@ -67,6 +76,7 @@ export const createSearch = (options: SearchOptions): Search => {
 
   /** The real path of `path` (relative to the root); throws if it leaves the root. */
   const inside = (path: unknown): string => {
+    if (replaced) throw new Error("the working folder was replaced after it was checked");
     if (path !== undefined && typeof path !== "string") throw new Error("path must be a string");
     const shown = path ?? ".";
     const target = real(join(root, shown));
@@ -271,5 +281,13 @@ if (import.meta.main) {
     process.exit(2);
   }
   const cap = Number(process.env["SEARCH_MAX_FILES"]);
-  serve(searchServer({ root, excluded, ...(cap > 0 ? { maxFiles: cap } : {}) }));
+  const rootId = process.env["SEARCH_ROOT_ID"];
+  serve(
+    searchServer({
+      root,
+      excluded,
+      ...(rootId ? { rootId } : {}),
+      ...(cap > 0 ? { maxFiles: cap } : {}),
+    }),
+  );
 }
