@@ -112,12 +112,12 @@ export const stripManagedSection = (text: string): string => {
  * rules it wrote. Only when the choice file exists, so a deny rule the user
  * wrote themselves is never touched without setup having been asked for one.
  */
-export const removeBrowserChoice = (home: string, log: Log): void => {
-  const file = join(home, ".claude", "agent-config.browser");
+export const removeBrowserChoice = (claudeDir: string, log: Log): void => {
+  const file = join(claudeDir, "agent-config.browser");
   if (!existsSync(file)) return;
   rmSync(file);
   log(`Removed ${file}`);
-  const settings = join(home, ".claude", "settings.json");
+  const settings = join(claudeDir, "settings.json");
   if (!existsSync(settings)) return;
   try {
     const data: unknown = JSON.parse(readFileSync(settings, "utf8"));
@@ -144,20 +144,20 @@ export const removeBrowserChoice = (home: string, log: Log): void => {
  * empty one with a .setup-managed sidecar is removed; a user-owned empty one
  * is left alone.
  */
-export const restoreClaudeMd = (home: string, repoRoot: string, log: Log): void => {
-  const link = join(home, ".claude", "CLAUDE.md");
-  const personal = join(home, ".claude", "CLAUDE.personal.md");
+export const restoreClaudeMd = (claudeDir: string, repoRoot: string, log: Log): void => {
+  const link = join(claudeDir, "CLAUDE.md");
+  const personal = join(claudeDir, "CLAUDE.personal.md");
   const marker = `${personal}.setup-managed`;
 
   // The opt-in conventions list setup.sh saved feeds the managed section
   // stripped below, so it goes with it.
-  const optIn = join(home, ".claude", "agent-config.conventions");
+  const optIn = join(claudeDir, "agent-config.conventions");
   if (existsSync(optIn)) {
     rmSync(optIn);
     log(`Removed ${optIn}`);
   }
 
-  removeBrowserChoice(home, log);
+  removeBrowserChoice(claudeDir, log);
 
   if (isSymlink(link)) {
     unlinkIfOwned(link, join(repoRoot, "claude", "CLAUDE.md"), log);
@@ -195,8 +195,8 @@ export const restoreClaudeMd = (home: string, repoRoot: string, log: Log): void 
  * Deregister every hook-table hook from settings.json, in every form it has
  * been registered in: exec (current), shell, and the retired .sh path.
  */
-export const deregisterPluginHooks = (home: string, repoRoot: string, log: Log): number => {
-  const settings = join(home, ".claude", "settings.json");
+export const deregisterPluginHooks = (claudeDir: string, repoRoot: string, log: Log): number => {
+  const settings = join(claudeDir, "settings.json");
   if (!existsSync(settings)) return EXIT_OK;
   const table = parseHookTable(readFileSync(join(repoRoot, HOOK_TABLE_FILE), "utf8"));
   if (table.tag === "err") {
@@ -213,7 +213,7 @@ export const deregisterPluginHooks = (home: string, repoRoot: string, log: Log):
   if (!isRecord(data)) return EXIT_OK;
   let current: JsonObject = data;
   for (const row of table.value) {
-    for (const form of allHookForms(row, home)) {
+    for (const form of allHookForms(row, claudeDir)) {
       const next = deregisterHook(current, row.event, (h) => hookIs(h, form));
       if (next !== undefined) {
         current = next;
@@ -267,8 +267,8 @@ export const parseArgs = (argv: readonly string[]): Options | { readonly bad: st
 };
 
 /** Delete the opt-in plugins list setup.sh saved (--include=<opt-in plugin>). */
-export const removeSavedOptInPlugins = (home: string, log: Log): void => {
-  const file = join(home, ".claude", "agent-config.plugins");
+export const removeSavedOptInPlugins = (claudeDir: string, log: Log): void => {
+  const file = join(claudeDir, "agent-config.plugins");
   if (existsSync(file)) {
     rmSync(file);
     log(`Removed ${file}`);
@@ -279,18 +279,19 @@ export const removeSavedOptInPlugins = (home: string, log: Log): void => {
 export const teardown = (
   opts: Options,
   home: string,
+  claudeDir: string,
   repoRoot: string,
   log: Log,
 ): number => {
-  if (opts.claudeMd) restoreClaudeMd(home, repoRoot, log);
+  if (opts.claudeMd) restoreClaudeMd(claudeDir, repoRoot, log);
   if (opts.commands) {
-    unlinkDirContents(join(home, ".claude", "commands"), join(repoRoot, "claude", "commands"), log);
+    unlinkDirContents(join(claudeDir, "commands"), join(repoRoot, "claude", "commands"), log);
   }
   const rc = opts.plugins
-    ? (unlinkDirContents(join(home, ".claude", "skills"), join(repoRoot, "plugins"), log),
-      removeSavedOptInPlugins(home, log),
+    ? (unlinkDirContents(join(claudeDir, "skills"), join(repoRoot, "plugins"), log),
+      removeSavedOptInPlugins(claudeDir, log),
       unlinkIfOwned(join(home, ".local", "bin", "claude-eval"), join(repoRoot, "bin", "claude-eval"), log),
-      deregisterPluginHooks(home, repoRoot, log))
+      deregisterPluginHooks(claudeDir, repoRoot, log))
     : EXIT_OK;
   if (opts.gitHooks) unsetHooksPath(repoRoot, log);
   log("Done.");
@@ -313,7 +314,9 @@ if (import.meta.main) {
       process.stderr.write("teardown: HOME is not set\n");
       process.exit(EXIT_USAGE);
     }
+    // Same default as setup.sh: CLAUDE_DIR, then CLAUDE_CONFIG_DIR, then ~/.claude.
+    const claudeDir = process.env["CLAUDE_DIR"] || process.env["CLAUDE_CONFIG_DIR"] || join(home, ".claude");
     const repoRoot = realpathSync(join(dirname(fileURLToPath(import.meta.url)), "..", ".."));
-    process.exitCode = teardown(parsed, home, repoRoot, out);
+    process.exitCode = teardown(parsed, home, claudeDir, repoRoot, out);
   }
 }

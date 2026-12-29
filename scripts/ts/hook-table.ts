@@ -52,24 +52,24 @@ export interface HookCommand {
  * The exec form setup registers (no shell, so no quoting; see
  * https://code.claude.com/docs/en/hooks#exec-form-and-shell-form).
  */
-export const execHook = (row: HookRow, home: string): HookCommand => ({
+export const execHook = (row: HookRow, claudeDir: string): HookCommand => ({
   command: "node",
-  args: [`${home}/.claude/skills/${row.script}`],
+  args: [`${claudeDir}/skills/${row.script}`],
 });
 
 /** The earlier shell-form registration, `node "<path>"`, that setup migrates. */
-export const shellHook = (row: HookRow, home: string): HookCommand => ({
-  command: `node "${home}/.claude/skills/${row.script}"`,
+export const shellHook = (row: HookRow, claudeDir: string): HookCommand => ({
+  command: `node "${claudeDir}/skills/${row.script}"`,
 });
 
 /** The retired .sh registration setup/teardown sweep. */
-export const legacyHook = (row: HookRow, home: string): HookCommand => ({
-  command: `${home}/.claude/skills/${row.legacy}`,
+export const legacyHook = (row: HookRow, claudeDir: string): HookCommand => ({
+  command: `${claudeDir}/skills/${row.legacy}`,
 });
 
 /** Every form teardown removes for a row. */
-export const allHookForms = (row: HookRow, home: string): readonly HookCommand[] => [
-  execHook(row, home),
-  shellHook(row, home),
-  legacyHook(row, home),
+export const allHookForms = (row: HookRow, claudeDir: string): readonly HookCommand[] => [
+  execHook(row, claudeDir),
+  shellHook(row, claudeDir),
+  legacyHook(row, claudeDir),
 ];

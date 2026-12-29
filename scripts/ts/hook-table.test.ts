@@ -26,10 +26,10 @@ describe("parseHookTable", () => {
     expect(r.tag === "err" && r.error).toContain("line 2");
   });
 
-  it("builds the exec, shell and legacy forms under HOME", () => {
+  it("builds the exec, shell and legacy forms under the claude dir", () => {
     const r = parseHookTable(`${row}\n`);
     const first = r.tag === "ok" ? r.value[0] : undefined;
-    expect(first && allHookForms(first, "/h")).toEqual([
+    expect(first && allHookForms(first, "/h/.claude")).toEqual([
       { command: "node", args: ["/h/.claude/skills/worktree-core/a.ts"] },
       { command: 'node "/h/.claude/skills/worktree-core/a.ts"' },
       { command: "/h/.claude/skills/worktree-core/old.sh" },
