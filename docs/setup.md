@@ -245,7 +245,8 @@ Links `bin/claude-eval` to `~/.local/bin/claude-eval` (which must be on `PATH`) 
 prints the three steps it leaves to you. It needs zsh and macOS `security`. An existing
 `~/.local/bin/claude-eval` that is a real file is reported and left alone; move it aside
 and re-run.
-The choice is remembered like other opt-in features; `--skip=gateway` removes the link.
+The choice is remembered like other opt-in features; Only `--skip=gateway` removes the link: a run under a config directory that did not
+select it (see `CLAUDE_CONFIG_DIR`) leaves it alone.
 
 1. In `~/.zshrc`: `source ~/Development/agent-config/shell/gateway.zsh`, replacing any
    hand-written `claude-personal` / `claude-eval` functions.
@@ -275,7 +276,8 @@ created in `~/.claude` and restores `~/.claude/CLAUDE.md` from
 empty (the placeholder setup.sh created when there was nothing to migrate), it is
 removed and `CLAUDE.md` is left absent.
 
-A full run or `--plugins` also unlinks `~/.local/bin/claude-eval`; the URL file, the Keychain item and your
+A full run or `--plugins` also unlinks `~/.local/bin/claude-eval` when that config
+directory had selected `gateway`; the URL file, the Keychain item and your
 `~/.zshrc` line are yours to remove.
 
 It also unsets this checkout's `core.hooksPath` when it is still exactly `scripts/hooks`

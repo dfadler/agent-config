@@ -40,7 +40,7 @@ flags are combinable.
 
   --commands    Only unlink ~/.claude/commands/* entries pointing into this repo.
   --plugins     Only unlink ~/.claude/skills/* entries pointing into this repo's plugins/,
-                and the gateway wrapper (~/.local/bin/claude-eval).
+                and the gateway wrapper (~/.local/bin/claude-eval) if "gateway" was selected.
   --claude-md   Only restore ~/.claude/CLAUDE.md / CLAUDE.personal.md.
   --git-hooks   Only unset this checkout's git core.hooksPath, and only if it is scripts/hooks.
   -h, --help    Show this message and exit.
@@ -266,6 +266,16 @@ export const parseArgs = (argv: readonly string[]): Options | { readonly bad: st
     : { commands: true, plugins: true, claudeMd: true, gitHooks: true };
 };
 
+/**
+ * Unlink the claude-eval wrapper, only if this config dir selected "gateway": the
+ * link is one per machine, so tearing down another config dir must leave it.
+ */
+const removeGatewayLink = (home: string, claudeDir: string, repoRoot: string, log: Log): void => {
+  const saved = join(claudeDir, "agent-config.plugins");
+  if (!existsSync(saved) || !readFileSync(saved, "utf8").split("\n").includes("gateway")) return;
+  unlinkIfOwned(join(home, ".local", "bin", "claude-eval"), join(repoRoot, "bin", "claude-eval"), log);
+};
+
 /** Delete the opt-in plugins list setup.sh saved (--include=<opt-in plugin>). */
 export const removeSavedOptInPlugins = (claudeDir: string, log: Log): void => {
   const file = join(claudeDir, "agent-config.plugins");
@@ -289,8 +299,8 @@ export const teardown = (
   }
   const rc = opts.plugins
     ? (unlinkDirContents(join(claudeDir, "skills"), join(repoRoot, "plugins"), log),
+      removeGatewayLink(home, claudeDir, repoRoot, log),
       removeSavedOptInPlugins(claudeDir, log),
-      unlinkIfOwned(join(home, ".local", "bin", "claude-eval"), join(repoRoot, "bin", "claude-eval"), log),
       deregisterPluginHooks(claudeDir, repoRoot, log))
     : EXIT_OK;
   if (opts.gitHooks) unsetHooksPath(repoRoot, log);
