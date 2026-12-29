@@ -12,6 +12,9 @@ const real = (p: string): string | undefined => {
   }
 };
 
+export const statId = (s: { readonly dev: bigint; readonly ino: bigint }): string =>
+  `${String(s.dev)}:${String(s.ino)}`;
+
 /*
  * Which file or folder a path names, or undefined when there is none. Paths are
  * compared by this, never as text: on a case-insensitive disk (macOS) realpath
@@ -19,8 +22,7 @@ const real = (p: string): string | undefined => {
  */
 export const fileId = (p: string): string | undefined => {
   try {
-    const s = statSync(p, { bigint: true });
-    return `${String(s.dev)}:${String(s.ino)}`;
+    return statId(statSync(p, { bigint: true }));
   } catch {
     return undefined;
   }

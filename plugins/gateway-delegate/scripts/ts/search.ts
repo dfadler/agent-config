@@ -9,9 +9,18 @@
 // settings file) are never listed or searched, since the child's Read deny rule
 // does not cover MCP tools. Search is a literal substring match: a
 // model-supplied regular expression could hang the server.
-import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { basename, join, relative, sep } from "node:path";
-import { fileId } from "./folders.ts";
+import { fileId, statId } from "./folders.ts";
 import { failure, serve, text, type Json, type Server, type Tool } from "./mcp.ts";
 
 // Folders that hold copies, dependencies or caches, never the project's own files.
@@ -83,7 +92,10 @@ export const createSearch = (options: SearchOptions): Search => {
     const excluded = excludedIds();
     const isExcluded = (p: string): boolean => excluded.size > 0 && excluded.has(fileId(p));
     const unread: string[] = [];
-    if (!statSync(start).isDirectory()) {
+    const stats = statSync(start);
+    if (!stats.isDirectory()) {
+      // A pipe or device never ends: reading one would hang the server.
+      if (!stats.isFile()) throw new Error(`not a regular file: ${rel(start)}`);
       return { files: isExcluded(start) ? [] : [start], capped: false, unread };
     }
     const files: string[] = [];
@@ -111,6 +123,22 @@ export const createSearch = (options: SearchOptions): Search => {
   };
 
   const rel = (f: string): string => relative(root, f) || ".";
+
+  /*
+   * The text of a file the walk listed, or undefined when it is too big. The
+   * checks are made on the opened file, so one swapped in since the walk (a
+   * link, a pipe, the excluded file) is not read.
+   */
+  const contents = (file: string, excluded: ReadonlySet<string | undefined>): string | undefined => {
+    const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const s = fstatSync(fd, { bigint: true });
+      if (!s.isFile() || excluded.has(statId(s)) || s.size > BigInt(MAX_BYTES)) return undefined;
+      return readFileSync(fd, "utf8");
+    } finally {
+      closeSync(fd);
+    }
+  };
 
   const skipNote = (skipped: readonly string[]): readonly string[] =>
     skipped.length === 0
@@ -140,6 +168,7 @@ export const createSearch = (options: SearchOptions): Search => {
     const skipped = [...unread];
     const hits: string[] = [];
     const notes = capped ? [incomplete] : [];
+    const excluded = excludedIds();
     const started = now();
     scan: for (const [n, file] of files.entries()) {
       if (now() - started > MAX_MS) {
@@ -150,7 +179,7 @@ export const createSearch = (options: SearchOptions): Search => {
       }
       let body;
       try {
-        body = statSync(file).size > MAX_BYTES ? undefined : readFileSync(file, "utf8");
+        body = contents(file, excluded);
       } catch {
         body = undefined;
       }

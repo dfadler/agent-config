@@ -1,7 +1,7 @@
 // MCP server (stdio, no dependencies) with one tool, `delegate`: runs a read-only
 // headless Claude Code agent through an Anthropic-compatible LLM gateway you
 // configure, and returns its answer. The plugin manifest starts it.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { DEFAULT_TIMEOUT_MS, runChild } from "./child.ts";
@@ -101,6 +101,13 @@ export const createDelegate = (deps: Deps): Delegate => {
 
     // The folder check comes first: it needs no gateway.
     if (cwd !== undefined) {
+      if (!isAbsolute(cwd)) return fail(`cwd must be an absolute path: ${cwd}`);
+      // Check and launch the same resolved path, so a link changed meanwhile does nothing.
+      try {
+        cwd = realpathSync(cwd);
+      } catch {
+        return fail(`cwd not found: ${cwd}`);
+      }
       const secrets = [
         join(home, ".claude"),
         env["CLAUDE_CONFIG_DIR"] ?? "",
@@ -108,8 +115,11 @@ export const createDelegate = (deps: Deps): Delegate => {
         state,
         ...(env["DELEGATE_PROTECTED_DIRS"] ?? "").split(delimiter),
       ].filter((d) => d !== "");
-      // The plugin's folder holds no secret, so a checkout containing it is fine.
-      const bad = cwdProblem(cwd, home, secrets, [pluginRoot]);
+      /*
+       * The plugin's folder holds no secret, so a checkout containing it is fine.
+       * /proc shows processes' environments, the child's key among them.
+       */
+      const bad = cwdProblem(cwd, home, secrets, [pluginRoot, "/proc", "/sys", "/dev"]);
       if (bad !== undefined) return fail(bad);
     }
 

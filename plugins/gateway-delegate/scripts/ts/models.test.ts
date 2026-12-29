@@ -39,6 +39,17 @@ describe("pickModel", () => {
     });
   });
 
+  it("reads the family from a version-first id", () => {
+    const ids = ["claude-3-7-sonnet-20250219", "claude-3-5-sonnet-20241022"];
+    expect(pickModel(ids, undefined)).toEqual({ model: "claude-3-7-sonnet-20250219" });
+  });
+
+  it("does not take a family whose name is only part of the one asked for", () => {
+    expect(pickModel(["claude-sonnet-5-6", "claude-son-99"], "sonnet")).toEqual({
+      model: "claude-sonnet-5-6",
+    });
+  });
+
   it("refuses a name matching no family, with the list", () => {
     expect(pickModel(IDS, "gpt-9")).toEqual({
       problem: `the gateway has no model like "gpt-9". The gateway has: ${IDS.join(", ")}`,
@@ -62,6 +73,14 @@ describe("pickModel", () => {
 });
 
 describe("createModelList", () => {
+  it("does not serve one key the list fetched with another", async () => {
+    const gw = await gateway(200, listing);
+    const list = createModelList();
+    await list(gw);
+    await list({ ...gw, key: "other-key-not-real" });
+    expect(seen.auth).toEqual([`Bearer ${KEY}`, "Bearer other-key-not-real"]);
+  });
+
   let server: Server | undefined;
   const seen: { auth: (string | undefined)[]; paths: (string | undefined)[] } = {
     auth: [],

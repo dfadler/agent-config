@@ -354,6 +354,26 @@ describe("child output and lifetime", () => {
 });
 
 describe("folder rules", () => {
+  it("starts the child in the folder it checked, even if the link moves meanwhile", async () => {
+    const link = join(sandbox, "link");
+    symlinkSync(project, link);
+    const listModels = () => {
+      rmSync(link);
+      symlinkSync(join(home, ".claude"), link);
+      return Promise.resolve(IDS);
+    };
+    await createDelegate({ env, home, pluginRoot: PLUGIN_ROOT, listModels })({
+      prompt: "hi",
+      cwd: link,
+    });
+    expect(record().cwd).toBe(project);
+  });
+
+  it("refuses a system folder that exposes processes or devices", async () => {
+    const r = await delegate({ prompt: "hi", cwd: "/dev" });
+    expect(texts(r)[0]).toMatch(/protected folder \/dev/);
+  });
+
   it("keeps state in CLAUDE_CONFIG_DIR when one is set", () => {
     const other = join(sandbox, "claude-other");
     expect(stateDir({ CLAUDE_CONFIG_DIR: other }, home)).toBe(join(other, "gateway-delegate"));

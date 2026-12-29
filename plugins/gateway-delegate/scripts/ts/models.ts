@@ -17,7 +17,9 @@ export type ListModels = (gw: Gateway) => Promise<readonly string[] | undefined>
 export const createModelList = (now: () => number = Date.now): ListModels => {
   const cache = new Map<string, { readonly at: number; readonly ids: readonly string[] }>();
   return async (gw) => {
-    const hit = cache.get(gw.url);
+    // Another key may be shown another list.
+    const cached = `${gw.url}\n${gw.key}`;
+    const hit = cache.get(cached);
     if (hit !== undefined && now() - hit.at < CACHE_MS) return hit.ids;
     try {
       const res = await fetch(`${gw.url}/v1/models`, {
@@ -30,7 +32,7 @@ export const createModelList = (now: () => number = Date.now): ListModels => {
       const ids = body["data"].flatMap((m: unknown) =>
         isRecord(m) && typeof m["id"] === "string" && m["id"] !== "" ? [m["id"]] : [],
       );
-      cache.set(gw.url, { at: now(), ids });
+      cache.set(cached, { at: now(), ids });
       return ids;
     } catch {
       return undefined;
@@ -38,8 +40,15 @@ export const createModelList = (now: () => number = Date.now): ListModels => {
   };
 };
 
-/** `claude-sonnet-5-6` -> `sonnet`. */
-const family = (id: string): string => id.replace(/^claude-/, "").replace(/[-.\d]+$/, "");
+/** `claude-sonnet-5-6` and `claude-3-7-sonnet-20250219` -> `sonnet`. */
+const family = (id: string): string =>
+  id
+    .toLowerCase()
+    .replace(/\[.*\]$/, "")
+    .replace(/^claude-/, "")
+    .split("-")
+    .filter((part) => !/^[\d.]*$/.test(part))
+    .join("-");
 
 const numbers = (id: string): readonly string[] => id.match(/\d+/g) ?? [];
 
@@ -86,9 +95,9 @@ export const pickModel = (
   if (named !== undefined && ids.includes(named.replace(/\[.*\]$/, ""))) return { model: named };
   // Not an exact id: go by family, so "sonnet" or an id whose version the gateway
   // no longer has gets the newest listed version of that family.
-  const want = (named ?? "sonnet").toLowerCase();
+  const want = family(named ?? "sonnet");
   const match = ids
-    .filter((id) => family(id) !== "" && want.includes(family(id)))
+    .filter((id) => want !== "" && family(id) === want)
     .sort(newestFirst)[0];
   if (match !== undefined) return { model: match };
   return {

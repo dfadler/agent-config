@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -183,6 +183,29 @@ describe("confinement", () => {
     expect(createSearch({ root: work }).search({ pattern: "excludedvalue" })).toContain(
       "keyfile.json:1",
     );
+  });
+
+  it("refuses a named pipe instead of reading it", () => {
+    execFileSync("mkfifo", [join(work, "pipe")]);
+    const s = confined();
+    expect(() => s.search({ pattern: "a", path: "pipe" })).toThrow("not a regular file: pipe");
+    expect(() => s.listFiles({ path: "pipe" })).toThrow("not a regular file: pipe");
+  });
+
+  it("does not follow a link swapped in for a listed file", () => {
+    // The clock is read after the walk and before the first file is opened.
+    let calls = 0;
+    const s = createSearch({
+      root: work,
+      now: () => {
+        if (calls++ === 0) {
+          rmSync(join(work, "note.txt"));
+          symlinkSync(join(out, "outside.txt"), join(work, "note.txt"));
+        }
+        return 0;
+      },
+    });
+    expect(s.search({ pattern: "outsidemarker" })).not.toContain("canary");
   });
 
   it("refuses a bad pattern or path argument", () => {

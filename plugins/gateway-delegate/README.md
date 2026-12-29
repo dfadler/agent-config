@@ -63,8 +63,9 @@ version of that family, and a name matching no family is refused with the list.
 - `cwd` is refused when it is the home folder or above it, or is in or contains
   `~/.claude`, the folder named by `CLAUDE_CONFIG_DIR`, the state folder, a folder in
   `DELEGATE_PROTECTED_DIRS` or the `GATEWAY_KEY_FILE` file. It is also refused inside
-  this plugin's folder. Paths are compared by file identity, so letter case and
-  symlinks do not get past this.
+  this plugin's folder, `/proc`, `/sys` and `/dev`. Paths are compared by file
+  identity, so letter case and symlinks do not get past this, and the agent starts in
+  the resolved folder that was checked.
 - Listing and search resolve every path and refuse anything outside the working
   folder, never follow symlinks, and never list or search the settings file. Files a
   search could not look in are named in a `[SKIPPED` line.
@@ -78,6 +79,8 @@ version of that family, and a name matching no family is refused with the list.
 - The key is present in the agent's environment (and so in the search server's).
 - The rule that denies the agent `Read` on the settings file has not been tested
   against a real key file.
+- Search assumes nothing else is writing under `cwd`: a process that swaps a folder
+  for a link while it is being walked could lead it outside.
 - Search does not read `.gitignore`: ignored files under `cwd` are listed and searched.
 - File contents the agent reads under `cwd` are sent to the gateway.
 - A model id the gateway no longer lists is replaced by the newest of its family
