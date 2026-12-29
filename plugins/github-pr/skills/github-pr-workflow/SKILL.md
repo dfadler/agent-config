@@ -120,9 +120,20 @@ reply terse.
   line count. Split when a piece is independently useful on its own; keep pieces
   together when they only make sense as one concern.
 - When two or more PRs are in flight and their merge order matters, add a
-  `## Sequencing` section to the PR body: name every related PR, state what
-  happens under each possible merge order, and say explicitly what gets closed
-  or superseded rather than leaving it to be inferred from the diff.
+  `## Sequencing` section to the PR body: name every related PR and state what
+  happens under each possible merge order. Name a PR or issue the merge leaves
+  open by link or as "PR N" ("leaves PR N open"), with no closing keyword before
+  its number; put a closing keyword only before one the merge closes.
+- **A closing keyword closes its target on merge.** GitHub reads `close`, `fix` and
+  `resolve` (also with `-s`/`-d`, any case, an optional colon) before `#N` or
+  `OWNER/REPO#N` in a PR description or commit message, and the target can be another PR
+  ([linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)).
+  Treat it as matched regardless of the words before it ("does not close #N" counts), so
+  in a PR title, body or commit message write one only before what the merge should
+  close. Before `gh pr create` and any `gh pr edit --body*`, run
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/closing-keywords.ts" <title-and-body-file> --closes <refs>`,
+  and pipe `git log --format=%B origin/main..HEAD` to the same command with `-` as the
+  file. Check: it exits 0; on exit 1, reword each line it prints as NOT intended.
 - **A PR that touches `plugins/*/evals/**` needs a body heading named exactly
   `## Eval results`** (any level 1 to 6, case-insensitive, nothing else on the line;
   "Evidence" or "Results" fails). Write the run-evals summary under it, or why no run
