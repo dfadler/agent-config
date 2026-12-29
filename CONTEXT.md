@@ -103,9 +103,10 @@ also expire. Findings are recorded in the scout ledger.
 
 ## Sub-agent
 
-A child agent that a parent agent starts to do one bounded piece of work inside
-the parent's own turn. It returns a compact result to the parent, and the user
-does not see it as a session of its own.
+A child agent that a parent agent starts to do one bounded piece of work. It
+returns a compact result to the parent, either inside the turn that started it
+or, when it runs in the background, after that turn. The user does not see it as
+a session of its own.
 
 ## Sub-session
 
