@@ -4,18 +4,21 @@
 // Keywords and reference forms:
 // https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue
 //
-// Usage: node closing-keywords.ts [-h|--help] [--closes <refs>] <file|->
+// Usage: node <plugin>/scripts/ts/closing-keywords.ts [-h|--help] [--closes <refs>] <file|->
 // Exit codes: 0 every match is intended, 1 an unintended match, 2 bad usage.
 import { readFileSync } from "node:fs";
 
-export const USAGE = `Usage: node closing-keywords.ts [-h|--help] [--closes <refs>] <file|->
+export const USAGE = `Usage: node <plugin>/scripts/ts/closing-keywords.ts [-h|--help] [--closes <refs>] <file|->
 
 List each closing keyword (close, fix, resolve and their -s/-d forms) directly
 before #N, OWNER/REPO#N or an issue/PR URL in the file, or in stdin with "-".
 --closes takes the references the merge should close, comma-separated:
 12, #12 or octo-org/octo-repo#12. Exit 1 when a match is not in that list.
 
-  git log --format=%B origin/main..HEAD | node closing-keywords.ts -
+  git log --format=%B origin/main..HEAD | node plugins/github-pr/scripts/ts/closing-keywords.ts -
+
+<plugin> is this plugin's folder: plugins/github-pr in the repository, or the
+plugin root where it is installed.
 `;
 
 export interface Match {
