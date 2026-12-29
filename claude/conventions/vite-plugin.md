@@ -11,8 +11,9 @@ the plugin needs per-environment handling or `create`/`delete` events: it receiv
 `HotUpdateOptions` (with `type: 'create' | 'update' | 'delete'`), is called once per
 environment, and exposes `this.environment`.
 
-**Never use deprecated APIs:**
-- `transformWithEsbuild` is deprecated in Vite 7; use `transformWithOxc` instead.
+**Transform helper:** On Vite 8+ (rolldown-vite included), use `transformWithOxc`:
+Vite 8 [deprecates `transformWithEsbuild`](https://vite.dev/guide/migration). On
+Vite 7, `transformWithEsbuild` is the supported call.
 
 **Plugin structure:** A factory function returning a plain object literal with a
 `name` field. Never a class. Return type: `Plugin`, `PluginOption`, or the

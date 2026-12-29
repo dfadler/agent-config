@@ -23,14 +23,16 @@ line number. Skip items that don't apply to the plugin under review.
 
 ## 1. Migration opportunities
 
-- [ ] `handleHotUpdate` present — flag as a migration candidate. `hotUpdate` is the
-  newer per-environment hook (available in Vite 6+) that receives `HotUpdateOptions`
-  (with `type: 'create' | 'update' | 'delete'`) and exposes `this.environment`.
-  `handleHotUpdate` still works; migration is recommended for Vite 6+ projects but
-  not required.
+- [ ] `handleHotUpdate` present — report no finding for the hook itself. Vite
+  [plans to deprecate it in a future major](https://vite.dev/changes/hotupdate-hook)
+  and advises plugins to stay on it until then. Recommend `hotUpdate` (Vite 6+) only
+  when the plugin needs per-environment handling or `create`/`delete` events: it
+  receives `HotUpdateOptions` (with `type: 'create' | 'update' | 'delete'`) and
+  exposes `this.environment`.
 - [ ] `transformWithEsbuild` imported or called in a project using rolldown-vite or
-  Vite 8+ — flag for migration to `transformWithOxc`. Standard Vite 7 still documents
-  `transformWithEsbuild`; the Oxc path requires Rolldown-powered Vite (rolldown-vite
+  Vite 8+ — flag for migration to `transformWithOxc`: Vite 8
+  [deprecates `transformWithEsbuild`](https://vite.dev/guide/migration). On Vite 7
+  report no finding; `transformWithOxc` requires Rolldown-powered Vite (rolldown-vite
   package or Vite 8+).
 
 ## 2. Required fields
@@ -106,10 +108,6 @@ line number. Skip items that don't apply to the plugin under review.
 
 ## 11. HMR hook
 
-- [ ] If the project targets Vite 6+ and is open to migration, `hotUpdate` is
-  preferred over `handleHotUpdate` — it is per-environment, exposes
-  `this.environment`, and receives `type: 'create' | 'update' | 'delete'`.
-  `handleHotUpdate` still works; flag for migration, not as a blocking defect.
 - [ ] If the hook uses `hotUpdate`: when filtering modules, returns the filtered
   array (or empty array to suppress HMR), not `undefined`.
 - [ ] If the hook uses `hotUpdate`: accesses `this.environment` rather than a
