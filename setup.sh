@@ -3,7 +3,7 @@
 # claude/ -> ~/.claude/). Safe to re-run: fixes symlinks that already point
 # here, and reports (without touching) anything else already at the target.
 #
-# Usage: ./setup.sh [--install-deps] [--fix] [--browser=<name>] [--skip=<feature,...>] [--include=<feature,...>] [--list-features] [--no-companions] [--plan]
+# Usage: ./setup.sh [--install-deps] [--fix] [--gateway] [--browser=<name>] [--skip=<feature,...>] [--include=<feature,...>] [--list-features] [--no-companions] [--plan]
 #
 # Structure: scripts/setup-plan-lib.sh decides what to do and prints it as plan
 # lines (pure: reads state, writes nothing); the applier below executes them.
@@ -14,6 +14,7 @@ INSTALL_DEPS=0
 FIX=0
 NO_COMPANIONS=0
 DRY_RUN=0
+GATEWAY=0
 SKIP_LIST=""
 INCLUDE_LIST=""
 BROWSER_CHOICE=""
@@ -22,7 +23,7 @@ LIST_FEATURES=0
 
 usage() {
   cat <<'USAGE'
-Usage: ./setup.sh [--install-deps] [--fix] [--browser=<name>] [--skip=<feature,...>] [--include=<feature,...>] [--list-features] [--no-companions] [--plan]
+Usage: ./setup.sh [--install-deps] [--fix] [--gateway] [--browser=<name>] [--skip=<feature,...>] [--include=<feature,...>] [--list-features] [--no-companions] [--plan]
 
 Symlinks this repo's config into ~/.claude, then checks that the runtime
 dependencies the linked skills need are importable by the interpreter that
@@ -47,6 +48,9 @@ run is rejected rather than guessing which one wins.
                      registers; when its closing checks find drift they say
                      to run './doctor.sh --fix'. Never runs as a side effect
                      of a bare invocation. See docs/companion-plugins.md.
+  --gateway          Also link bin/claude-eval into ~/.local/bin and print the
+                     ~/.zshrc line for claude-personal and claude-eval (opt-in;
+                     see docs/setup.md). Never reads or writes the token.
   --skip=<list>      Comma-separated feature names to leave unlinked (and
                      to unlink if a previous run linked them). A feature is
                      either a slash command's basename (e.g. "adversarial-
@@ -87,6 +91,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --install-deps) INSTALL_DEPS=1 ;;
     --fix) FIX=1 ;;
+    --gateway) GATEWAY=1 ;;
     --no-companions) NO_COMPANIONS=1 ;;
     --plan | --dry-run) DRY_RUN=1 ;;
     --skip=*) SKIP_LIST="${1#--skip=}" ;;
@@ -642,6 +647,16 @@ if [[ "$NO_COMPANIONS" != "1" ]]; then
   [[ "$INSTALL_DEPS" == "1" ]] && COMPANION_ARGS+=(--install-deps)
   [[ "$FIX" == "1" ]] && COMPANION_ARGS+=(--fix)
   "$REPO_ROOT/scripts/check-companions.sh" ${COMPANION_ARGS[@]+"${COMPANION_ARGS[@]}"}
+fi
+
+if [[ "$GATEWAY" == 1 ]]; then
+  cat <<NOTE
+
+Gateway wrapper: finish by hand (details in docs/setup.md):
+  1. Add to ~/.zshrc:  source $REPO_ROOT/shell/gateway.zsh
+  2. Put the gateway URL in ~/.claude/agent-config.gateway-url
+  3. Store the token:  security add-generic-password -s claude-gateway -a "\$USER" -w
+NOTE
 fi
 
 # Echo the selection flag back so the run is reproducible without the user

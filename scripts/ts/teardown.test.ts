@@ -101,18 +101,21 @@ describe("parseArgs", () => {
       plugins: true,
       claudeMd: true,
       gitHooks: true,
+      gateway: true,
     });
     expect(parseArgs(["--plugins", "--claude-md"])).toEqual({
       commands: false,
       plugins: true,
       claudeMd: true,
       gitHooks: false,
+      gateway: false,
     });
     expect(parseArgs(["--git-hooks"])).toEqual({
       commands: false,
       plugins: false,
       claudeMd: false,
       gitHooks: true,
+      gateway: false,
     });
   });
   it("documents --git-hooks in the usage text", () => {

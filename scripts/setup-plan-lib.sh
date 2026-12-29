@@ -549,6 +549,14 @@ plan_browser() {
   if [[ -n "${BROWSER_CHOICE:-}" && "$choice" != builtin ]]; then printf 'warn-browser-preview\n'; fi
 }
 
+# --gateway only: the claude-eval wrapper on PATH. The symlink is its own record,
+# so later runs without the flag leave it in place.
+plan_gateway() {
+  [[ "${GATEWAY:-0}" == 1 ]] || return 0
+  plan_mkdir "$HOME/.local/bin"
+  plan_link "$REPO_ROOT/bin/claude-eval" "$HOME/.local/bin/claude-eval"
+}
+
 # The whole install plan, in the order it must be applied.
 plan_install() {
   plan_skipped_plugins
@@ -567,4 +575,5 @@ plan_install() {
   plan_git_hooks_path
   plan_settings
   plan_browser
+  plan_gateway
 }
