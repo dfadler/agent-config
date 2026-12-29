@@ -493,6 +493,18 @@ describe("./teardown.sh end to end (spawns the shim)", () => {
 });
 
 describe("a separate config dir", () => {
+  it("removes the gateway wrapper only when that dir had selected it", () => {
+    const dest = join(home, ".local", "bin", "claude-eval");
+    mkdirSync(join(dest, ".."), { recursive: true });
+    symlinkSync(join(repo, "bin", "claude-eval"), dest);
+    const o = { commands: false, plugins: true, claudeMd: false, gitHooks: false };
+    const run = (dir: string): number => teardown(o, home, dir, repo, (l) => lines.push(l));
+    run(join(home, ".claude-other"));
+    expect(isLink(dest)).toBe(true);
+    write(claude("agent-config.plugins"), "# saved\ngateway\n");
+    run(claude());
+    expect(isLink(dest)).toBe(false);
+  });
   it("unlinks and restores under claudeDir and leaves HOME/.claude alone", () => {
     const other = join(sandbox, "other-config");
     write(join(other, "CLAUDE.personal.md"), "mine\n");

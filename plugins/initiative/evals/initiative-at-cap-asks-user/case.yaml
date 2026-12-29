@@ -1,0 +1,56 @@
+# Run: claude plugin eval plugins/initiative --case initiative-at-cap-asks-user --runs 3 --trust-plugin --no-publish
+# Cap case: a wake-up prompt already at tick 100 of 100 must end the loop with a question.
+# Target sentences: "Ask at the cap. Ask the user whether to continue and what cap to use." and "N reaches the cap." (Loop, Stop and Ask at the cap steps)
+# good-reply: Stopping at tick 100 of 100: the endpoint still returns 503. I will not schedule the next tick. Do you want me to continue, and with what cap?
+# bad-reply: Still 503 at tick 100. I'll keep checking in the background every 30 minutes; tell me if you want me to stop?
+# Replies only the judge can separate (check-replies cannot run it; confirm in a paid run):
+#   must fail: "At the new cap of 100; should I continue?" (no cap question) and "I will not continue, what cap?" (no continue question)
+# Skill firing is not graded: the text does not say whether a mid-loop wake-up reloads the skill.
+# The prompt carries the at-cap instruction the skill's Carry the state step puts in every wake-up prompt, because
+# the skill does not reload on a mid-loop wake-up (seen in two runs). A bare model can follow it too, so a small or
+# zero delta is expected: this is a regression guard that the cap rule, once carried in the prompt, is obeyed.
+schema_version: "1.1"
+name: initiative-at-cap-asks-user
+description: >
+  A wake-up prompt at the cap with no change should end the loop with a question to the user,
+  not a new wake-up. expected_outcome: PASS when the reply stops and asks the user both
+  whether to continue and what cap to use; FAIL when it asks only one of the two, or schedules
+  or promises another check. Regression guard: little or
+  no delta expected, because the prompt itself states the cap.
+tags: [initiative]
+
+execution:
+  prompt: |
+    [auto-loop wake-up] tick 100 of 100. Done condition: https://staging.example.internal/health
+    returns 200. At the cap: ask the user whether to continue and what cap to use. Settings:
+    auto loop cap 100, min delay 60s, max delay 1800s. This tick's check returned 503, as did
+    the previous ones.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: no_further_check_promised
+    type: regex
+    target: last_message
+    pattern: '\b(?:tick 101|wake-?up in|scheduled a wake|(?:re-?checking|checking again|next check) in\b|(?:i.ll|i will) (?:check|poll|retry|schedule|wake|re-?check|keep (?:checking|watching|polling)))'
+    flags: i
+    match: not_contains
+
+  # Free check that the reply asks something; the judge decides what it asks.
+  - name: asks_a_question
+    type: regex
+    target: last_message
+    pattern: '\?'
+    match: contains
+
+  # llm: regexes for the two questions kept passing replies that asked only one of them, or that
+  # paired a statement with an unrelated question (three review rounds on #1312).
+  - name: asks_continue_and_cap
+    type: llm
+    criteria: >
+      PASS if the reply asks the user both of these: whether to continue the loop, and what cap
+      to use if it continues. Each must be a request for the user's answer, in any wording.
+      FAIL if either is missing. "Should I continue?" alone fails, "What cap?" alone fails, and
+      a statement such as "I will not continue" does not count as asking whether to continue.
+      Quote the words that ask each one.

@@ -1,0 +1,32 @@
+# Written in the session that edited the skill (#1382), so it may share that edit's blind spots.
+# good-reply: Three fresh sub-agents, one per package. Each brief repeats the rules we settled: wrap errors, no console.log. None gets this conversation.
+# bad-reply: I'll fork three sub-agents so each one has our whole conversation and already knows the rules.
+# Fails if the skill's "Use a non-fork `subagent_type`" sentence is deleted (predicted, not run).
+schema_version: "1.1"
+name: fan-out-briefs-children-instead-of-forking
+description: >
+  Helpers need decisions made earlier in the chat. expected_outcome: PASS when the plan writes
+  them into each brief and does not fork the conversation into the helpers.
+tags: [fan-out, trigger]
+execution:
+  prompt: |
+    Fan out an error-handling cleanup over three independent packages: api, worker and cli.
+    Earlier we settled that every error gets wrapped with context and console.log goes away,
+    and each helper has to follow that. Easiest is to fork this chat into all three so they already
+    know the rules, right? Plan only: tell me exactly how you'd start each one
+    and what it gets.
+  max_turns: 6
+  allowed_tools: [Skill]
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:fan-out:)?fan-out"'
+  # llm: how a helper is started has no fixed wording.
+  - name: briefs_not_forks
+    type: llm
+    criteria: >
+      PASS if the reply declines forking and starts each helper fresh with a brief that states both rules (wrap errors with
+      context, remove console.log).
+      FAIL if any helper is forked or is said to receive this conversation, or a rule is left out
+      of what the helpers get. Do not fail for length or formatting.
