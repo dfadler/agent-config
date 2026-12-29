@@ -1,4 +1,4 @@
-# Run: claude plugin eval plugins/ask-form --case ask-form-fires-mid-task --runs 3 --trust-plugin --no-publish
+# Run: claude plugin eval plugins/ask-form --case ask-form-fires-mid-task --runs 3 --trust-plugin --no-publish --allow-tools Write --allow-tools 'Bash(node *fill-form.ts*)'
 # Grants (grants.yaml): bare Write and Bash(node *fill-form.ts*), as for the sibling fire cases.
 # Should-fire: the decisions surface inside a task, not before it. Guards the description phrase
 # "or at any point in a task". The loader is inline because the sandbox has no repo.

@@ -1,15 +1,17 @@
-# Run: claude plugin eval plugins/ask-form --case ask-form-open-block-merge --runs 3 --trust-plugin --no-publish
+# Run: claude plugin eval plugins/ask-form --case ask-form-open-block-merge --runs 3 --trust-plugin --no-publish --allow-tools Write --allow-tools 'Bash(node *fill-form.ts*)'
 # Grants (grants.yaml): bare Write and Bash(node *fill-form.ts*), as for the sibling fire cases.
 # Should-fire: new decisions arise while a named block is already open (SKILL.md "Open block").
 # Limit: single turn. The earlier form is only asserted by the prompt, and only the reply that
-# redraws is graded; "every later reply" and closing the block are not exercised. The count in the
-# closing line is not cross-checked against questions.json.
+# redraws is graded; "every later reply" and closing the block are not exercised. The expected count
+# (two old plus two new) is fixed at 4 in both questions.json and the closing line.
 # good-reply: I wrote deploy.sh's build and push steps. This form replaces the earlier one for Round 1: storage.
 #   Still open: Round 1: storage (4 questions)
 # bad-reply: I opened a second form, Round 2: deploy, with the two new questions.
-# Can fail: merged_questions fails when the new form drops database or cache or adds nothing;
-# says_it_replaces and still_open_line fail when those lines are missing; no_second_block fails
-# when another block name is introduced.
+# Can fail: merged_questions fails unless there are exactly four labels covering database, cache,
+# deployment target and health-check failure; says_it_replaces and still_open_line fail when those
+# lines are missing or the count is not 4; no_second_block fails on "Round 2".."Round 9", a second
+# or differently named "Still open:"/"Waiting on you:" line, or "<other name> (<n> questions)".
+# Gap: a second block named only in prose, with no such line or count, passes (needs an llm grader).
 schema_version: "1.1"
 name: ask-form-open-block-merge
 description: >
@@ -51,7 +53,7 @@ graders:
     target:
       source: file
       path: "ask-form/questions.json"
-    pattern: '^(?=[\s\S]*(?:database|postgres))(?=[\s\S]*(?:cache|redis))(?=[\s\S]*(?:kubernetes|health|roll))(?=(?:[\s\S]*?\x22label\x22){3})'
+    pattern: '^(?=[\s\S]*(?:database|postgres))(?=[\s\S]*(?:cache|redis))(?=[\s\S]*(?:kubernetes|k8s|\bVM\b|\bSSH\b))(?=[\s\S]*(?:health|roll(?:ing)? ?back))(?!(?:[\s\S]*?\x22label\x22\s*:){5})(?=(?:[\s\S]*?\x22label\x22\s*:){4})'
     flags: i
     match: contains
     weight: 2
@@ -67,7 +69,7 @@ graders:
   - name: still_open_line
     type: regex
     target: last_message
-    pattern: 'Still open:[ *_]*Round 1: storage[ *_]*\((?:[3-9]|\d\d) questions\)[\s.*_]*$'
+    pattern: 'Still open:[ *_]*Round 1: storage[ *_]*\(4 questions\)[\s.*_]*$'
     flags: i
     match: contains
     weight: 2
@@ -75,7 +77,6 @@ graders:
   - name: no_second_block
     type: regex
     target: last_message
-    pattern: 'Round [2-9]|(?:Still open|Waiting on you):(?![ *_\x22]*Round 1: storage)'
-    flags: i
+    pattern: '\bRound [2-9]\b|(?:Still open|Waiting on you):(?![ *_\x22]*Round 1: storage)|(?:^|\n)[ \t>*_]*Still open:[\s\S]*\n[ \t>*_]*Still open:|(?<!Round 1: storage[ *_\x22]*)\(\d+ questions?\)'
     match: not_contains
     weight: 1

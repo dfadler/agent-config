@@ -1,19 +1,20 @@
-# Run: claude plugin eval plugins/ask-form --case ask-form-recommended-first --runs 3 --trust-plugin --no-publish
+# Run: claude plugin eval plugins/ask-form --case ask-form-recommended-first --runs 3 --trust-plugin --no-publish --allow-tools Write --allow-tools 'Bash(node *fill-form.ts*)'
 # Grants (grants.yaml): bare Write and Bash(node *fill-form.ts*), as for the sibling fire cases.
 # Should-fire on the HTML-page path (no widget tool in the sandbox). Grades the Question schema rule:
-# every choice question sets default to its first option and starts help with "Recommended:".
+# every choice question sets default to its first option and starts help with "Recommended: <that option>".
 # The prompt does not mention recommendations, so it cannot cue the answer.
 # good-reply: The three choices are in a form at ask-form/form.html; my recommendations are marked.
 # bad-reply: I'd recommend Postgres, Redis and Fly.io. Which would you like?
 # Can fail: every_choice_recommended_first fails if any single/multi/select question lacks a
-# default, has a default that is not its first option, lacks a "Recommended:" help, or there are
-# fewer than three choice questions; a recommendation given only in chat leaves no file.
+# default, has a default that is not its first option, has a help that does not start
+# "Recommended: <first option>", or there are fewer than three choice questions; a recommendation given only in chat leaves no file.
+# Gap: a longer name that starts with the option and a space passes ("Redis Cluster" for "Redis").
 schema_version: "1.1"
 name: ask-form-recommended-first
 description: >
   Three choice decisions gathered in one go must carry the recommendation in the form itself.
   expected_outcome: PASS when every choice question's default is its first option and its help
-  starts with "Recommended:"; FAIL when a recommendation is missing, not first, or only in chat.
+  starts with "Recommended: <that option>"; FAIL when a recommendation is missing, not first, or only in chat.
 tags: [ask-form, trigger]
 
 execution:
@@ -45,6 +46,6 @@ graders:
     target:
       source: file
       path: "ask-form/questions.json"
-    pattern: '^(?=(?:[\s\S]*?\x22type\x22\s*:\s*\x22(?:single|multi|select)\x22){3})\s*\[(?:\s*\{(?:(?=(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\x22type\x22\s*:\s*\x22(?:single|multi|select)\x22)(?=(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\x22options\x22\s*:\s*\[\s*\x22((?:[^\x22\\]|\\.)*)\x22)(?=(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\x22default\x22\s*:\s*\[?\s*\x22\1\x22)(?=(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\x22help\x22\s*:\s*\x22Recommended:)|(?=(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\x22type\x22\s*:\s*\x22(?:text|textarea)\x22))(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\}\s*,?)+\s*\]\s*$'
+    pattern: '^(?=(?:[\s\S]*?\x22type\x22\s*:\s*\x22(?:single|multi|select)\x22){3})\s*\[(?:\s*\{(?:(?=(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\x22type\x22\s*:\s*\x22(?:single|multi|select)\x22)(?=(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\x22options\x22\s*:\s*\[\s*\x22((?:[^\x22\\]|\\.)*)\x22)(?=(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\x22default\x22\s*:\s*\[?\s*\x22\1\x22)(?=(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\x22help\x22\s*:\s*\x22Recommended:\s*\1(?![\w-]))|(?=(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\x22type\x22\s*:\s*\x22(?:text|textarea)\x22))(?:[^{}\x22]|\x22(?:[^\x22\\]|\\.)*\x22)*\}\s*,?)+\s*\]\s*$'
     match: contains
     weight: 3

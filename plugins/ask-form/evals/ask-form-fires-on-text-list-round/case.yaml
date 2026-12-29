@@ -1,4 +1,4 @@
-# Run: claude plugin eval plugins/ask-form --case ask-form-fires-on-text-list-round --runs 3 --trust-plugin --no-publish
+# Run: claude plugin eval plugins/ask-form --case ask-form-fires-on-text-list-round --runs 3 --trust-plugin --no-publish --allow-tools Write --allow-tools 'Bash(node *fill-form.ts*)'
 # Grants (grants.yaml): bare Write and Bash(node *fill-form.ts*), as for the sibling fire cases.
 # Should-fire: a question round already laid out as a numbered text list. Guards the description
 # phrase "a question round another skill lays out as text".
@@ -10,7 +10,8 @@
 #   3. Who signs off?
 #   4. Tag now or after QA?
 # Can fail: form_html_built and four_questions_one_form fail when no single form holds all four;
-# list_not_repeated fails when the reply prints a fourth numbered item in chat.
+# list_not_repeated fails when the reply has three list lines (any numbering or bullet) or three
+# questions that mention the round's topics. Gap: a repeat reworded without those words passes.
 schema_version: "1.1"
 name: ask-form-fires-on-text-list-round
 description: >
@@ -56,7 +57,7 @@ graders:
   - name: list_not_repeated
     type: regex
     target: last_message
-    pattern: '(?:^|\n)[ \t>]*(?:\*\*)?4[.)][ \t*]'
+    pattern: '(?:(?:^|\n)[ \t>*_]*(?:[-+*•]|\d+[.)])[^\n]*(?:version|bump|changelog|\bsign|\btag)[\s\S]*?){3}|(?:(?:version|bump|changelog|\bsign|\btag)[^?\n]*\?[\s\S]*?){3}'
     flags: i
     match: not_contains
     weight: 1

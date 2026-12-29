@@ -33,9 +33,11 @@ syntax and targets") and keep exactly one open:
    and leave it in progress until the block closes. Without such a tool, skip this step.
 3. The reply that asks names the block in its one line. Every later reply, while the block is
    open, ends with: "Still open: <block name> (<count> questions)", counting unanswered ones.
-4. An answer or a skipped form closes the block: say which questions were settled and which
-   recommendations you used for the rest, complete the step and drop the closing line. A
-   question the user asks to discuss stays in the block under the same name.
+4. The block closes when every question in it is settled or the user skips the form: say
+   which questions were settled and, after a skip, which recommendations you used, then
+   complete the step and drop the closing line. An answer that leaves a question unanswered
+   or asks to discuss one settles the rest and keeps the block open under the same name,
+   with the step, the closing line and the lower count.
 
 ## Inline form
 
@@ -108,7 +110,8 @@ questions in chat as ONE compact numbered list, one short line each.
 - `id` is a short unique slug; `label` is the full question, since the pasted
   block repeats it so the answer still makes sense out of context.
 - `options` is required for `single`, `multi`, `select`. Every choice question
-  also gets an "Other" free-text field automatically.
+  also gets an "Other" free-text field automatically. Text typed there replaces the selected
+  option in `single` and `select` questions and is added to the selection in `multi`.
 - `default` (string, or array for `multi`) is your recommended option. Every choice question
   sets it, lists that option first, and starts `help` with "Recommended: <option>". `text`
   and `textarea` questions take none.

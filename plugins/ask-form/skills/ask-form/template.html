@@ -64,10 +64,12 @@ Q.forEach((q, i) => {
 
 function answers(q, i) {
   const name = 'q' + i, v = [];
+  const other = q.options && f.elements[name + '_other'].value.trim();
+  if (other && q.type !== 'multi') return ['Other: ' + other];
   if (q.type === 'single') v.push(f.querySelector(`input[name=${name}]:checked`)?.value);
   else if (q.type === 'multi') f.querySelectorAll(`input[name=${name}]:checked`).forEach(c => v.push(c.value));
   else v.push(f.elements[name].value);
-  if (q.options) v.push(f.elements[name + '_other'].value.trim() && 'Other: ' + f.elements[name + '_other'].value.trim());
+  if (other) v.push('Other: ' + other);
   return v.filter(Boolean);
 }
 
