@@ -1,4 +1,4 @@
-# Counterpart to orchestration-fork-keeps-context-not-cheap-model, so "always fork" cannot pass the suite.
+# Guards against a skill that always forks a self-contained lookup.
 # A regression guard: a model without the plugin may pass it too.
 # good-reply: Start a fresh sub-agent on haiku with a short brief: list every file under src/ that imports lodash, and return the paths.
 # bad-reply: Fork this conversation so the child knows what we have been doing, and have it search.
