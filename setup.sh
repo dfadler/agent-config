@@ -188,7 +188,9 @@ for entry in "$REPO_ROOT"/claude/conventions/*.md; do
 done
 
 # Plugins that a bare run leaves out; see the opt-in plugin split below.
-OPT_IN_PLUGINS=(read-guard programmer-lenses react-ts-review)
+# "gateway" is not a plugin directory: it is the claude-eval wrapper (plan_gateway),
+# selected and remembered the same way.
+OPT_IN_PLUGINS=(read-guard programmer-lenses react-ts-review gateway)
 
 # Fail fast on a typo'd --skip/--include name, before anything on disk is
 # touched — same posture as the unknown-argument case above. Without this, a
@@ -205,7 +207,7 @@ fi
 unknown_selected=()
 for name in ${selected[@]+"${selected[@]}"}; do
   found=0
-  for known in ${COMMAND_NAMES[@]+"${COMMAND_NAMES[@]}"} ${PLUGIN_ALL_NAMES[@]+"${PLUGIN_ALL_NAMES[@]}"} ${CONVENTION_NAMES[@]+"${CONVENTION_NAMES[@]}"}; do
+  for known in ${COMMAND_NAMES[@]+"${COMMAND_NAMES[@]}"} ${PLUGIN_ALL_NAMES[@]+"${PLUGIN_ALL_NAMES[@]}"} ${CONVENTION_NAMES[@]+"${CONVENTION_NAMES[@]}"} gateway; do
     [[ "$known" == "$name" ]] && found=1 && break
   done
   [[ "$found" == 1 ]] || unknown_selected+=("$name")
@@ -603,6 +605,8 @@ if [[ "$LIST_FEATURES" == "1" ]]; then
   print_state ${COMMAND_NAMES[@]+"${COMMAND_NAMES[@]}"}
   echo "Plugins:"
   print_state ${PLUGIN_ALL_NAMES[@]+"${PLUGIN_ALL_NAMES[@]}"}
+  echo "Other:"
+  print_state gateway
   echo "Conventions (on by default if listed in claude/conventions/DEFAULT_ENABLED; --include=<name> enables the rest):"
   conv_on="$({
     plan_default_conventions
@@ -642,6 +646,16 @@ if [[ "$NO_COMPANIONS" != "1" ]]; then
   [[ "$INSTALL_DEPS" == "1" ]] && COMPANION_ARGS+=(--install-deps)
   [[ "$FIX" == "1" ]] && COMPANION_ARGS+=(--fix)
   "$REPO_ROOT/scripts/check-companions.sh" ${COMPANION_ARGS[@]+"${COMPANION_ARGS[@]}"}
+fi
+
+if in_list gateway ${PLUG_INCLUDE[@]+"${PLUG_INCLUDE[@]}"}; then
+  cat <<NOTE
+
+Gateway wrapper: finish by hand (details in docs/setup.md):
+  1. Add to ~/.zshrc:  source $REPO_ROOT/shell/gateway.zsh
+  2. Put the gateway URL in ~/.claude/agent-config.gateway-url
+  3. Store the token:  security add-generic-password -s claude-gateway -a "\$USER" -w
+NOTE
 fi
 
 # Echo the selection flag back so the run is reproducible without the user

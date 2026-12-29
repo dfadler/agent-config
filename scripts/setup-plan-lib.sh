@@ -549,6 +549,18 @@ plan_browser() {
   if [[ -n "${BROWSER_CHOICE:-}" && "$choice" != builtin ]]; then printf 'warn-browser-preview\n'; fi
 }
 
+# The claude-eval wrapper on PATH: the opt-in "gateway" feature. Linked when
+# selected; a link of ours is removed when it is not.
+plan_gateway() {
+  local src="$REPO_ROOT/bin/claude-eval" dest="$HOME/.local/bin/claude-eval"
+  if ! is_skipped gateway; then
+    plan_mkdir "$HOME/.local/bin"
+    plan_link "$src" "$dest"
+  elif [[ -L "$dest" && "$(readlink "$dest")" == "$src" ]]; then
+    printf 'unlink\topted-out\t%s\t%s\n' "$dest" "$src"
+  fi
+}
+
 # The whole install plan, in the order it must be applied.
 plan_install() {
   plan_skipped_plugins
@@ -567,4 +579,5 @@ plan_install() {
   plan_git_hooks_path
   plan_settings
   plan_browser
+  plan_gateway
 }

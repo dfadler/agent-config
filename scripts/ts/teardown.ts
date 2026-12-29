@@ -39,7 +39,8 @@ does the full teardown. Pass one or more flags to remove only that part;
 flags are combinable.
 
   --commands    Only unlink ~/.claude/commands/* entries pointing into this repo.
-  --plugins     Only unlink ~/.claude/skills/* entries pointing into this repo's plugins/.
+  --plugins     Only unlink ~/.claude/skills/* entries pointing into this repo's plugins/,
+                and the gateway wrapper (~/.local/bin/claude-eval).
   --claude-md   Only restore ~/.claude/CLAUDE.md / CLAUDE.personal.md.
   --git-hooks   Only unset this checkout's git core.hooksPath, and only if it is scripts/hooks.
   -h, --help    Show this message and exit.
@@ -288,6 +289,7 @@ export const teardown = (
   const rc = opts.plugins
     ? (unlinkDirContents(join(home, ".claude", "skills"), join(repoRoot, "plugins"), log),
       removeSavedOptInPlugins(home, log),
+      unlinkIfOwned(join(home, ".local", "bin", "claude-eval"), join(repoRoot, "bin", "claude-eval"), log),
       deregisterPluginHooks(home, repoRoot, log))
     : EXIT_OK;
   if (opts.gitHooks) unsetHooksPath(repoRoot, log);
