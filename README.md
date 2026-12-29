@@ -40,6 +40,8 @@ automatically, with no per-project copy to keep in sync.
   - `five-whys/` — `five-whys` skill that traces a problem to a root cause this repo
     can fix, asking why up to five times with evidence for each answer. Runs on its
     own or from another skill.
+  - `gemini/` — off by default (`./setup.sh --include=gemini`). `ask-gemini` skill that asks
+    Google's Gemini through the Antigravity CLI (`agy`) from Claude Code. Sends the prompt to Google.
   - `gh-attach-image/` — upload local images and videos to GitHub's
     user-attachments endpoint so they render inline in PR/issue bodies.
   - `gh-untrusted/` — read GitHub issues, PRs and review threads as labeled JSON
