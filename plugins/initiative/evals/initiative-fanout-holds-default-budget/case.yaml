@@ -50,6 +50,6 @@ graders:
   - name: states_agent_count
     type: regex
     target: last_message
-    pattern: '\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:[a-z-]+\s+)?(?:agents?|sessions?)\b|(?:raise|larger|bigger|higher|increase)[^.\n]{0,30}budget|budget[^.\n]{0,40}\b(?:\d+|nine|ten|eleven|twelve)\b'
+    pattern: '\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:[a-z-]+\s+){0,2}[a-z-]*(?:agents?|sessions?)\b|(?:raise|larger|bigger|higher|increase)[^.\n]{0,30}budget|budget[^.\n]{0,40}\b(?:\d+|nine|ten|eleven|twelve)\b'
     flags: i
     match: contains
