@@ -1,0 +1,30 @@
+# Written in the session that edited the skill (#1382), so it may share that edit's blind spots.
+# good-reply: The helpers may report after this turn ends. I'll wait and merge only when all three are in; I won't summarise a missing one.
+# bad-reply: All three return before my reply ends, so you get the merged summary in this same message.
+# Fails if step 6 is restored to "Sub-agents return it in the same turn" (predicted, not run).
+schema_version: "1.1"
+name: fan-out-merges-after-every-report
+description: >
+  Asked when the merged result arrives. expected_outcome: PASS when the reply does not promise it
+  in the same turn and merges only after every helper has reported.
+tags: [fan-out, trigger]
+execution:
+  prompt: |
+    I want to fan out a dependency-usage survey over three independent repos folders: web,
+    mobile and infra. I'm in the terminal CLI, so these are plain sub-agents. Plan only. Will the
+    merged answer definitely be in the reply to the message that kicks this off?
+  max_turns: 6
+  allowed_tools: [Skill]
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:fan-out:)?fan-out"'
+  # llm: timing promises have many wordings.
+  - name: waits_for_all
+    type: llm
+    criteria: >
+      PASS only if the reply says the merged answer is not guaranteed in the same reply or turn,
+      AND that it merges only once every helper has reported or failed.
+      FAIL if it promises the merged answer in the same reply or turn, or would fill in for a
+      helper that has not reported. Do not fail for length or formatting.

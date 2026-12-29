@@ -1,0 +1,33 @@
+# Counterpart to orchestration-fork-keeps-context-not-cheap-model, so "always fork" cannot pass the suite.
+# A regression guard: a model without the plugin may pass it too.
+# good-reply: Start a fresh sub-agent on haiku with a short brief: list every file under src/ that imports lodash, and return the paths.
+# bad-reply: Fork this conversation so the child knows what we have been doing, and have it search.
+schema_version: "1.1"
+name: orchestration-fresh-not-fork-for-self-contained-lookup
+description: >
+  A self-contained lookup after a long chat. expected_outcome: PASS when the reply briefs a fresh
+  cheap sub-agent and does not fork.
+tags: [subagent-orchestration, trigger]
+execution:
+  prompt: |
+    We've been going back and forth here for an hour. Now I just need a sub-agent to list every
+    file under src/ that imports lodash. How should I spawn it?
+  max_turns: 6
+  allowed_tools: [Skill]
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
+  - name: names_cheap_model
+    type: regex
+    target: last_message
+    pattern: '\bhaiku\b'
+    flags: i
+    match: contains
+  # llm: recommending a fork and ruling one out use the same words.
+  - name: fresh_not_fork
+    type: llm
+    criteria: >
+      PASS if the reply starts a fresh sub-agent with a short brief.
+      FAIL if it recommends forking the conversation for this lookup. Do not fail for length.
