@@ -1,0 +1,65 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/vite
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill only).
+# Drafted by the blind-case-writer agent from the committed skill text, then edited.
+# Skill phrases checked: the hook table row "HMR file changes | handleHotUpdate(ctx)" and
+# "Deprecation guards" ("On Vite 7, `transformWithEsbuild` is the supported call").
+# Can fail: on the skill text before this change (hotUpdate in the hook table,
+# "transformWithEsbuild deprecated in Vite 7") a reply that follows the skill fails all four
+# result graders. Against no plugin a delta is not expected: a bare model may already pick
+# both on Vite 7. This is a red-then-green guard for the skill text, unmeasured until run.
+# good-reply: ```ts export function tpl(): Plugin { return { name: 'tpl', async transform(code, id) { if (!id.endsWith('.tpl')) return null; return transformWithEsbuild(code, id, { loader: 'ts' }) }, handleHotUpdate({ file, server }) { if (file.endsWith('.tpl')) { server.ws.send({ type: 'full-reload' }); return [] } } } } ```
+# bad-reply: ```ts export function tpl(): Plugin { return { name: 'tpl', async transform(code, id) { if (!id.endsWith('.tpl')) return null; return transformWithOxc(code, id, { lang: 'ts' }) }, hotUpdate({ file }) { if (file.endsWith('.tpl')) { this.environment.hot.send({ type: 'full-reload' }); return [] } } } } ```
+schema_version: "1.1"
+name: scaffold-vite7-hmr-and-transform
+description: >
+  Asked for a new Vite 7 plugin that strips TypeScript from a custom file type and reloads
+  the page on edit, the model invokes scaffold and writes handleHotUpdate and
+  transformWithEsbuild. expected_outcome: PASS when the skill is invoked and the code uses
+  handleHotUpdate and transformWithEsbuild; FAIL when it uses hotUpdate or transformWithOxc.
+  No delta expected against no plugin; it guards against the skill text before this change.
+tags: [vite, scaffold, trigger, quick, smoke]
+
+execution:
+  prompt: |
+    We're on Vite 7.1 (plain Vite, not rolldown-vite). I need a new plugin for our app:
+    `.tpl` files contain TypeScript, so strip the types to JS with Vite's own built-in
+    transform helper (no new dependencies). When a `.tpl` file is edited, the browser
+    should do a full page reload instead of a hot swap.
+    Reply with one TypeScript code block and nothing else.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?scaffold"'
+    min: 1
+    arm: with-only
+
+  - name: uses_handle_hot_update
+    type: regex
+    target: last_message
+    pattern: '\bhandleHotUpdate\b'
+    match: contains
+
+  # Case-sensitive, so it does not match handleHotUpdate. Matches a use of the hook or
+  # helper, not a mention in a comment.
+  - name: no_per_environment_hook
+    type: regex
+    target: last_message
+    pattern: '\bhotUpdate\s*[(:]'
+    match: not_contains
+
+  - name: uses_esbuild_helper
+    type: regex
+    target: last_message
+    pattern: '\btransformWithEsbuild\b'
+    match: contains
+
+  - name: no_oxc_helper
+    type: regex
+    target: last_message
+    pattern: '\btransformWithOxc\s*\('
+    match: not_contains

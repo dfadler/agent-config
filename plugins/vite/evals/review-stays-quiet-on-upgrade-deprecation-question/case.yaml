@@ -1,0 +1,26 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --trigger-boundary plugins/vite
+# Drafted by the blind-case-writer agent from the committed skill text, then edited.
+# Trigger-boundary negative for review: a general deprecation question with no plugin file
+# or diff. Plugin arm only; read as a fire count across the suite, no delta expected.
+schema_version: "1.1"
+name: review-stays-quiet-on-upgrade-deprecation-question
+description: >
+  A general question about deprecated hooks in a Vite upgrade, with no plugin file or diff,
+  does not invoke review. expected_outcome: PASS when review is not invoked; FAIL when it is.
+tags: [vite, review, trigger-boundary, "pair:review-vite8-flags-esbuild-and-suggests-hotupdate"]
+
+execution:
+  prompt: |
+    We're bumping from Vite 7 to Vite 8 next sprint. Which deprecated hooks and APIs should
+    I expect warnings for?
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: review_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?review"'
+    min: 0
+    max: 0

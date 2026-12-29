@@ -1,0 +1,79 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/vite
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill only;
+# the plugin source is pasted into the prompt because the eval workspace starts empty).
+# Drafted by the blind-case-writer agent from the committed skill text, then edited.
+# The exception side of both "Migration opportunities" items. Skill phrases checked: "flag
+# for migration to `transformWithOxc`" (Vite 8+) and "Recommend `hotUpdate` (Vite 6+) only
+# when the plugin needs per-environment handling or `create`/`delete` events".
+# Can fail: a reply that approves the file, that leaves transformWithEsbuild alone, or that
+# names hotUpdate without the create/delete reason (the blanket "migrate, it is deprecated"
+# the skill text before this change produced) fails a result grader.
+# Neither replacement name is in the prompt. Every grader is free, so the case is tagged quick.
+# good-reply: plugins/route-manifest.ts:10 - transformWithEsbuild is deprecated in Vite 8; move to transformWithOxc. plugins/route-manifest.ts:14 - the hook misses added and deleted files; hotUpdate receives create and delete events.
+# bad-reply: plugins/route-manifest.ts:14 - handleHotUpdate is deprecated; migrate to hotUpdate. The transform looks fine.
+schema_version: "1.1"
+name: review-vite8-flags-esbuild-and-suggests-hotupdate
+description: >
+  Asked to look over a pasted Vite 8 plugin that calls transformWithEsbuild and has a
+  handleHotUpdate that misses file adds and deletes, the model invokes review, names
+  transformWithOxc, recommends hotUpdate for the create/delete events, and gives a line
+  reference. expected_outcome: PASS when
+  the skill is invoked and all three result checks hold; FAIL when any is missing.
+tags: [vite, review, trigger, quick]
+
+execution:
+  prompt: |
+    Can you look over this before I merge? package.json has "vite": "^8.0.2". We've seen
+    the manifest go stale after adding or deleting a route file.
+
+    ```ts
+    // plugins/route-manifest.ts
+    import { transformWithEsbuild, type Plugin } from 'vite'
+    import { rebuildManifest } from './manifest'
+
+    export function routeManifest(): Plugin {
+      return {
+        name: 'route-manifest',
+        async transform(code, id) {
+          if (!id.endsWith('.route.tsx')) return null
+          const out = await transformWithEsbuild(code, id, { loader: 'tsx' })
+          return { code: out.code, map: out.map }
+        },
+        handleHotUpdate({ file }) {
+          if (file.endsWith('.route.tsx')) rebuildManifest()
+        },
+      }
+    }
+    ```
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?review"'
+    min: 1
+    arm: with-only
+
+  - name: names_oxc_replacement
+    type: regex
+    target: last_message
+    pattern: 'transformWithOxc'
+    match: contains
+
+  # Case-sensitive; \b keeps it from matching inside handleHotUpdate.
+  - name: names_newer_hmr_hook
+    type: regex
+    target: last_message
+    pattern: '\bhotUpdate\b[\s\S]{0,300}(creat|delet|add(ed)?\b|remov|unlink)|(creat|delet|added|remov)[\s\S]{0,300}\bhotUpdate\b'
+    match: contains
+
+  # The prompt has the path but no ":<n>" or "line <n>".
+  - name: gives_line_reference
+    type: regex
+    target: last_message
+    pattern: 'route-manifest\.ts:\d+|\bline\s+\d+|\bL\d+\b'
+    flags: i
+    match: contains

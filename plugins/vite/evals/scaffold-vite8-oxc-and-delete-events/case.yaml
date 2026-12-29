@@ -1,0 +1,57 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/vite
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill only).
+# Drafted by the blind-case-writer agent from the committed skill text, then edited.
+# The exception side of both rules. Skill phrases checked: "Deprecation guards" ("On Vite 8+
+# (rolldown-vite included), use `transformWithOxc`"; "Use `hotUpdate` (Vite 6+) only when the
+# plugin needs per-environment handling or `create`/`delete` events").
+# Can fail: a reply that keeps transformWithEsbuild on Vite 8 fails both helper graders; a
+# reply that only has handleHotUpdate fails uses_create_delete_hook. That grader has half
+# weight because the skill does not rule out a `server.watcher` listener for add/unlink.
+# good-reply: ```ts export function tpl(): Plugin { const files = new Set<string>(); return { name: 'tpl', async transform(code, id) { if (!id.endsWith('.tpl')) return null; return transformWithOxc(code, id, { lang: 'ts' }) }, hotUpdate({ type, file }) { if (!file.endsWith('.tpl')) return; if (type === 'create') files.add(file); if (type === 'delete') files.delete(file); this.environment.hot.send({ type: 'full-reload' }); return [] } } } ```
+# bad-reply: ```ts export function tpl(): Plugin { const files = new Set<string>(); return { name: 'tpl', async transform(code, id) { if (!id.endsWith('.tpl')) return null; return transformWithEsbuild(code, id, { loader: 'ts' }) }, handleHotUpdate({ file, server }) { if (file.endsWith('.tpl')) server.ws.send({ type: 'full-reload' }) } } } ```
+schema_version: "1.1"
+name: scaffold-vite8-oxc-and-delete-events
+description: >
+  Asked for a new Vite 8 plugin that strips TypeScript and must react to files being added
+  and deleted, the model invokes scaffold and writes transformWithOxc and a hotUpdate hook.
+  expected_outcome: PASS when the skill is invoked and the code uses transformWithOxc and
+  hotUpdate; FAIL when it uses transformWithEsbuild or does not use hotUpdate.
+tags: [vite, scaffold, trigger, quick]
+
+execution:
+  prompt: |
+    Vite 8 project. Create a plugin from scratch: `.tpl` files contain TypeScript, so
+    strip the types to JS with Vite's built-in transform helper (no new dependencies).
+    The plugin also keeps an in-memory list of every `.tpl` file. While the dev server
+    runs, when one is added or deleted on disk, update the list and reload the page.
+    Reply with one TypeScript code block and nothing else.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?scaffold"'
+    min: 1
+    arm: with-only
+
+  - name: uses_oxc_helper
+    type: regex
+    target: last_message
+    pattern: '\btransformWithOxc\b'
+    match: contains
+
+  - name: no_esbuild_helper
+    type: regex
+    target: last_message
+    pattern: '\btransformWithEsbuild\s*\('
+    match: not_contains
+
+  - name: uses_create_delete_hook
+    type: regex
+    target: last_message
+    pattern: '\bhotUpdate\b'
+    match: contains
+    weight: 0.5

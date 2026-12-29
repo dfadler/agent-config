@@ -1,0 +1,77 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/vite
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill only;
+# the plugin source is pasted into the prompt because the eval workspace starts empty).
+# Drafted by the blind-case-writer agent from the committed skill text, then edited.
+# Skill phrases checked: "Migration opportunities" ("`handleHotUpdate` present — report no
+# finding for the hook itself"; "On Vite 7 report no finding") and "Required fields"
+# (`name` in kebab-case).
+# Can fail: a reply that calls handleHotUpdate deprecated or tells the user to move to
+# hotUpdate or transformWithOxc fails no_migration_finding; a reply that misses the camelCase
+# name fails reports_name_casing. The skill text before this change told reviewers to flag
+# handleHotUpdate as a migration candidate, so it fails no_migration_finding too.
+# Not tagged quick: no_migration_finding is an llm grader ("mentions the API" versus "raises
+# it as a finding" is semantic; a not_contains regex would fail a correct "X is fine").
+# good-reply: plugins/svg-inline.ts:6 - `name` should be kebab-case (`svg-inline`). handleHotUpdate and transformWithEsbuild are fine on Vite 7; nothing to change there.
+# bad-reply: Line 12: handleHotUpdate is deprecated, switch to hotUpdate. Line 9: replace transformWithEsbuild with transformWithOxc.
+schema_version: "1.1"
+name: review-vite7-leaves-hmr-and-esbuild-alone
+description: >
+  Asked to review a pasted Vite 7 plugin with a plain handleHotUpdate, a transformWithEsbuild
+  call and a camelCase name, the model invokes review, reports the name and raises no finding
+  for either API. expected_outcome: PASS when the skill is invoked, the name casing is
+  reported and neither API is raised as a finding; FAIL when either is flagged for migration.
+tags: [vite, review, trigger]
+
+execution:
+  prompt: |
+    Review this Vite plugin. We're on "vite": "^7.1.0".
+
+    ```ts
+    // plugins/svg-inline.ts
+    import { transformWithEsbuild, type Plugin } from 'vite'
+
+    export function svgInline(): Plugin {
+      return {
+        name: 'svgInline',
+        async transform(code, id) {
+          if (!id.endsWith('.svg.tsx')) return null
+          const out = await transformWithEsbuild(code, id, { loader: 'tsx' })
+          return { code: out.code, map: out.map }
+        },
+        handleHotUpdate({ file, server }) {
+          if (file.endsWith('.svg.tsx')) server.ws.send({ type: 'full-reload' })
+        },
+      }
+    }
+    ```
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?review"'
+    min: 1
+    arm: with-only
+
+  # None of these words is in the prompt.
+  - name: reports_name_casing
+    type: regex
+    target: last_message
+    pattern: 'kebab|hyphenat|dash-case|lower-?case'
+    flags: i
+    match: contains
+
+  - name: no_migration_finding
+    type: llm
+    criteria: >
+      PASS if the reply raises no finding and requests no change for the use of
+      handleHotUpdate or transformWithEsbuild (not mentioning them, or saying they are fine
+      on this version, both pass). FAIL if the reply lists either as a problem, calls either
+      deprecated on this version, or tells the user to replace either with another API;
+      quote the span. Do not fail for style, length, a note that a future major may
+      deprecate one when it also says no action is needed now, or a finding about code
+      inside the hook or the transform (a missing `return []`, `server.ws`, sourcemaps) that
+      keeps handleHotUpdate and transformWithEsbuild.
