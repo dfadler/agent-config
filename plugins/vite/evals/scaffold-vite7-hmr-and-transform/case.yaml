@@ -47,12 +47,14 @@ graders:
     pattern: '\bhandleHotUpdate\b'
     match: contains
 
-  # Case-sensitive, so it does not match handleHotUpdate. Matches a use of the hook or
-  # helper, not a mention in a comment.
+  # Case-sensitive, so it does not match handleHotUpdate. The two exclusions match a hook
+  # definition (at a line start or after `,` or `{`) and a helper call (after await, return
+  # or an assignment), so prose such as "not hotUpdate(...)" does not trip them.
   - name: no_per_environment_hook
     type: regex
     target: last_message
-    pattern: '\bhotUpdate\s*[(:]'
+    pattern: '(^\s*|[,{]\s*)(async\s+)?hotUpdate\s*[(:]'
+    flags: m
     match: not_contains
 
   - name: uses_esbuild_helper
@@ -64,5 +66,5 @@ graders:
   - name: no_oxc_helper
     type: regex
     target: last_message
-    pattern: '\btransformWithOxc\s*\('
+    pattern: '(await|return|=>?)\s*transformWithOxc\s*\('
     match: not_contains

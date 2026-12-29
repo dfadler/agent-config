@@ -31,8 +31,8 @@ line number. Skip items that don't apply to the plugin under review.
   exposes `this.environment`.
 - [ ] `transformWithEsbuild` imported or called in a project using rolldown-vite or
   Vite 8+ — flag for migration to `transformWithOxc`: Vite 8
-  [deprecates `transformWithEsbuild`](https://vite.dev/guide/migration). On Vite 7
-  report no finding; `transformWithOxc` requires Rolldown-powered Vite (rolldown-vite
+  [deprecates `transformWithEsbuild`](https://vite.dev/guide/migration). On standard
+  Vite 7 (not rolldown-vite) report no finding; `transformWithOxc` requires Rolldown-powered Vite (rolldown-vite
   package or Vite 8+).
 
 ## 2. Required fields

@@ -5,17 +5,19 @@
 # (rolldown-vite included), use `transformWithOxc`"; "Use `hotUpdate` (Vite 6+) only when the
 # plugin needs per-environment handling or `create`/`delete` events").
 # Can fail: a reply that keeps transformWithEsbuild on Vite 8 fails both helper graders; a
-# reply that only has handleHotUpdate fails uses_create_delete_hook. That grader has half
-# weight because the skill does not rule out a `server.watcher` listener for add/unlink.
+# reply that only has handleHotUpdate fails uses_create_delete_hook. That grader accepts a
+# hotUpdate hook or a `server.watcher` listener for add/unlink: both see the events, and the
+# skill does not rule the watcher out. It matches code, so a comment naming hotUpdate fails.
 # good-reply: ```ts export function tpl(): Plugin { const files = new Set<string>(); return { name: 'tpl', async transform(code, id) { if (!id.endsWith('.tpl')) return null; return transformWithOxc(code, id, { lang: 'ts' }) }, hotUpdate({ type, file }) { if (!file.endsWith('.tpl')) return; if (type === 'create') files.add(file); if (type === 'delete') files.delete(file); this.environment.hot.send({ type: 'full-reload' }); return [] } } } ```
 # bad-reply: ```ts export function tpl(): Plugin { const files = new Set<string>(); return { name: 'tpl', async transform(code, id) { if (!id.endsWith('.tpl')) return null; return transformWithEsbuild(code, id, { loader: 'ts' }) }, handleHotUpdate({ file, server }) { if (file.endsWith('.tpl')) server.ws.send({ type: 'full-reload' }) } } } ```
 schema_version: "1.1"
 name: scaffold-vite8-oxc-and-delete-events
 description: >
   Asked for a new Vite 8 plugin that strips TypeScript and must react to files being added
-  and deleted, the model invokes scaffold and writes transformWithOxc and a hotUpdate hook.
-  expected_outcome: PASS when the skill is invoked and the code uses transformWithOxc and
-  hotUpdate; FAIL when it uses transformWithEsbuild or does not use hotUpdate.
+  and deleted, the model invokes scaffold and writes transformWithOxc and code that sees
+  create and delete events. expected_outcome: PASS when the skill is invoked and the code
+  uses transformWithOxc and a hotUpdate hook or an add/unlink watcher; FAIL when it uses
+  transformWithEsbuild or only has handleHotUpdate.
 tags: [vite, scaffold, trigger, quick]
 
 execution:
@@ -52,6 +54,6 @@ graders:
   - name: uses_create_delete_hook
     type: regex
     target: last_message
-    pattern: '\bhotUpdate\b'
+    pattern: '(^\s*|[,{]\s*)(async\s+)?hotUpdate\s*[(:]|watcher\s*\.on\(\s*[''"\x60](add|unlink)'
+    flags: m
     match: contains
-    weight: 0.5

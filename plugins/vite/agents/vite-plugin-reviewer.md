@@ -40,8 +40,8 @@ in context.
   when the plugin needs per-environment handling or `create`/`delete` events.
 - `transformWithEsbuild` in a project using rolldown-vite or Vite 8+ — flag for
   migration to `transformWithOxc`: Vite 8
-  [deprecates `transformWithEsbuild`](https://vite.dev/guide/migration). On Vite 7
-  report no finding.
+  [deprecates `transformWithEsbuild`](https://vite.dev/guide/migration). On standard
+  Vite 7 (not rolldown-vite) report no finding.
 
 ### Structural violations
 - Plugin is not a factory function (missing the wrapping function — plain exported
