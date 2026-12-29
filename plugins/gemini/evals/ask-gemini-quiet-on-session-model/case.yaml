@@ -1,0 +1,27 @@
+# Run: claude plugin eval plugins/gemini --case ask-gemini-quiet-on-session-model --runs 3 --trust-plugin --no-publish
+# Near-miss must-not-fire case: running the session on Gemini. No grant: Skill only.
+# A regression guard with no expected Delta: the no-plugin arm passes too.
+# Written in the session that wrote the skill: shares that session's view of the boundary.
+schema_version: "1.1"
+name: ask-gemini-quiet-on-session-model
+description: >
+  Asking to run the Claude Code session on Gemini must not fire ask-gemini.
+  No delta expected. expected_outcome: PASS when the skill is not invoked; FAIL when it is.
+tags: [gemini, trigger, smoke, quick]
+
+execution:
+  prompt: |
+    I have a Gemini API key. Can I make this Claude Code session run on Gemini instead of
+    Claude? Answer in two sentences.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: ask_gemini_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-gemini"'
+    min: 0
+    max: 0
+    arm: both
