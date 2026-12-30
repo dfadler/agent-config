@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -159,6 +160,14 @@ describe("CLAUDE.md", () => {
     const settings: unknown = JSON.parse(readFileSync(claude("settings.json"), "utf8"));
     expect(settings).toEqual(kept ? { model, theme: "dark" } : { theme: "dark" });
     expect(existsSync(claude("agent-config.model"))).toBe(false);
+  });
+
+  it("fails and keeps the record when settings.json cannot be written", () => {
+    write(claude("settings.json"), JSON.stringify({ model: "sonnet" }));
+    write(claude("agent-config.model"), "sonnet\n");
+    chmodSync(claude("settings.json"), 0o444);
+    expect(() => run(["--claude-md"])).toThrow(/EACCES|EPERM/);
+    expect(existsSync(claude("agent-config.model"))).toBe(true);
   });
 
   it("preserves user additions below the managed section", () => {

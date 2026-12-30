@@ -507,7 +507,10 @@ apply_plan() {
         ;;
       strip-personal-conventions) apply_strip_personal "$a" "$b" ;;
       include) INCLUDE_REFS+=("$a") ;;
-      save-model-default) printf '%s\n' "$b" >"$a" ;;
+      save-model-default)
+        # Without python3 the seed is a no-op that still succeeds: record only a model that reads back.
+        if setting_is_set "$CLAUDE_DIR/settings.json" model; then printf '%s\n' "$b" >"$a"; fi
+        ;;
       save-browser)
         printf '%s\n' "$b" >"$a"
         echo "Saved browser choice to $a: $b"

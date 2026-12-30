@@ -148,16 +148,19 @@ export const removeSeededModel = (claudeDir: string, log: Log): void => {
   const seeded = readFileSync(file, "utf8").trim();
   const settings = join(claudeDir, "settings.json");
   if (existsSync(settings)) {
+    const text = readFileSync(settings, "utf8");
+    let data: unknown;
     try {
-      const data: unknown = JSON.parse(readFileSync(settings, "utf8"));
-      if (isRecord(data) && data["model"] === seeded) {
-        const next = Object.fromEntries(Object.entries(data).filter(([k]) => k !== "model"));
-        writeFileSync(settings, `${JSON.stringify(next, null, 4)}\n`);
-        log(`Removed seeded model from ${settings}`);
-      }
+      data = JSON.parse(text);
     } catch {
       process.stderr.write(`Warning: ${settings} is not valid JSON; model left in place\n`);
       return;
+    }
+    // A failed write throws, which keeps the record for a retry.
+    if (isRecord(data) && data["model"] === seeded) {
+      const next = Object.fromEntries(Object.entries(data).filter(([k]) => k !== "model"));
+      writeFileSync(settings, `${JSON.stringify(next, null, 4)}\n`);
+      log(`Removed seeded model from ${settings}`);
     }
   }
   rmSync(file);

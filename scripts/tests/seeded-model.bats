@@ -29,3 +29,23 @@ teardown() {
   [ "$output" = "0" ]
   [ ! -e "$HOME/.claude/agent-config.model" ]
 }
+
+@test "a model that could not be read or written is never recorded as setup's" {
+  local real
+  real="$(command -v python3)"
+  mkdir -p "$SANDBOX/nopy" "$HOME/.claude"
+  printf '{"model":"sonnet"}\n' >"$HOME/.claude/settings.json"
+  # Behaves like a missing python3 for the model key: the probe fails, the write does nothing.
+  cat >"$SANDBOX/nopy/python3" <<EOF
+#!/usr/bin/env bash
+if [ "\${SETTING_KEY:-}" = model ]; then
+  [ -n "\${SETTING_VALUE:-}" ] && exit 0
+  exit 1
+fi
+exec "$real" "\$@"
+EOF
+  chmod +x "$SANDBOX/nopy/python3"
+  PATH="$SANDBOX/nopy:$PATH" run bash "$FAKE_REPO/setup.sh" --no-companions
+  assert_success
+  [ ! -e "$HOME/.claude/agent-config.model" ]
+}
