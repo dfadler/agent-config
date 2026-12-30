@@ -630,6 +630,27 @@ has_line() {
   lacks "save-plugins"
 }
 
+# Regression: the saved list was piped into `grep -q` under pipefail, so every
+# name but the last one sorted was read as off on most runs (grep exits at the
+# match and the writer dies of SIGPIPE). Repeated because the failure was a race.
+@test "plan: every saved opt-in plugin stays on, not only the last one sorted" {
+  mkdir -p "$FAKE_REPO/plugins/gemini/.claude-plugin"
+  printf '{"name":"gemini"}\n' >"$FAKE_REPO/plugins/gemini/.claude-plugin/plugin.json"
+  install --include=gemini,read-guard
+  [ "$status" -eq 0 ]
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    plan
+    [ "$status" -eq 0 ]
+    lacks "unlink"
+    lacks "save-plugins"
+    run bash "$FAKE_REPO/setup.sh" --list-features
+    [ "$status" -eq 0 ]
+    lacks "gemini  off"
+    lacks "read-guard  off"
+  done
+}
+
 @test "plan: --skip=<opt-in plugin> after install unlinks it, deregisters its hook and clears the saved file" {
   install --include=read-guard
   plan --skip=read-guard

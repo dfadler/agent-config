@@ -137,7 +137,7 @@ plan_opt_in_conventions() {
     defaults="$(plan_default_conventions)"
     while IFS= read -r name; do
       [[ -n "$name" ]] || continue
-      printf '%s\n' "$defaults" | grep -qxF "$name" || printf '%s\n' "$name"
+      grep -qxF "$name" <<<"$defaults" || printf '%s\n' "$name"
     done < <(plan_personal_conventions)
   } | sort -u | while IFS= read -r name; do
     [[ -n "$name" && -f "$REPO_ROOT/claude/conventions/$name.md" ]] || continue

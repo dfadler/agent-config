@@ -384,7 +384,7 @@ for name in "${OPT_IN_PLUGINS[@]}"; do
   if [[ "$INCLUDE_SET" == 1 ]]; then
     in_list "$name" ${PLUG_INCLUDE[@]+"${PLUG_INCLUDE[@]}"} && OPT_IN_ACTIVE+=("$name")
   else
-    plan_opt_in_plugins | grep -qxF "$name" && OPT_IN_ACTIVE+=("$name")
+    grep -qxF "$name" <<<"$(plan_opt_in_plugins)" && OPT_IN_ACTIVE+=("$name")
   fi
 done
 for name in "${OPT_IN_PLUGINS[@]}"; do
