@@ -122,8 +122,9 @@ export function myPlugin(): Plugin {
 On Vite 8+ or rolldown-vite, use `transformWithOxc`: Vite 8
 [deprecates `transformWithEsbuild`](https://vite.dev/guide/migration). On standard
 Vite 7 (not rolldown-vite), `transformWithEsbuild` is the supported call. A plugin whose
-`vite` peer range spans 7 and 8 and keeps `transformWithEsbuild` must also declare `esbuild`:
-Vite 8 makes it an optional dependency and no longer installs it.
+`vite` peer range spans 7 and 8 and keeps `transformWithEsbuild` must also declare `esbuild`
+as a `peerDependency`, so the consumer installs it beside `vite`: Vite 8 makes it an optional
+peer dependency and no longer installs it.
 
 `handleHotUpdate` is not deprecated: Vite
 [plans to deprecate it in a future major](https://vite.dev/changes/hotupdate-hook)
