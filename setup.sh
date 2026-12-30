@@ -380,11 +380,14 @@ for name in ${SKIP_FEATURES[@]+"${SKIP_FEATURES[@]}"}; do
 done
 SKIP_FEATURES=(${rest[@]+"${rest[@]}"})
 OPT_IN_ACTIVE=()
+# Read the list whole before searching it: piped into grep -q, a match can break
+# the pipe while the list is still being written, and pipefail reports a miss.
+opt_in_listed="$(plan_opt_in_plugins)"
 for name in "${OPT_IN_PLUGINS[@]}"; do
   if [[ "$INCLUDE_SET" == 1 ]]; then
     in_list "$name" ${PLUG_INCLUDE[@]+"${PLUG_INCLUDE[@]}"} && OPT_IN_ACTIVE+=("$name")
   else
-    plan_opt_in_plugins | grep -qxF "$name" && OPT_IN_ACTIVE+=("$name")
+    grep -qxF "$name" <<<"$opt_in_listed" && OPT_IN_ACTIVE+=("$name")
   fi
 done
 for name in "${OPT_IN_PLUGINS[@]}"; do
