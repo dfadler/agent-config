@@ -176,6 +176,10 @@ other two browsers' MCP tools into `~/.claude/settings.json`, and saves the choi
 `~/.claude/agent-config.browser`. Bare `./setup.sh` and `./upgrade.sh` reapply it;
 `teardown.sh` removes the deny rules.
 
+**Default model.** Setup sets `"model": "sonnet"` in `settings.json` when no `model` is
+there, and records that in `~/.claude/agent-config.model`. `teardown.sh` removes the
+line only if that record exists and the value is still `sonnet`.
+
 This is a separate mechanism from the per-project hook toggles described in
 `docs/hook-composition.md` — every plugin hook already ships off by
 default and stays off until a project's own `.claude/settings.json` (or a session env

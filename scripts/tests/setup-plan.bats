@@ -116,6 +116,7 @@ hook_lines() {
     hook_lines
     printf 'default-setting\t%s\tworktree.autoPrune\ttrue\n' "$CLAUDE/settings.json"
     printf 'default-setting\t%s\tmodel\t"sonnet"\n' "$CLAUDE/settings.json"
+    printf 'save-model-default\t%s\tsonnet\n' "$CLAUDE/agent-config.model"
   )"
   [ "$output" = "$expected" ]
 }
@@ -152,6 +153,12 @@ hook_lines() {
   plan
   [ "$status" -eq 0 ]
   lacks "${T}model${T}"
+  lacks "save-model-default"
+}
+
+@test "install records the seeded model for teardown" {
+  install
+  [ "$(cat "$CLAUDE/agent-config.model")" = "sonnet" ]
 }
 
 # The opt-in pre-commit hook (scripts/hooks/pre-commit) is wired by pointing
@@ -457,7 +464,7 @@ PY
     verb="${line%%$'\t'*}"
     case "$verb" in
       mkdir | personal-migrate | personal-create | include | claude-md | link | relink | unlink | \
-        register-hook | deregister-hook | migrate-hook | default-setting | git-hooks-path | skip-plugin | skip-command | warn-foreign-symlink | warn-exists) ;;
+        register-hook | deregister-hook | migrate-hook | default-setting | save-model-default | git-hooks-path | skip-plugin | skip-command | warn-foreign-symlink | warn-exists) ;;
       *)
         echo "undocumented verb: $verb" >&2
         return 1

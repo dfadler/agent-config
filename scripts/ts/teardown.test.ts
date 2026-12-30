@@ -148,6 +148,19 @@ describe("CLAUDE.md", () => {
     expect(lines).toContain(`Removed ${claude("agent-config.conventions")}`);
   });
 
+  it.each([
+    ["removes the model setup seeded", true, "sonnet", false],
+    ["keeps a model the user changed", true, "opus", true],
+    ["keeps a sonnet that setup did not add", false, "sonnet", true],
+  ])("%s", (_name, seeded, model, kept) => {
+    write(claude("settings.json"), JSON.stringify({ model, theme: "dark" }));
+    if (seeded) write(claude("agent-config.model"), "sonnet\n");
+    run(["--claude-md"]);
+    const settings: unknown = JSON.parse(readFileSync(claude("settings.json"), "utf8"));
+    expect(settings).toEqual(kept ? { model, theme: "dark" } : { theme: "dark" });
+    expect(existsSync(claude("agent-config.model"))).toBe(false);
+  });
+
   it("preserves user additions below the managed section", () => {
     write(claude("CLAUDE.md"), managed("\nUser-added: custom\n"));
     run();

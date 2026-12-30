@@ -42,6 +42,7 @@
 #   default-setting   <file> <key> <json>    set a dotted key only if absent
 #   git-hooks-path    <repo> <path>          git config core.hooksPath <path> in <repo>
 #                                            (only when unset; skipped with pii-cleanup)
+#   save-model-default <file> <value>        record the model setup seeded (for teardown)
 #   save-browser      <file> <choice>        remember the --browser choice
 #   deny-rule         <file> <rule> <add|remove>   edit permissions.deny
 #   warn-browser-preview                     informational: choice denies the Browser pane
@@ -504,6 +505,8 @@ plan_settings() {
   # Default model for new sessions. The value is JSON, hence the inner quotes.
   if ! setting_is_set "$settings" model; then
     printf 'default-setting\t%s\t%s\t%s\n' "$settings" model '"sonnet"'
+    # Record that setup added it, so teardown never removes a model the user chose.
+    printf 'save-model-default\t%s\tsonnet\n' "$CLAUDE_DIR/agent-config.model"
   fi
 }
 

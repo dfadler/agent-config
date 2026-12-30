@@ -507,6 +507,7 @@ apply_plan() {
         ;;
       strip-personal-conventions) apply_strip_personal "$a" "$b" ;;
       include) INCLUDE_REFS+=("$a") ;;
+      save-model-default) printf '%s\n' "$b" >"$a" ;;
       save-browser)
         printf '%s\n' "$b" >"$a"
         echo "Saved browser choice to $a: $b"
