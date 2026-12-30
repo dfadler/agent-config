@@ -61,6 +61,32 @@ export const handle = async (
     return undefined;
   }
   const reply = (body: Json): string => JSON.stringify({ jsonrpc: "2.0", id, ...body });
+  try {
+    return await answer(method, params, id, reply, server, running);
+  } catch {
+    // Whatever went wrong, the client gets an answer and the server stays up.
+    return reply({ error: { code: -32603, message: "internal error" } });
+  }
+};
+
+/*
+ * A request value as text for a message. Never String(): the value is the
+ * client's, and an object with a broken toString would throw.
+ */
+const shown = (value: unknown): string => {
+  if (typeof value === "string") return value;
+  // JSON.stringify gives no string for undefined.
+  return value === undefined ? "undefined" : JSON.stringify(value).slice(0, 80);
+};
+
+const answer = async (
+  method: unknown,
+  params: Json,
+  id: unknown,
+  reply: (body: Json) => string,
+  server: Server,
+  running: Running,
+): Promise<string | undefined> => {
   const invalid = (message: string): string => reply({ error: { code: -32602, message } });
   if (method === "initialize") {
     const asked = params["protocolVersion"];
@@ -77,7 +103,7 @@ export const handle = async (
   if (method === "tools/call") {
     const name = params["name"];
     if (typeof name !== "string" || !server.tools.some((t) => t.name === name)) {
-      return invalid(`unknown tool ${String(name)}`);
+      return invalid(`unknown tool ${shown(name)}`);
     }
     const args = isRecord(params["arguments"]) ? params["arguments"] : {};
     const controller = new AbortController();
@@ -95,7 +121,7 @@ export const handle = async (
     if (controller.signal.aborted && controller.signal.reason !== SHUTDOWN) return undefined;
     return typeof result === "string" ? invalid(result) : reply({ result });
   }
-  return reply({ error: { code: -32601, message: `unknown method ${String(method)}` } });
+  return reply({ error: { code: -32601, message: `unknown method ${shown(method)}` } });
 };
 
 /** Answer requests from `input` on `output` until `input` ends. */
@@ -107,9 +133,13 @@ export const serve = (
   const running: Running = new Map();
   const lines = createInterface({ input });
   lines.on("line", (line) => {
-    void handle(line, server, running).then((out) => {
-      if (out !== undefined) output.write(`${out}\n`);
-    });
+    void handle(line, server, running).then(
+      (out) => {
+        if (out !== undefined) output.write(`${out}\n`);
+      },
+      // handle answers its own failures; this only keeps a rejection from ending the process.
+      () => undefined,
+    );
   });
   // The client is gone or going: stop the work, but still answer what was asked.
   lines.on("close", () => {

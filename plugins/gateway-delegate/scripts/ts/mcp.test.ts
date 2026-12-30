@@ -73,6 +73,40 @@ describe("handle", () => {
     });
   });
 
+  it("rejects a tool name or method that is not a string, without converting it", async () => {
+    const odd = { toString: 1 };
+    expect(await ask({ id: 5, method: "tools/call", params: { name: odd } })).toEqual({
+      jsonrpc: "2.0",
+      id: 5,
+      error: { code: -32602, message: 'unknown tool {"toString":1}' },
+    });
+    expect(await ask({ id: 6, method: odd })).toEqual({
+      jsonrpc: "2.0",
+      id: 6,
+      error: { code: -32601, message: 'unknown method {"toString":1}' },
+    });
+    expect(await ask({ id: 7, method: "tools/call", params: {} })).toEqual({
+      jsonrpc: "2.0",
+      id: 7,
+      error: { code: -32602, message: "unknown tool undefined" },
+    });
+  });
+
+  it("answers an internal error when handling a request throws", async () => {
+    const broken: Server = {
+      ...server,
+      get tools(): Server["tools"] {
+        throw new Error("boom");
+      },
+    };
+    const reply = await handle(JSON.stringify({ id: 8, method: "tools/list" }), broken);
+    expect(JSON.parse(reply ?? "null")).toEqual({
+      jsonrpc: "2.0",
+      id: 8,
+      error: { code: -32603, message: "internal error" },
+    });
+  });
+
   it("says nothing to a notification, a non-object or a line that is not JSON", async () => {
     expect(await ask({ method: "notifications/initialized" })).toBeUndefined();
     expect(await ask([1])).toBeUndefined();
