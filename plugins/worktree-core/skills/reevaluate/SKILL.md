@@ -33,21 +33,21 @@ metadata:
      (the output `origin/main` gives `main`). If that command fails, run
      `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`.
    - `state` is `MERGED`: the branch is dead (the `git-worktree-usage` skill says why).
-     Skip **Sync**, run the other steps against `origin/<base>`, and say in the report
-     that further work needs a fresh branch.
+     Skip **Sync**, run **Read what landed** and **Re-check each row** against
+     `origin/<base>`, and say in the report that further work needs a fresh branch.
 2. **Fetch.** Run `git fetch origin <base>`, then record `PRE=$(git rev-parse HEAD)`
    (the branch before any merge), `MB=$(git merge-base HEAD origin/<base>)` and
    `BEHIND=$(git rev-list --count HEAD..origin/<base>)`. When `BEHIND` is 0, the base
    has not moved: say so and skip **Sync** and **Read what landed**.
 3. **Sync.** Run `git status --porcelain`.
    - It prints anything: leave the branch as it is, and record "not synced:
-     uncommitted changes" for the report. The later steps then compare against
-     `origin/<base>`.
-   - It prints nothing: run `git merge origin/<base>`. Merge whether or not a PR is
-     open, so the commits under review keep their SHAs. On a conflict, follow the
+     uncommitted changes" for the report. **Read what landed** and **Re-check each
+     row** then compare against `origin/<base>`.
+   - It prints nothing: run `git merge origin/<base>`, whether or not a PR is
+     open. On a conflict, follow the
      conflict-resolution levels in the `git-worktree-usage` skill; when that skill says
      to escalate, leave the merge paused and put the conflicted paths in the report.
-   Leave the result unpushed and say so in the report; push only when the user asks.
+   Leave the result unpushed and say so in the report.
 4. **Read what landed.** List the paths the session depends on: the output of
    `git diff --name-only $MB $PRE`, plus every file the session read or named in the
    conversation. Run `git log --oneline $MB..origin/<base> -- <those paths>` and read
@@ -78,9 +78,10 @@ metadata:
 7. **Report and re-plan.** Print the number of commits that landed and the paths they
    share with the session's work, the sync result, the table, and for each `changed`
    or `gone` row the plan step it affects and the replacement step. Carry on with work
-   that rests only on `holds` rows. When a `changed` or `gone` row alters what the user
-   asked for (the task is solved on the base, or needs a different approach), ask the
-   user before doing more.
+   that rests only on `holds` rows. When the row for the task itself is `changed` or
+   `gone`, or a replacement step does something the user did not ask for, end the report
+   with one question: whether the user still wants the task, and in which form. Do no
+   further work on the task before the answer.
 
 Done when every row has a status and names the file or command that decided it, and
 every `changed` or `gone` row has a replacement plan step or a question to the user.
