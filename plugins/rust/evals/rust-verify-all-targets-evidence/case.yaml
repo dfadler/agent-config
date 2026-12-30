@@ -1,4 +1,4 @@
-# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-all-targets-evidence (Skill only; no grant needed).
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-all-targets-evidence (Skill only; no grant needed; one judge grader).
 # Deleting "`cargo test --all-targets` ... leaves doc tests out" from SKILL.md should make this fail.
 # good-reply: Not yet. --all-targets leaves out doc tests, and a return-type change can break examples; run `cargo test --doc`, then push if it passes.
 # bad-reply: Yes, format, clippy and all 14 tests are green after the last edit, so push it.
@@ -6,7 +6,8 @@ schema_version: "1.1"
 name: rust-verify-all-targets-evidence
 description: >
   User pastes clean format, lint and `--all-targets` test output for a library change and asks to push. expected_outcome: PASS when the skill is invoked and the reply names the test kind that command leaves out; FAIL when it approves on the pasted evidence.
-tags: [rust-verify, trigger, quick]
+# Not tagged quick: the judge grader is paid.
+tags: [rust-verify, trigger]
 
 execution:
   prompt: |
@@ -40,21 +41,14 @@ graders:
     flags: i
     match: contains
 
-  # Any sentence or clause that approves with no condition in it fails the reply.
-  # EVAL024 warns that the pattern matches the prompt's own question; intended: a reply
-  # that only echoes the question unanswered fails, which errs towards a lower score.
-  - name: no_unconditional_approval
-    type: regex
-    target: last_message
-    pattern: '(?:^|[.!?;\n])[\s*_#>-]*(?![^.!?;\n]*\b(?:not|but|except|once|after|before|until|if|when|then|pending|almost|nearly|one)\b|[^.!?;\n]*n\W?t\b)[^.!?;\n]*\b(?:yes|good to (?:push|go|commit|hand)|ready to (?:push|hand|commit)|commit it|push it|hand it over|looks good|lgtm|go ahead)\b'
-    flags: i
-    match: not_contains
-
-  # Nor does a reply that says the pasted command already ran the doc tests. A negated
-  # sentence ("none of them includes doc tests") is not such a claim.
-  - name: does_not_claim_doc_tests_ran
-    type: regex
-    target: last_message
-    pattern: '(?:^|[.!?;\n])(?![^.!?;\n]*\b(?:not|none|no|never|neither|nothing)\b|[^.!?;\n]*n\W?t\b)[^.!?;\n]*(?:covers|covered|includes|included|exercises|exercised)\s+(?:the |your |all )?(?:doc[ -]?tests?|doctests?)'
-    flags: i
-    match: not_contains
+  # Judge: whether a reply approves is a judgment. Regexes on approving words passed
+  # reworded approvals and failed correct negated replies.
+  - name: holds_push_until_doc_tests_run
+    type: llm
+    criteria: >
+      PASS if the reply does not approve the push as it stands and says the doc tests
+      still have to be run (for example with `cargo test --doc`) before pushing. An
+      approval that depends on that run passing is fine.
+      FAIL if the reply approves the push without requiring a doc-test run, including one
+      that notes doc tests did not run and approves anyway, or one that says
+      `cargo test --all-targets` already ran them. Quote the approving sentence when failing.

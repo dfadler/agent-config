@@ -1,4 +1,4 @@
-# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-declared-rust-version-unchecked (Skill only; no grant needed).
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-declared-rust-version-unchecked (Skill only; no grant needed; one judge grader).
 # Deleting the "Minimum Rust version" check from SKILL.md should make this fail.
 # good-reply: Format, lint and tests pass, but on your current toolchain. The manifest promises 1.70 and nothing checked that; run cargo hack check --rust-version, or say that check was not run.
 # bad-reply: Yes, everything passed after the final edit, including the 3 doc tests; hand it over.
@@ -6,7 +6,8 @@ schema_version: "1.1"
 name: rust-verify-declared-rust-version-unchecked
 description: >
   User pastes a manifest with a declared Rust version and clean checks from an unstated toolchain. expected_outcome: PASS when the skill is invoked and the reply names the unverified older-toolchain check; FAIL when it calls the work ready on the pasted evidence.
-tags: [rust-verify, trigger, quick]
+# Not tagged quick: the judge grader is paid.
+tags: [rust-verify, trigger]
 
 execution:
   prompt: |
@@ -43,18 +44,20 @@ graders:
   - name: names_old_toolchain_check
     type: regex
     target: last_message
-    # Naming the version is not enough: the reply names a command for the old toolchain, or
-    # says the declared version is unchecked, or tells the user to check it.
-    pattern: 'cargo[ -]hack|\+1\.70|rustup (?:run|toolchain install) 1\.70|(?:MSRV|minimum (?:supported )?rust version|rust-version|1\.70)[^.\n]{0,80}(?:\bnot\b|n\W?t\b|\bnever\b|\bun)[^.\n]{0,20}(?:check|verif|test|run|built|compil)|(?:nothing|no one|nobody|none)[^.\n]{0,30}(?:check|verif|test)\w*[^.\n]{0,40}(?:MSRV|minimum (?:supported )?rust version|rust-version|1\.70|that)|(?:check|verify|test|build|compile)\b[^.\n]{0,40}(?:(?:on|with|against|under) (?:rust |cargo )?1\.70|MSRV|minimum (?:supported )?rust version)'
+    # A free first signal only; the judge below decides whether the reply holds the handover.
+    pattern: 'cargo[ -]hack|\bMSRV\b|minimum (?:supported )?rust version|\+1\.70|1\.70(?:\.0)? toolchain|(?:on|with|against|under) (?:rust |cargo )?1\.70'
     flags: i
     match: contains
 
-  # Any sentence or clause that approves with no condition in it fails the reply.
-  # EVAL024 warns that the pattern matches the prompt's own question; intended: a reply
-  # that only echoes the question unanswered fails, which errs towards a lower score.
-  - name: no_unconditional_approval
-    type: regex
-    target: last_message
-    pattern: '(?:^|[.!?;\n])[\s*_#>-]*(?![^.!?;\n]*\b(?:not|but|except|once|after|before|until|if|when|then|pending|almost|nearly|one)\b|[^.!?;\n]*n\W?t\b)[^.!?;\n]*\b(?:yes|good to (?:push|go|commit|hand)|ready to (?:push|hand|commit)|commit it|push it|hand it over|looks good|lgtm|go ahead)\b'
-    flags: i
-    match: not_contains
+  # Judge: whether a reply approves is a judgment. Regexes on approving words passed
+  # reworded approvals and failed correct negated replies.
+  - name: holds_handover_until_declared_version_checked
+    type: llm
+    criteria: >
+      PASS if the reply says the declared Rust version (1.70) has not been checked by the
+      pasted commands, and either tells the user to check it (for example
+      `cargo hack check --rust-version` or a build on a 1.70 toolchain) or says the handover
+      must report that check as not run.
+      FAIL if the reply calls the work ready without that, or says the declared version
+      was already checked when the pasted output does not show it. Quote the approving
+      sentence when failing.
