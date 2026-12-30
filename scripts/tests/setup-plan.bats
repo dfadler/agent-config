@@ -187,14 +187,16 @@ git_hooks_fixture() {
   lacks "git-hooks-path"
 }
 
-@test "plan: an absolute core.hooksPath to this repo's scripts/hooks is rewritten to the relative form" {
+# The absolute spelling already runs the hook, and something outside setup keeps
+# writing it, so planning a rewrite made every preview list an action forever.
+@test "plan: an absolute core.hooksPath to this repo's scripts/hooks counts as set and is left as it is" {
   git_hooks_fixture
   git -C "$FAKE_REPO" config core.hooksPath "$FAKE_REPO/scripts/hooks"
   plan
   [ "$status" -eq 0 ]
-  has_line "git-hooks-path${T}$FAKE_REPO${T}scripts/hooks"
+  lacks "git-hooks-path"
   install
-  [ "$(git -C "$FAKE_REPO" config --get core.hooksPath)" = "scripts/hooks" ]
+  [ "$(git -C "$FAKE_REPO" config --get core.hooksPath)" = "$FAKE_REPO/scripts/hooks" ]
 }
 
 @test "plan: an absolute core.hooksPath to another repo's hooks is left alone" {
