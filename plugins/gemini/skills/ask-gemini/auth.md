@@ -14,7 +14,8 @@ For an instance with its own config directory, name it:
 CLAUDE_CONFIG_DIR=<config-dir> node plugins/gemini/scripts/ts/gemini.ts setup
 ```
 
-Setup asks for a route, signs in, sends a test question and saves only if it answers.
+Setup asks for a route, signs in, sends a test question and saves only if it answers. `agy`
+receives only basic shell variables and proxy and certificate settings.
 
 | Route | Needs first |
 |---|---|

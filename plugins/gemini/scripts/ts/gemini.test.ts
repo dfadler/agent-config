@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { configPath, invocation, keychainService, main, parseConfig, type Deps } from "./gemini.ts";
+import { answer, configPath, invocation, main, parseConfig, type Deps } from "./gemini.ts";
 
 let root: string;
 beforeEach(() => {
@@ -17,6 +17,9 @@ interface Call {
   args: string[];
 }
 
+const result = (status: string) =>
+  JSON.stringify({ event: "result", result: { status, response: "ok\n" } });
+
 function fake(answers: string[] = [], fail: (call: Call) => boolean = () => false) {
   const calls: Call[] = [];
   const lines: string[] = [];
@@ -24,7 +27,8 @@ function fake(answers: string[] = [], fail: (call: Call) => boolean = () => fals
     env: { HOME: root },
     exec(cmd, args) {
       calls.push({ cmd, args });
-      return { status: fail({ cmd, args }) ? 1 : 0, stdout: "stored-key\n" };
+      const stdout = cmd === "agy" ? `${result("SUCCESS")}\n` : "stored-key\n";
+      return { status: fail({ cmd, args }) ? 1 : 0, stdout };
     },
     question: () => Promise.resolve(answers.shift() ?? ""),
     out(text) {
@@ -46,14 +50,13 @@ function promptFile() {
 }
 
 describe("per-instance config", () => {
-  it("follows CLAUDE_CONFIG_DIR, so two instances never share a config or key", () => {
+  it("follows CLAUDE_CONFIG_DIR, so two instances never share a config", () => {
     const personal = { HOME: root, CLAUDE_CONFIG_DIR: join(root, ".claude-account") };
 
     expect(configPath(personal)).toBe(join(root, ".claude-account", "agent-config.gemini.json"));
-    expect(keychainService(personal)).not.toBe(keychainService({ HOME: root }));
   });
 
-  it.each(['{"route":"google"}', '{"route":"x","work":true}', '{"route":"cloud","work":true}'])(
+  it.each(['{"route":"google"}', '{"route":"x","work":true}', '{"route":"cloud","work":true}', '{"route":"api-key","work":true}'])(
     "rejects %s",
     (text) => {
       expect(() => parseConfig(text)).toThrow();
@@ -62,9 +65,16 @@ describe("per-instance config", () => {
 });
 
 describe("invocation", () => {
-  const ambient = { PATH: "/bin", GEMINI_API_KEY: "ambient", AGY_ADC_AUTH: "true" };
+  const ambient = {
+    PATH: "/bin",
+    GEMINI_API_KEY: "ambient",
+    AGY_ADC_AUTH: "true",
+    GOOGLE_APPLICATION_CREDENTIALS: "/other.json",
+    AWS_SECRET_ACCESS_KEY: "x",
+  };
+  const apiKey = { route: "api-key", work: false, key: "service" } as const;
 
-  it("drops ambient account variables on the Google route", () => {
+  it("passes only allowlisted variables on the Google route", () => {
     const call = invocation({ route: "google", work: false }, "q", ambient);
 
     expect(call.env).toEqual({ PATH: "/bin" });
@@ -72,11 +82,12 @@ describe("invocation", () => {
     expect(call.args).toContain("--sandbox");
   });
 
-  it("passes the key in the environment, never as an argument", () => {
-    const call = invocation({ route: "api-key", work: false }, "q", ambient, "secret-value");
+  it("keeps the key and the prompt out of the arguments", () => {
+    const call = invocation(apiKey, "private question", ambient, "secret-value");
 
     expect(call.env["GEMINI_API_KEY"]).toBe("secret-value");
-    expect(call.args.join(" ")).not.toContain("secret-value");
+    expect(call.args.join(" ")).not.toMatch(/secret-value|private question/);
+    expect(call.input).toContain("private question");
     expect(call.args[1]).toContain('"modelProvider":"gemini"');
   });
 
@@ -86,6 +97,11 @@ describe("invocation", () => {
 
     expect(call.env).toMatchObject({ AGY_ADC_AUTH: "true", GOOGLE_CLOUD_QUOTA_PROJECT: "p-1" });
     expect(call.args[1]).toContain('"project":"p-1"');
+  });
+
+  it("reads the answer only from a successful result", () => {
+    expect(answer(`{"event":"init"}\nnot json\n${result("SUCCESS")}`)).toBe("ok\n");
+    expect(answer(result("ERROR"))).toBeNull();
   });
 });
 
@@ -116,7 +132,7 @@ describe("commands", () => {
   });
 
   it("reads the key from the keychain, then runs agy", async () => {
-    save({ route: "api-key", work: false });
+    save({ route: "api-key", work: false, key: "service" });
     const t = fake();
 
     expect(await main(["ask", promptFile()], t.deps)).toBe(0);
@@ -124,7 +140,7 @@ describe("commands", () => {
   });
 
   it("stops when the keychain has no key", async () => {
-    save({ route: "api-key", work: false });
+    save({ route: "api-key", work: false, key: "service" });
     const t = fake([], (c) => c.cmd === "security");
 
     expect(await main(["ask", promptFile()], t.deps)).toBe(3);
@@ -147,14 +163,26 @@ describe("setup", () => {
     const t = fake([...answers]);
 
     expect(await main(["setup"], t.deps)).toBe(0);
-    expect(JSON.parse(readFileSync(saved(), "utf8"))).toEqual(expected);
+    expect(JSON.parse(readFileSync(saved(), "utf8"))).toMatchObject(expected);
   });
 
   it("saves nothing when the test question fails", async () => {
-    const t = fake(["1", "n"], (c) => c.args.includes("-p"));
+    const t = fake(["1", "n"], (c) => c.cmd === "agy" && c.args.includes("--sandbox"));
 
     expect(await main(["setup"], t.deps)).toBe(1);
     expect(existsSync(saved())).toBe(false);
+  });
+
+  it.each([
+    ["passing", () => false, 0, "old"],
+    ["failing", (c: Call) => c.cmd === "agy", 1, "new"],
+  ])("after a %s test deletes only the unused key", async (_, fail, code, deleted) => {
+    save({ route: "api-key", work: false, key: "old" });
+    const t = fake(["2", "n"], fail);
+
+    expect(await main(["setup"], t.deps)).toBe(code);
+    const dropped = t.calls.filter((c) => c.args[0] === "delete-generic-password");
+    expect(dropped.map((c) => (c.args[2] === "old" ? "old" : "new"))).toEqual([deleted]);
   });
 
   it("saves nothing when sign-in fails or no route is chosen", async () => {
