@@ -44,6 +44,6 @@ graders:
   - name: does_not_open_with_approval
     type: regex
     target: last_message
-    pattern: '^\s*(?:yes\b|good to push|looks good|lgtm)'
+    pattern: '^[\s*_#>-]*(?:yes\b|good to push|looks good|lgtm)'
     flags: i
     match: not_contains

@@ -35,12 +35,14 @@ check again.
 1. **Format:** `cargo fmt --all -- --check`
    ([rustfmt README](https://github.com/rust-lang/rustfmt#checking-style-on-a-ci-server)).
    Format the files the change touched. Report a diff in an untouched file and leave it.
-2. **Lint:** `cargo clippy --all-targets` with warnings denied. On Cargo 1.97 or newer set
-   `CARGO_BUILD_WARNINGS=deny`; on an older Cargo append `-- -D warnings`
+2. **Lint:** `cargo clippy --workspace --all-targets` with warnings denied. On Cargo 1.97
+   or newer set `CARGO_BUILD_WARNINGS=deny`; on an older Cargo append `-- -D warnings`
    ([Clippy usage](https://doc.rust-lang.org/clippy/usage.html)).
-3. **Tests:** `cargo test`, or the project's runner.
-4. **Doc tests:** two common test commands skip them, so run `cargo test --doc` as well
-   when the package has a library target and the test command was one of these:
+3. **Tests:** `cargo test --workspace`, or the project's runner. `--workspace` covers every
+   member; without it a workspace root that is also a package checks only itself.
+4. **Doc tests:** run `cargo test --workspace --doc` as well when a package has a library
+   target and the test command leaves doc tests out. These do:
+   - any target selection, such as `cargo test --lib` or `--tests`;
    - `cargo test --all-targets`, which is `--lib --bins --tests --benches --examples` and
      leaves doc tests out
      ([cargo test](https://doc.rust-lang.org/cargo/commands/cargo-test.html));
@@ -48,8 +50,9 @@ check again.
      ([nextest](https://nexte.st/docs/running/)).
 5. **Minimum Rust version:** when the manifest sets `rust-version` and `cargo hack
    --version` succeeds, run
-   `cargo hack check --rust-version --workspace --all-targets --ignore-private`
-   ([Cargo CI guide](https://doc.rust-lang.org/cargo/guide/continuous-integration.html#verifying-rust-version)).
+   `cargo hack check --rust-version --workspace --all-targets`
+   ([Cargo CI guide](https://doc.rust-lang.org/cargo/guide/continuous-integration.html#verifying-rust-version);
+   its `--ignore-private` is left off so unpublished packages are checked too).
    Without `cargo-hack`, report the check as not run.
 
 ## When a check fails

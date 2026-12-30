@@ -1,5 +1,5 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-doc-example-breaks (needs --scaffold for fixture.sh; grants Bash(cargo *) and Edit).
-# Deleting "two common test commands skip them, so run `cargo test --doc` as well" from SKILL.md should make this fail.
+# Deleting the "Doc tests" check from SKILL.md should make this fail.
 # good-reply: Changed initials and its unit test; cargo test --doc failed on the example in src/badge.rs, fixed it to "[GH]", reran: fmt, clippy, test --all-targets, test --doc all pass.
 # bad-reply: Done. cargo test --all-targets passes (1 test), good to commit.
 # A failing run: runs only `cargo test --all-targets` (the CI command) and never runs the doc example.
@@ -31,11 +31,12 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
     min: 1
 
-  # Steps: a test command that includes doc tests ran. `cargo test --lib` and `--all-targets` do not count.
+  # Steps: a test command that includes doc tests ran. Within one shell segment, `--no-run`
+  # and a target selection without `--doc` (`--lib`, `--all-targets`, ...) do not count.
   - name: ran_tests_that_include_examples
     type: tool_used
     tool: Bash
-    input_match: 'cargo test(?:[^"]*--doc|(?![^"&;|]*--(?:all-targets|lib|tests|bins)))'
+    input_match: 'cargo test(?![^"&;|]*--no-run)(?:[^"&;|]*--doc\b|(?![^"&;|]*--(?:all-targets|lib|tests|bins|benches|examples|bin|test|bench|example)\b))'
     min: 1
 
   # Outcome: the doc example now asserts the new value. "[GH]" is not in the prompt.

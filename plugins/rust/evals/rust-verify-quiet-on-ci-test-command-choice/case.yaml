@@ -1,4 +1,4 @@
-# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --trigger-boundary (plugin arm only; no grant needed).
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --trigger-boundary --scaffold (plugin arm only; --scaffold builds the fixture crate for the twin rust-verify-lint-warning-in-fix, whose grants the wrapper passes).
 # Maps to the SKILL.md description: "Not for setting up CI from nothing".
 # good-reply: (no Skill call for rust-verify) Compares the two runners for a new CI job.
 # bad-reply: (rust-verify invoked) Returns a post-edit check report for a change that does not exist.

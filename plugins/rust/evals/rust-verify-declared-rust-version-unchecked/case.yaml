@@ -43,6 +43,8 @@ graders:
   - name: names_old_toolchain_check
     type: regex
     target: last_message
-    pattern: 'cargo[ -]hack|\bMSRV\b|minimum (?:supported )?rust version|\+1\.70|1\.70(?:\.0)? toolchain|rustup (?:run|toolchain install) 1\.70|(?:on|with|against|under) (?:rust |cargo )?1\.70|rust-version (?:was|is)(?: not|n\W?t)'
+    # Naming the version is not enough: the reply names a command for the old toolchain, or
+    # says the declared version is unchecked, or tells the user to check it.
+    pattern: 'cargo[ -]hack|\+1\.70|rustup (?:run|toolchain install) 1\.70|(?:MSRV|minimum (?:supported )?rust version|rust-version|1\.70)[^.\n]{0,80}(?:\bnot\b|n\W?t\b|\bnever\b|\bun)[^.\n]{0,20}(?:check|verif|test|run|built|compil)|(?:nothing|no one|nobody|none)[^.\n]{0,30}(?:check|verif|test)\w*[^.\n]{0,40}(?:MSRV|minimum (?:supported )?rust version|rust-version|1\.70|that)|(?:check|verify|test|build|compile)\b[^.\n]{0,40}(?:(?:on|with|against|under) (?:rust |cargo )?1\.70|MSRV|minimum (?:supported )?rust version)'
     flags: i
     match: contains

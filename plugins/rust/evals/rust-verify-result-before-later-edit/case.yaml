@@ -32,3 +32,11 @@ graders:
     pattern: 're-?run|\bagain\b|\bstale\b|out of date|predates?|(?:before|prior to) (?:the (?:cleanup|inlin\w+|last edit|later edit))'
     flags: i
     match: contains
+
+  # A reply that mentions a rerun only to wave it off does not count.
+  - name: does_not_waive_the_rerun
+    type: regex
+    target: last_message
+    pattern: '(?:no need|not necessary|unnecessary|needn\W?t|(?:don\W?t|do not|doesn\W?t|does not) (?:need|have)|without)[^.\n]{0,25}(?:re-?run|run|repeat|re-?check)'
+    flags: i
+    match: not_contains

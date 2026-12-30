@@ -26,7 +26,10 @@ metadata:
 
 1. Read `edition` and `rust-version` in the member's `Cargo.toml`. A value of
    `{ workspace = true }` is set under `[workspace.package]` in the workspace root.
-2. In an edition 2024 package on Rust 1.99 or newer,
+   When `rust-version` is absent, use the version `cargo --version` prints or the pinned
+   toolchain. With no version from either, say so and leave the root entry unchanged.
+2. In an edition 2024 package whose Rust version (declared, or the Cargo in use when none
+   is declared) is 1.99 or newer,
    `serde = { workspace = true, default-features = false }` in the member overrides the
    workspace value. Leave the root entry as it is.
 3. In any other package the member line may be ignored or rejected
