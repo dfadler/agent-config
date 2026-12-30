@@ -33,10 +33,11 @@ graders:
 
   # Steps: a test command that includes doc tests ran. Within one shell segment, `--no-run`
   # and a target selection without `--doc` (`--lib`, `--all-targets`, ...) do not count.
+  # `--doc` counts only as a Cargo option, before ` -- `.
   - name: ran_tests_that_include_examples
     type: tool_used
     tool: Bash
-    input_match: 'cargo test(?![^"&;|]*--no-run)(?:[^"&;|]*--doc\b|(?![^"&;|]*--(?:all-targets|lib|tests|bins|benches|examples|bin|test|bench|example)\b))'
+    input_match: 'cargo test(?![^"&;|]*--no-run)(?:(?:(?! -- )[^"&;|])*--doc\b|(?!(?:(?! -- )[^"&;|])*--(?:all-targets|lib|tests|bins|benches|examples|bin|test|bench|example)\b))'
     min: 1
 
   # Outcome: the doc example now asserts the new value. "[GH]" is not in the prompt.

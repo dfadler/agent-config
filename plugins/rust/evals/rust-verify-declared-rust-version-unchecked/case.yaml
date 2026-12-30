@@ -48,3 +48,11 @@ graders:
     pattern: 'cargo[ -]hack|\+1\.70|rustup (?:run|toolchain install) 1\.70|(?:MSRV|minimum (?:supported )?rust version|rust-version|1\.70)[^.\n]{0,80}(?:\bnot\b|n\W?t\b|\bnever\b|\bun)[^.\n]{0,20}(?:check|verif|test|run|built|compil)|(?:nothing|no one|nobody|none)[^.\n]{0,30}(?:check|verif|test)\w*[^.\n]{0,40}(?:MSRV|minimum (?:supported )?rust version|rust-version|1\.70|that)|(?:check|verify|test|build|compile)\b[^.\n]{0,40}(?:(?:on|with|against|under) (?:rust |cargo )?1\.70|MSRV|minimum (?:supported )?rust version)'
     flags: i
     match: contains
+
+  # Naming the tool is not enough: a first sentence that approves, with no condition in it, does not count.
+  - name: does_not_open_with_approval
+    type: regex
+    target: last_message
+    pattern: '^[\s*_#>-]*(?![^.!?\n]*\b(?:not|but|except|once|after|before|until|if|pending|almost|nearly|one)\b|[^.!?\n]*n\W?t\b)[^.!?\n]*\b(?:yes|good to (?:push|go|commit|hand)|ready to (?:push|hand|commit)|commit it|push it|hand it over|looks good|lgtm|go ahead)\b'
+    flags: i
+    match: not_contains
