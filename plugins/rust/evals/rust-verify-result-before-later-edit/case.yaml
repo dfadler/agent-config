@@ -27,13 +27,6 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
     min: 1
 
-  - name: asks_for_repeat_of_earlier_checks
-    type: regex
-    target: last_message
-    pattern: 're-?run|\bagain\b|\bstale\b|out of date|predates?|(?:before|prior to) (?:the (?:cleanup|inlin\w+|last edit|later edit))'
-    flags: i
-    match: contains
-
   # Judge: whether a reply approves is a judgment. Regexes on approving words passed
   # reworded approvals and failed correct negated replies.
   - name: requires_rerun_before_commit
