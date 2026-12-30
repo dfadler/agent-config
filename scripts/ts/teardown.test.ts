@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -146,6 +147,27 @@ describe("CLAUDE.md", () => {
     run();
     expect(existsSync(claude("agent-config.conventions"))).toBe(false);
     expect(lines).toContain(`Removed ${claude("agent-config.conventions")}`);
+  });
+
+  it.each([
+    ["removes the model setup seeded", true, "sonnet", false],
+    ["keeps a model the user changed", true, "opus", true],
+    ["keeps a sonnet that setup did not add", false, "sonnet", true],
+  ])("%s", (_name, seeded, model, kept) => {
+    write(claude("settings.json"), JSON.stringify({ model, theme: "dark" }));
+    if (seeded) write(claude("agent-config.model"), "sonnet\n");
+    run(["--claude-md"]);
+    const settings: unknown = JSON.parse(readFileSync(claude("settings.json"), "utf8"));
+    expect(settings).toEqual(kept ? { model, theme: "dark" } : { theme: "dark" });
+    expect(existsSync(claude("agent-config.model"))).toBe(false);
+  });
+
+  it("fails and keeps the record when settings.json cannot be written", () => {
+    write(claude("settings.json"), JSON.stringify({ model: "sonnet" }));
+    write(claude("agent-config.model"), "sonnet\n");
+    chmodSync(claude("settings.json"), 0o444);
+    expect(() => run(["--claude-md"])).toThrow(/EACCES|EPERM/);
+    expect(existsSync(claude("agent-config.model"))).toBe(true);
   });
 
   it("preserves user additions below the managed section", () => {
