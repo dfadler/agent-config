@@ -22,8 +22,8 @@ The trace format is the CLI's internal one: a field it drops is skipped, not an 
   -h, --help    Show this message and exit.
 
 Read this before trusting a count:
-  - Only a run kept with --keep-temp has a trace.jsonl to read (without it the
-    CLI deletes the sandbox first).
+  - Only a run kept with --keep-temp has a trace.jsonl to read (run-evals.ts
+    always passes it; a bare claude plugin eval run deletes the sandbox).
   - It reports what happened and decides nothing. A zero evals/ count is
     vacuous when reads were denied: look at the denied list first.
   - "Touches evals/" is a path-string test (a file_path, path or pattern of

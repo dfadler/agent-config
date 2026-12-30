@@ -43,8 +43,6 @@ export interface Reporting {
   readonly outputDir: string | undefined;
   /** `--publish-report`. Without it the wrapper passes `--no-publish`. */
   readonly publishReport: boolean;
-  /** `--keep-temp`. */
-  readonly keepTemp: boolean;
 }
 
 /** Everything that decides one run's command line. */
@@ -113,7 +111,8 @@ export const buildCliArgs = (
     ...(spec.trustPlugin ? ["--trust-plugin"] : []),
     ...(spec.scaffold === true ? ["--scaffold"] : []),
     reporting.publishReport ? "--publish-report" : "--no-publish",
-    ...(reporting.keepTemp ? ["--keep-temp"] : []),
+    // Always: the CLI otherwise deletes each run's sandbox, and its trace with it, before the wrapper can write replies/.
+    "--keep-temp",
     ...(reporting.outputDir === undefined
       ? []
       : ["--output-dir", reporting.outputDir]),

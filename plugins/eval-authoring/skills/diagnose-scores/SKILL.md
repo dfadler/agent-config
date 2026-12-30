@@ -60,7 +60,7 @@ interprets the verdict.
   behavior is wanted whatever the skill does, the skill may be retired and the case kept
   as a regression net. Only a
   should-not-fire case is a regression guard (delta 0 by design; say so in `expected_outcome`).
-  For a case that dispatches a subagent with delta 0 or a low score, and a run kept with `--keep-temp`, first run
+  For a case that dispatches a subagent with delta 0 or a low score, first run
   `node ${CLAUDE_SKILL_DIR}/../../scripts/ts/run-evals/actors.ts TRACE` (free): denied tools or reads in the subagent explain the score before the judge does.
 - **`split-judge-votes`, `high-variance`:** an unstable criterion. Name the grader, the
   condition two judges could read differently, and the rewording. To size the noise, run

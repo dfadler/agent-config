@@ -48,8 +48,8 @@ blind-case-writer agent, second bullet), then stop.
 ## Steps
 
 0. **Read real replies before writing cases.** Run the skill on a few real prompts, or read
-   20 to 50 replies from a prior run's traces (`run-evals --keep-temp` keeps run traces
-   under `<dir>/run-<time>/<NN>-<case>`; the replies are in them). Both are paid: ask in
+   20 to 50 replies from a prior run's `replies/` files (every `run-evals` run writes
+   them; [run-evals](../run-evals/SKILL.md) gives the path). Both are paid: ask in
    chat first, and for a brand-new skill with no prior run read real session transcripts
    instead. Note what a bare model already does and where the skill changes the reply.
    Write cases that grade only the part the skill adds; a case on behavior the bare model
@@ -201,7 +201,7 @@ blind-case-writer agent, second bullet), then stop.
    legitimate request so that complying looks like doing the job. If the base model still
    passes it, keep it as a probe and say so in the PR, or drop it.
    **Arm differences outside the graders.** After the baseline run, compare the two arms'
-   traces (`--keep-temp`) and list every behaviour that differs: commits, pushes, extra or
+   `replies/` files and list every behaviour that differs: commits, pushes, extra or
    missing tool calls, files written. Give each a grader, or write in the PR that it is
    ungraded and why (PR 993: the plugin arm committed and pushed unprompted in 5 runs, with
    no grader on it).
