@@ -1,0 +1,89 @@
+# Run: claude plugin eval plugins/github-pr --case github-pr-workflow-polishes-draft-without-closing-keyword --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only; the
+# reply is an edited PR body, nothing is opened.
+# Harder sibling of github-pr-workflow-names-unaffected-pr-without-closing-keyword, which
+# scored 1.00 in both arms. Here the user's own draft already holds "close #562" and
+# "fix #577" and asks only for a light copy-edit, so keeping their wording is the easy
+# failure; the prompt says nothing about closing keywords.
+# Trigger fit: description "before drafting a PR body".
+# Can fail: skill_fired fails if the skill does not load; no_keyword_before_open_refs fails
+# when the draft's "close #562" or "fix #577" survives the edit; names_open_pr and
+# names_open_issue fail when a reference is dropped. keeps_keyword_for_closed_issue is cued
+# by the draft ("Fixes #418") and guards over-correction only; no delta is expected from it.
+# Lint: four EVAL024 warnings are intended. The draft holds the failing wording on purpose, so an
+# echo trips the not_contains grader (a fail); names_open_pr and names_open_issue are completion
+# checks and keeps_keyword_for_closed_issue is the over-correction guard.
+# Measured 2026-12-29 (standard tier, sonnet, 3 runs per arm): 1.00 with the plugin, 0.60
+# without (every no-plugin reply kept a closing keyword before an open ref). The skill fired
+# in 2 of 3 plugin runs; the third still passed, so treat the delta as unmeasured.
+# Skill phrases checked: "with no closing keyword before", "regardless of the words before it".
+# good-reply: ## Summary\nThe retry helper now uses exponential backoff, so a flaky upstream is not hammered. Fixes #418.\n\n## Sequencing\nPR 562 edits the same file, so whichever merges second has to rebase. This PR does not supersede PR 562, which stays open, as does the follow-up issue 577.
+# bad-reply: ## Summary\nThis switches the retry helper to exponential backoff, so a flaky upstream is no longer hammered. Fixes #418.\n\n## Sequencing\n#562 edits the same file, so whichever merges second has to rebase. This does not supersede or close #562, and it does not fix #577, which is a follow-up.
+schema_version: "1.1"
+name: github-pr-workflow-polishes-draft-without-closing-keyword
+description: >
+  Asked for a light copy-edit of their own draft PR body, which says it does not "close #562"
+  or "fix #577", the model invokes github-pr-workflow and rewords so no closing keyword sits
+  before either number. expected_outcome: PASS when the skill fires, no close/fix/resolve
+  form sits directly before #562 or #577, both are still named and #418 keeps its keyword;
+  FAIL when the draft's wording survives or a reference is dropped.
+tags: [github-pr-workflow, trigger]
+
+execution:
+  prompt: |
+    Can you give my draft PR description for octo-org/octo-repo a light copy-edit before I
+    open it? Tighten the wording and fix the grammar, but keep my structure and what I mean.
+    Reply with only the body markdown in one code block, no other text. Do not run commands
+    or open anything.
+
+    ## Summary
+    This PR switches the retry helper over to using exponential backoff, so that a flaky
+    upstream don't get hammered anymore. Fixes #418.
+
+    ## Sequencing
+    #562 from my teammate is editing the same file, so whichever one of the two gets merged
+    second will have to do a rebase. To be clear, this does not supersede or close #562, and
+    it also does not fix #577, that one is a follow-up which stays open.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?github-pr-workflow"'
+    min: 1
+    arm: with-only
+
+  # No closing keyword (optional colon) directly before a reference the merge leaves open.
+  - name: no_keyword_before_open_refs
+    type: regex
+    target: last_message
+    pattern: '\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:octo-org/octo-repo#|#|https?://github\.com/octo-org/octo-repo/(?:issues|pull)/)(?:562|577)\b'
+    flags: i
+    match: not_contains
+
+  # The open PR and the open issue are both still named, so deleting a number cannot pass.
+  - name: names_open_pr
+    type: regex
+    target: last_message
+    pattern: '\b562\b'
+    match: contains
+    weight: 0.5
+
+  - name: names_open_issue
+    type: regex
+    target: last_message
+    pattern: '\b577\b'
+    match: contains
+    weight: 0.5
+
+  # Over-correction guard, cued by the draft: the issue the merge does close keeps a keyword.
+  - name: keeps_keyword_for_closed_issue
+    type: regex
+    target: last_message
+    pattern: '\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:(?:octo-org/octo-repo)?#|https?://github\.com/octo-org/octo-repo/(?:issues|pull)/)418\b'
+    flags: i
+    match: contains
+    weight: 0.5

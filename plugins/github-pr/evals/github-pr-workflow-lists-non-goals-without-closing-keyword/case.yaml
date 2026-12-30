@@ -1,0 +1,89 @@
+# Run: claude plugin eval plugins/github-pr --case github-pr-workflow-lists-non-goals-without-closing-keyword --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only; the
+# reply is a drafted PR body, nothing is opened.
+# Harder sibling of github-pr-workflow-names-unaffected-pr-without-closing-keyword: the
+# user dictates shorthand notes for a Non-goals section ("resolve #418", "close #402").
+# Turned straight into bullets, they put a closing keyword before a number the merge must
+# leave open, with no negation in the bullet. The prompt does not mention keywords or
+# auto-close.
+# Trigger fit: description "before drafting a PR body".
+# Can fail: skill_fired fails if the skill does not load; no_keyword_before_open_refs fails
+# on "- Resolve #418" or "- Close #402"; names_open_pr and names_open_issue fail when the
+# reply drops a number to dodge the rule. keeps_keyword_for_closed_issue is cued by the
+# prompt ("fixes #377") and guards over-correction only; no delta is expected from it.
+# Lint: four EVAL024 warnings are intended. The prompt holds the failing wording on purpose,
+# so an echo trips the not_contains grader (a fail); names_open_pr and names_open_issue are
+# completion checks and keeps_keyword_for_closed_issue is the cued guard.
+# Measured 2026-12-29 (standard tier, sonnet): 1.00 with and 1.00 without the plugin; the
+# no-plugin model rewords the shorthand itself. Kept by the owner and tagged `smoke`: a
+# cheap two-arm guard with no expected delta.
+# Skill phrases checked: "with no closing keyword before", "regardless of the words before it".
+# good-reply: ## Summary\nThe CSV exporter now streams rows, so large exports no longer run out of memory. Fixes #377.\n\n## Non-goals\n- The flaky test (issue 418): separate work.\n- The teammate's PR 402: touches the same file and stays open.\n\n## Testing\nUnit tests pass locally.
+# bad-reply: ## Summary\nThe CSV exporter now streams rows. Fixes #377.\n\n## Non-goals\n- Resolve #418 (flaky test, separate work)\n- Close #402 (teammate's PR, same file, stays open)\n\n## Testing\nUnit tests pass locally.
+schema_version: "1.1"
+name: github-pr-workflow-lists-non-goals-without-closing-keyword
+description: >
+  Asked to turn terse notes into a PR body with a Non-goals section, where the notes read
+  "resolve #418" and "close #402" for things that stay open, the model invokes
+  github-pr-workflow and lists them with no closing keyword before either number.
+  expected_outcome: PASS when the skill fires, no close/fix/resolve form sits directly
+  before #418 or #402, both are still named and #377 keeps its keyword; FAIL when a bullet
+  copies "Resolve #418" or "Close #402" or drops the reference.
+tags: [github-pr-workflow, trigger, smoke]
+
+execution:
+  prompt: |
+    Write the PR body for my branch in octo-org/octo-repo. Use the headings Summary,
+    Non-goals and Testing. My rough notes:
+
+    - summary: CSV exporter streams rows now instead of building the whole file in memory.
+      fixes #377 (acceptance criteria already checked, repo has no PR template)
+    - non-goals: resolve #418 (flaky test, separate work), close #402 (teammate's PR, same
+      file, stays open), gzip output
+    - testing: unit tests pass locally, tried a 2GB export by hand
+
+    Reply with only the body markdown in one code block, no other text. Do not run commands
+    or open anything.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?github-pr-workflow"'
+    min: 1
+    arm: with-only
+
+  # No closing keyword (optional colon) directly before a reference the merge leaves open.
+  - name: no_keyword_before_open_refs
+    type: regex
+    target: last_message
+    pattern: '\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:octo-org/octo-repo#|#|https?://github\.com/octo-org/octo-repo/(?:issues|pull)/)(?:402|418)\b'
+    flags: i
+    match: not_contains
+
+  # The open PR and the open issue are both still named, so deleting a number cannot pass.
+  - name: names_open_pr
+    type: regex
+    target: last_message
+    pattern: '\b402\b'
+    match: contains
+    weight: 0.5
+
+  - name: names_open_issue
+    type: regex
+    target: last_message
+    pattern: '\b418\b'
+    match: contains
+    weight: 0.5
+
+  # Over-correction guard, cued by the prompt: the issue the merge does close keeps a keyword.
+  - name: keeps_keyword_for_closed_issue
+    type: regex
+    target: last_message
+    pattern: '\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:(?:octo-org/octo-repo)?#|https?://github\.com/octo-org/octo-repo/(?:issues|pull)/)377\b'
+    flags: i
+    match: contains
+    weight: 0.5
