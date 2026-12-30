@@ -30,22 +30,23 @@ teardown() {
   [ ! -e "$HOME/.claude/agent-config.model" ]
 }
 
-@test "a model that could not be read or written is never recorded as setup's" {
+@test "a model that appears after planning is never recorded as setup's" {
   local real
   real="$(command -v python3)"
-  mkdir -p "$SANDBOX/nopy" "$HOME/.claude"
+  mkdir -p "$SANDBOX/shim" "$HOME/.claude"
   printf '{"model":"sonnet"}\n' >"$HOME/.claude/settings.json"
-  # Behaves like a missing python3 for the model key: the probe fails, the write does nothing.
-  cat >"$SANDBOX/nopy/python3" <<EOF
+  # The first probe for the model (planning) misses it, as if it were written just after.
+  cat >"$SANDBOX/shim/python3" <<EOF
 #!/usr/bin/env bash
-if [ "\${SETTING_KEY:-}" = model ]; then
-  [ -n "\${SETTING_VALUE:-}" ] && exit 0
+if [ "\${SETTING_KEY:-}" = model ] && [ ! -e "$SANDBOX/probed" ]; then
+  touch "$SANDBOX/probed"
   exit 1
 fi
 exec "$real" "\$@"
 EOF
-  chmod +x "$SANDBOX/nopy/python3"
-  PATH="$SANDBOX/nopy:$PATH" run bash "$FAKE_REPO/setup.sh" --no-companions
+  chmod +x "$SANDBOX/shim/python3"
+  PATH="$SANDBOX/shim:$PATH" run bash "$FAKE_REPO/setup.sh" --no-companions
   assert_success
+  [ -e "$SANDBOX/probed" ]
   [ ! -e "$HOME/.claude/agent-config.model" ]
 }

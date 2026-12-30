@@ -508,8 +508,8 @@ apply_plan() {
       strip-personal-conventions) apply_strip_personal "$a" "$b" ;;
       include) INCLUDE_REFS+=("$a") ;;
       save-model-default)
-        # Without python3 the seed is a no-op that still succeeds: record only a model that reads back.
-        if setting_is_set "$CLAUDE_DIR/settings.json" model; then printf '%s\n' "$b" >"$a"; fi
+        # Follows the model default-setting: record it only if that call wrote it.
+        if [[ "${SETTING_ADDED:-0}" == 1 ]]; then printf '%s\n' "$b" >"$a"; fi
         ;;
       save-browser)
         printf '%s\n' "$b" >"$a"
