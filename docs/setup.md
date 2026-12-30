@@ -135,13 +135,18 @@ choice is saved in `~/.claude/agent-config.conventions` and reapplied by bare
 `./setup.sh` and `./upgrade.sh`. `--skip=<name>` removes an opt-in from that file (for a
 default convention it drops it for that run only). `teardown.sh` deletes the file.
 
-**Opt-in plugins** work the same way: `read-guard`, `gemini`, `programmer-lenses` and `react-ts-review` (the last two experimental until their eval gates pass) are not installed by a bare run.
+**Opt-in plugins** work the same way: `read-guard`, `gemini`, `programmer-lenses` and `react-ts-review` (the last two experimental until their eval gates pass) and `gateway-delegate` are not installed by a bare run.
 `./setup.sh --include=read-guard` adds one (additive, like a convention; an `--include`
 that also names other plugins enables only what it names), and the choice is saved in
 `~/.claude/agent-config.plugins` and reapplied by bare `./setup.sh` and `./upgrade.sh`.
 `--skip=read-guard` removes one. `teardown.sh --plugins` deletes the file. The list lives
 in `OPT_IN_PLUGINS` in `setup.sh`. `gateway` is selected the same way but is not a plugin:
 see [Personal gateway wrapper](#personal-gateway-wrapper-opt-in).
+
+`gateway-delegate` declares its own MCP server in its manifest, so linking it is the whole
+install: setup registers nothing else. It keeps run-time state in `~/.claude/gateway-delegate/`,
+which `teardown.sh --plugins` removes. See
+[`plugins/gateway-delegate/README.md`](../plugins/gateway-delegate/README.md).
 
 **Standing overrides.** To keep a choice without retyping flags, create
 `~/.claude/agent-config.json` (optional; with no file, nothing changes and Node is not
