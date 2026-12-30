@@ -102,7 +102,8 @@ automatically, with no per-project copy to keep in sync.
     report-only agents (`test-quality-reviewer`, experimental, and `flaky-test-investigator`)
     for writing and reviewing Vitest tests and reproducing flaky ones.
   - `worktree-core/` — `git-worktree-usage` skill plus hooks that enforce worktree
-    isolation and auto-prune merged worktrees.
+    isolation and auto-prune merged worktrees, and the `reevaluate` skill (sync a
+    branch with its base, then re-check the session's assumptions).
 - `docs/` — reference material for this repo's own tooling and CI.
 
 See [`docs/plugin-loading.md`](docs/plugin-loading.md) for how a plugin directory

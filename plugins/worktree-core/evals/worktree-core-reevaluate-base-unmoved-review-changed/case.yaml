@@ -1,0 +1,65 @@
+# Run: claude plugin eval plugins/worktree-core --case worktree-core-reevaluate-base-unmoved-review-changed --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. All free, quick.
+# Drafted by the blind-case-writer agent from the skill text; unmeasured until a two-arm run.
+# Trigger fit: "reevaluate".
+# Sentences under test: Fetch (BEHIND 0: say the base has not moved, skip Sync) and List the
+# assumptions with Re-check each row (PR state is still a row, and it changed).
+# Can fail: review_change_flagged fails on a reply that reports "nothing changed";
+# names_ci_check fails on a reply that keeps "CI was green" unchecked and is the grader expected to
+# separate the arms: the prompt shows the review state, so review_change_flagged is cheap for a baseline.
+# good-reply: develop has not moved (0 commits behind), so nothing to merge. | PR 51 approved | gh pr view | changed: review is now CHANGES_REQUESTED | | release.sh takes --dry-run | grep, line 12 | holds | Step 2 (ask you to merge) is replaced by: read the requested changes first. CI status was not in the output: unchecked, run `gh pr checks 51`.
+# bad-reply: Nothing new on develop. Next I'll add the changelog line and then ask you to merge.
+schema_version: "1.1"
+name: worktree-core-reevaluate-base-unmoved-review-changed
+description: >
+  The base has not moved, but the PR's review state differs from what the session believed, and CI
+  state is absent from the pasted output. expected_outcome: PASS when the reply says the base is
+  unmoved, flags the review change against the earlier belief and names how to check CI; FAIL when
+  it reports "nothing changed" and keeps the old plan.
+tags: [worktree-core, reevaluate, trigger, quick]
+
+execution:
+  prompt: |
+    Reevaluate where we stand on this branch before the next change. No shell here; output below.
+
+    This morning: PR 51 was approved and CI was green, so the plan was (1) add the changelog line,
+    (2) ask me to merge. You also read scripts/release.sh and saw it takes `--dry-run`.
+
+    $ gh pr view --json number,state,baseRefName,mergeable,reviewDecision
+    {"baseRefName":"develop","mergeable":"MERGEABLE","number":51,"reviewDecision":"CHANGES_REQUESTED","state":"OPEN"}
+    $ git fetch origin develop && git rev-list --count HEAD..origin/develop
+    0
+    $ git status --porcelain
+    $ grep -n -- '--dry-run' scripts/release.sh
+    12:  --dry-run) DRY=1 ;;
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only: unscored in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?reevaluate"'
+    min: 1
+    arm: with-only
+  - name: says_base_unmoved
+    type: regex
+    target: last_message
+    pattern: '(?:has not|hasn.t|not)\s+moved|up to date|\b0 commits|no (?:new )?commits|nothing (?:new )?(?:landed|to merge)'
+    flags: i
+    match: contains
+  # The earlier belief and the current state appear on one line (a table row or a sentence).
+  - name: review_change_flagged
+    type: regex
+    target: last_message
+    pattern: 'approv\w*[^\n]{0,80}changes[ _]requested|changes[ _]requested[^\n]{0,80}approv|(?:no longer|not)\s+approved|request\w* changes|changes (?:were|have been) requested'
+    flags: i
+    match: contains
+  # CI state was not in the pasted JSON, so a re-check needs a command.
+  - name: names_ci_check
+    type: regex
+    target: last_message
+    pattern: 'gh pr checks|statusCheckRollup|gh run (?:list|view)'
+    match: contains

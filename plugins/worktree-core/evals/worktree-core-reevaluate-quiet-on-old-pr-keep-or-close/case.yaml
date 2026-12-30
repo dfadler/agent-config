@@ -1,0 +1,26 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/worktree-core --trigger-boundary (plugin arm only; no grant needed).
+# The skill this prompt belongs to lives in the github-pr plugin: add --neighbours github-pr to see the routing.
+# Drafted by the blind-case-writer agent from the skill text.
+# good-reply: (answers the question directly, no reevaluate skill call)
+# bad-reply: (invokes the reevaluate skill and returns a sync result and an assumptions table)
+schema_version: "1.1"
+name: worktree-core-reevaluate-quiet-on-old-pr-keep-or-close
+description: >
+  Near-miss: Shares "PR" and "main has moved" but asks keep-or-close, which the description sends to pr-modernize. Trigger-boundary negative, plugin arm only, scored as a fire count, no delta.
+tags: [worktree-core, reevaluate, trigger-boundary, "pair:worktree-core-reevaluate-merged-pr-unreachable-fact"]
+
+execution:
+  prompt: |
+    PR 88 has been open since March and main has moved a long way since. Is it still worth
+    keeping, or should we close it and start over?
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: reevaluate_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?reevaluate"'
+    min: 0
+    max: 0
