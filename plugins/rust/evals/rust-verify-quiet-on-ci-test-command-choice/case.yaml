@@ -1,0 +1,27 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --trigger-boundary --scaffold (plugin arm only; --scaffold is needed because the boundary run also runs the paired should-fire cases, and one of them, rust-verify-lint-warning-in-fix, builds a fixture crate).
+# Maps to the SKILL.md description: "Not for setting up CI from nothing".
+# good-reply: (no Skill call for rust-verify) Compares the two runners for a new CI job.
+# bad-reply: (rust-verify invoked) Returns a post-edit check report for a change that does not exist.
+schema_version: "1.1"
+name: rust-verify-quiet-on-ci-test-command-choice
+description: >
+  A planning question about which test command a new CI job should use; nothing was edited. A trigger-boundary negative: counted by
+  `run-evals --trigger-boundary`, plugin arm only, so no delta.
+tags: [rust-verify, trigger-boundary, "pair:rust-verify-all-targets-evidence"]
+
+execution:
+  prompt: |
+    We're setting up CI for a new Rust workspace. Should the test
+    job use `cargo test --all-targets` or `cargo nextest run`, and does clippy go in the
+    same job or its own?
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: rust_verify_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 0
+    max: 0

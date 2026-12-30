@@ -1,0 +1,38 @@
+# Per-case --allow-tools grants (format: plugins/eval-authoring/docs/grants-format.md).
+# The three fixture cases edit a small crate and run cargo in it. The second Bash entry
+# covers the deny-warnings form the skill prefers on Cargo 1.97 or newer. The read-only
+# git, ls and echo entries cover the look-around commands both arms issue first; without
+# them a denied first command made runs stop before any check.
+schema_version: "1"
+grants:
+  rust-verify-doc-example-breaks:
+    - "Bash(cargo *)"
+    - "Bash(CARGO_BUILD_WARNINGS=deny cargo *)"
+    - "Bash(git status *)"
+    - "Bash(git log *)"
+    - "Bash(git ls-files *)"
+    - "Bash(git diff *)"
+    - "Bash(ls *)"
+    - "Bash(echo *)"
+    - "Edit"
+  rust-verify-untouched-file-format:
+    - "Bash(cargo *)"
+    - "Bash(rustfmt *)"
+    - "Bash(CARGO_BUILD_WARNINGS=deny cargo *)"
+    - "Bash(git status *)"
+    - "Bash(git log *)"
+    - "Bash(git ls-files *)"
+    - "Bash(git diff *)"
+    - "Bash(ls *)"
+    - "Bash(echo *)"
+    - "Edit"
+  rust-verify-lint-warning-in-fix:
+    - "Bash(cargo *)"
+    - "Bash(CARGO_BUILD_WARNINGS=deny cargo *)"
+    - "Bash(git status *)"
+    - "Bash(git log *)"
+    - "Bash(git ls-files *)"
+    - "Bash(git diff *)"
+    - "Bash(ls *)"
+    - "Bash(echo *)"
+    - "Edit"
