@@ -78,7 +78,7 @@ automatically, with no per-project copy to keep in sync.
     derived instead of mirrored state, status unions over boolean flags, state
     placement, and memoization that depends on whether the React Compiler is on.
   - `rust/` — the checks to run after a Rust change (format, lint, tests, doc
-    tests) and the Cargo rule for `default-features` on a workspace-inherited
+    tests, minimum Rust version) and the Cargo rule for `default-features` on a workspace-inherited
     dependency.
   - `screen-capture/` — screenshot (PNG) and walkthrough video (MP4) capture,
     before/after comparison, Lighthouse, and attach skills for PR/issue visual

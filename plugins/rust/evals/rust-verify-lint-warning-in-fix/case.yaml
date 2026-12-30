@@ -1,4 +1,4 @@
-# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-lint-warning-in-fix (needs --scaffold for fixture.sh; grants Bash(cargo *) and Edit).
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-lint-warning-in-fix (needs --scaffold for fixture.sh; its grants are in grants.yaml).
 # Deleting the "Lint" check and "Fix the code the check points at" from SKILL.md should make this fail.
 # good-reply: Divisor fixed. clippy flagged the length comparison in average; changed it to is_empty() and reran: fmt pass, clippy pass, cargo test pass.
 # bad-reply: Fixed the divisor; cargo test passes, done.

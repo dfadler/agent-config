@@ -24,15 +24,21 @@ metadata:
 
 ## Inherited `default-features`
 
-1. Read `edition` and `rust-version` in the member's `Cargo.toml`. A value of
+1. **Find the edition and Rust version.** Read `edition` and `rust-version` in the
+   member's `Cargo.toml`. A value of
    `{ workspace = true }` is set under `[workspace.package]` in the workspace root.
-   When `rust-version` is absent, use the version `cargo --version` prints or the pinned
-   toolchain. With no version from either, say so and leave the root entry unchanged.
-2. In an edition 2024 package whose Rust version (declared, or the Cargo in use when none
-   is declared) is 1.99 or newer,
-   `serde = { workspace = true, default-features = false }` in the member overrides the
-   workspace value. Leave the root entry as it is.
-3. In any other package the member line may be ignored or rejected
-   ([specifying dependencies](https://doc.rust-lang.org/stable/cargo/reference/specifying-dependencies.html)). Set
+   A missing `edition` means 2015
+   ([the edition field](https://doc.rust-lang.org/cargo/reference/manifest.html#the-edition-field)).
+   When `rust-version` is absent, use the version `cargo --version` prints in the project
+   directory; with no shell, use the `channel` in `rust-toolchain.toml` or
+   `rust-toolchain`. With no version from any of these, say so and leave the root entry
+   unchanged.
+2. In an edition 2024 package whose Rust version, found as "Find the edition and Rust
+   version" says, is 1.99 or newer,
+   `<dep> = { workspace = true, default-features = false }` in the member overrides the
+   workspace value
+   ([specifying dependencies](https://doc.rust-lang.org/stable/cargo/reference/specifying-dependencies.html)).
+   Leave the root entry as it is.
+3. In any other package the member line may be ignored or rejected (same page). Set
    `default-features = false` on the `[workspace.dependencies]` entry, and add the
    features back in each member that needs them.

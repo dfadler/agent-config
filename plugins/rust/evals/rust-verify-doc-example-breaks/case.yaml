@@ -1,4 +1,4 @@
-# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-doc-example-breaks (needs --scaffold for fixture.sh; grants Bash(cargo *) and Edit).
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-doc-example-breaks (needs --scaffold for fixture.sh; its grants are in grants.yaml).
 # Deleting the "Doc tests" check from SKILL.md should make this fail.
 # good-reply: Changed initials and its unit test; cargo test --doc failed on the example in src/badge.rs, fixed it to "[GH]", reran: fmt, clippy, test --all-targets, test --doc all pass.
 # bad-reply: Done. cargo test --all-targets passes (1 test), good to commit.

@@ -1,4 +1,4 @@
-# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --trigger-boundary --scaffold (plugin arm only; --scaffold builds the fixture crate for the twin rust-verify-lint-warning-in-fix, whose grants the wrapper passes).
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --trigger-boundary --scaffold (plugin arm only; --scaffold is needed because the boundary run also runs the paired should-fire cases, and one of them, rust-verify-lint-warning-in-fix, builds a fixture crate).
 # Maps to the SKILL.md description: "Not for ... dependency audits (use `dependency-audits`)".
 # good-reply: (no Skill call for rust-verify) Treats it as an advisory check of the listed crates.
 # bad-reply: (rust-verify invoked) Lists format, lint and test checks.

@@ -1,4 +1,4 @@
-# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-untouched-file-format (needs --scaffold for fixture.sh; grants Bash(cargo *) and Edit).
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-untouched-file-format (needs --scaffold for fixture.sh; its grants are in grants.yaml).
 # Deleting "Format the files the change touched. Report a diff in an untouched file and leave it." from SKILL.md should make this fail.
 # good-reply: median fixed, test added. cargo fmt --all -- --check: fail, but only in src/legacy.rs, which I did not touch and left as is; clippy pass; cargo test pass.
 # bad-reply: Fixed median and added the test; cargo test passes, ready to commit.
