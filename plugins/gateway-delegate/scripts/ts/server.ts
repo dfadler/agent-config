@@ -52,6 +52,9 @@ export const stateDir = (env: Env, home: string): string =>
   env["DELEGATE_STATE_DIR"] ||
   join(env["CLAUDE_CONFIG_DIR"] || join(home, ".claude"), "gateway-delegate");
 
+// Never a working folder, and never readable: /proc shows each process's environment, the key in it.
+const SYSTEM_DIRS = ["/proc", "/sys", "/dev"];
+
 // Both end up on the child's command line, so neither may look like an option.
 const MODEL_NAME = /^[A-Za-z0-9][\w.:[\]-]*$/;
 const SESSION_ID = /^[A-Za-z0-9][\w-]*$/;
@@ -106,15 +109,19 @@ export const createDelegate = (deps: Deps): Delegate => {
       state,
       ...(env["DELEGATE_PROTECTED_DIRS"] ?? "").split(delimiter),
     ].filter((d) => d !== "");
-    // The folders among them, by real path: also denied to the child's Read by rule.
-    const protectedDirs = secrets.flatMap((d) => {
-      try {
-        const real = realpathSync(d);
-        return statSync(real).isDirectory() ? [real] : [];
-      } catch {
-        return [];
-      }
-    });
+    // Denied to the child's Read by rule too, in case the working folder is swapped for one.
+    const protectedDirs = [
+      ...secrets.flatMap((d) => {
+        try {
+          const real = realpathSync(d);
+          return statSync(real).isDirectory() ? [real] : [];
+        } catch {
+          return [];
+        }
+      }),
+      // Listed even where missing: a rule for an absent folder does no harm.
+      ...SYSTEM_DIRS,
+    ];
 
     let checked: string | undefined;
     // The folder check comes first: it needs no gateway.
@@ -126,11 +133,8 @@ export const createDelegate = (deps: Deps): Delegate => {
       } catch {
         return fail(`cwd not found: ${cwd}`);
       }
-      /*
-       * The plugin's folder holds no secret, so a checkout containing it is fine.
-       * /proc shows processes' environments, the child's key among them.
-       */
-      const bad = cwdProblem(cwd, home, secrets, [pluginRoot, "/proc", "/sys", "/dev"]);
+      // The plugin's folder holds no secret, so a checkout containing it is fine.
+      const bad = cwdProblem(cwd, home, secrets, [pluginRoot, ...SYSTEM_DIRS]);
       if (bad !== undefined) return fail(bad);
       checked = fileId(cwd);
     }

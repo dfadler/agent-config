@@ -66,6 +66,8 @@ version of that family, and a name matching no family is refused with the list.
   this plugin's folder, `/proc`, `/sys` and `/dev`. Paths are compared by file
   identity, so letter case and symlinks do not get past this, and the agent starts in
   the resolved folder that was checked.
+- Those protected folders, `/proc`, `/sys` and `/dev` are also denied to the agent's
+  `Read` by rule, in case the working folder is swapped for one after the check.
 - Listing and search resolve every path and refuse anything outside the working
   folder, never follow symlinks, and never list or search the settings file. Files a
   search could not look in are named in a `[SKIPPED` line.

@@ -174,6 +174,9 @@ describe("child launch", () => {
       `Read(/${settingsFile})`,
       `Read(/${join(home, ".claude")}/**)`,
       `Read(/${join(home, ".claude", "gateway-delegate")}/**)`,
+      "Read(//proc/**)",
+      "Read(//sys/**)",
+      "Read(//dev/**)",
       "--model",
       "claude-haiku-5-5",
       "--restricted",
@@ -402,6 +405,9 @@ describe("child output and lifetime", () => {
       `Read(/${join(home, ".claude")}/**)`,
       `Read(/${join(home, ".claude", "gateway-delegate")}/**)`,
       `Read(/${extra}/**)`,
+      "Read(//proc/**)",
+      "Read(//sys/**)",
+      "Read(//dev/**)",
     ]);
   });
 
