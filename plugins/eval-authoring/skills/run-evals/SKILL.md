@@ -65,7 +65,7 @@ it, do not rebuild any of that.
    - `thorough`: every case, 5 runs. Use before a release. It is the run-count half of a
      delta claim; the other half is about 20 cases (see "A PR line from pasted scores").
      A noisy `standard` verdict is better answered with more cases than more runs; read the
-     replies (`--keep-temp`) before paying for `thorough`.
+     run's `replies/` files before paying for `thorough`.
 
    If the user named no tier, use `standard`, and say so.
 2. **Lint first** (free, no model calls):
@@ -81,7 +81,7 @@ it, do not rebuild any of that.
    grants. The wrapper passes `--scaffold` only when given its own `--scaffold` flag (opt-in, never a default; it
    runs each case's scaffold_script as you), and never `--json` or `--report`; it reads
    `aggregate-result.json` from a per-case directory under `<eval-dir>/results/`.
-   `--keep-temp` keeps run traces and writes `replies/` next to the result: each run's
+   Every run keeps its traces and writes `replies/` next to the result: each run's
    final reply and tool calls, redacted, at
    `<eval-dir>/results/run-<time>/replies/<NN>-<case>/<case>/<arm>-<run>.md`.
 4. **Ask, then run.** Run it from this session if the user asked for a run in this

@@ -1,9 +1,9 @@
 /**
  * One Markdown file per run with its final reply and tool calls, read from the
- * `trace.jsonl` in the run's sandbox. Only `--keep-temp` leaves that sandbox
- * behind (without it the CLI deletes it before the wrapper can read the trace;
- * #713 1f), so the wrapper writes these only then. Pure: the caller reads and
- * writes; the wrapper never deletes anything.
+ * `trace.jsonl` in the run's sandbox. The wrapper always passes `--keep-temp`
+ * (without it the CLI deletes the sandbox before the wrapper can read the
+ * trace; #713 1f). Pure: the caller reads and writes; the wrapper never deletes
+ * anything, so each run's sandbox stays in the system temp folder.
  */
 import { join } from "node:path";
 import {
