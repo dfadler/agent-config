@@ -210,6 +210,12 @@ person or a machine: a private-network hostname, a carrier-grade NAT address (`1
 home path with a real name, a non-reserved email. The report is `file:line: rule` and never the
 value, because CI logs are public too.
 
+A path is checked too (every rule but `email`), and a path that matches a rule is never printed:
+the report shows `(tracked file with blob <id>, name withheld)`, which
+`git ls-files -s | grep <id>` resolves, or for a commit `git show --stat <commit>`. With
+`--commits`, the range needs a revision on both sides and at least one commit; otherwise the scan
+exits 2 instead of reporting clean.
+
 Write examples with reserved values, which pass: `example.com`, `host.tail0000.ts.net`,
 `/Users/you`, `/home/runner`, `<token>`. For a real false positive (a scanner's own test
 fixture, say), add a `<rule> <path>` line to `.secret-scan-allow` with a comment saying why; the

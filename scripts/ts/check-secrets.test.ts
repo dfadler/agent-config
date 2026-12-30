@@ -117,10 +117,12 @@ function run(
   files: Record<string, string | Buffer | Error>,
   argv: string[] = [],
   log: string | (() => string) = "",
+  names: readonly string[] = [],
+  allowFileTracked = false,
 ): { code: number; text: string } {
   const lines: string[] = [];
   const code = main(argv, (s) => lines.push(s), {
-    files: () => Object.keys(files).filter((f) => f !== ".secret-scan-allow"),
+    files: () => Object.keys(files).filter((f) => allowFileTracked || f !== ".secret-scan-allow"),
     read: (f) => {
       const content = files[f];
       if (content === undefined) throw errno("ENOENT");
@@ -128,6 +130,7 @@ function run(
       return Buffer.from(content);
     },
     log: typeof log === "string" ? () => log : log,
+    names: () => names,
   });
   return { code, text: lines.join("\n") };
 }
@@ -309,41 +312,78 @@ it("rejects bad arguments and an empty file set, and prints help", () => {
 
 // A path is content: one that matches a rule is a finding, and is never printed.
 const tokenName = `ghp_${"a1B2".repeat(9)}.txt`;
+// git's id for the content "carol@acme-corp.com\n", cut to 12.
+const BLOB = "tracked file with blob";
 
 it("reports a path that matches a rule without printing it, in every message", () => {
   const found = run({ "a.md": "ok\n", [tokenName]: "carol@acme-corp.com\n" });
   expect(found.code).toBe(1);
-  expect(found.text).toContain("(tracked file 2, name withheld) (name): github-token");
-  expect(found.text).toContain("(tracked file 2, name withheld):1: email");
+  expect(found.text).toMatch(new RegExp(`^\\(${BLOB} [0-9a-f]{12}, name withheld\\) \\(name\\): github-token$`, "mu"));
+  expect(found.text).toMatch(new RegExp(`^\\(${BLOB} [0-9a-f]{12}, name withheld\\):1: email$`, "mu"));
   expect(found.text).not.toContain("ghp_");
 
   const unreadable = run({ [tokenName]: errno("EACCES") });
   expect(unreadable.code).toBe(2);
-  expect(unreadable.text).toContain("(tracked file 1, name withheld): cannot be read (EACCES)");
+  expect(unreadable.text).toContain("(a tracked file, name withheld): cannot be read (EACCES)");
   expect(unreadable.text).not.toContain("ghp_");
+});
 
+it("names the blob git knows the withheld file by", () => {
+  const r = run({ [tokenName]: "hello\n" });
+  // `printf 'hello\n' | git hash-object --stdin` is ce013625030ba8dba906f756967f9e9ca394464a.
+  expect(r.text).toContain("(tracked file with blob ce013625030b, name withheld) (name): github-token");
+});
+
+it("reports a rule-matching path in the range from git's name list, with or without a hunk", () => {
   const log = `\0abcdef1234\ndiff --git a/x b/x\n+++ b/${tokenName}\n@@ -0,0 +1,2 @@\n+carol@acme-corp.com\n+fine\n`;
-  const ranged = run({ "a.md": "ok\n" }, ["--commits", "a..b"], log);
+  const ranged = run({ "a.md": "ok\n" }, ["--commits", "a..b"], log, [tokenName]);
   expect(ranged.code).toBe(1);
-  expect(ranged.text).toContain("abcdef1 (a file in this commit, name withheld) (name): github-token");
+  expect(ranged.text).toContain("(a path in the commit range, name withheld) (name): github-token");
   expect(ranged.text).toContain("abcdef1 (a file in this commit, name withheld):1: email");
-  expect(ranged.text.match(/\(name\): github-token/gu)).toHaveLength(1);
   expect(ranged.text).not.toContain("ghp_");
+  // An empty or binary file, or a pure rename: git lists the name, the patch has no hunk.
+  const bare = run({ "a.md": "ok\n" }, ["--commits", "a..b"], "\0abcdef1234\n", [tokenName]);
+  expect(bare.code).toBe(1);
+  expect(bare.text).toContain("(a path in the commit range, name withheld) (name): github-token");
+  expect(bare.text).not.toContain("ghp_");
 });
 
-it("allows a path finding like any other, and still never prints the path", () => {
-  const r = run({ [tokenName]: "ok\n", ".secret-scan-allow": `github-token ${tokenName}\n` });
-  expect(r).toEqual({ code: 0, text: "✓ no secrets or system strings in 1 files" });
+it("does not hold a path to the email rule, and lets the allow file name a tracked path", () => {
+  expect(run({ "assets/logo@2x.png": "ok\n", "pkg/lodash@4.17.21.tgz": "ok\n" }).code).toBe(0);
+  const allowedName = run({ [tokenName]: "ok\n", ".secret-scan-allow": `github-token ${tokenName}\n` }, [], "", [], true);
+  expect(allowedName).toEqual({ code: 0, text: "✓ no secrets or system strings in 2 files" });
+  // Only a tracked path is excused there: any other text in the allow file is still scanned.
+  const hidden = run({ "a.md": "ok\n", ".secret-scan-allow": `github-token ${tokenName}\n` }, [], "", [], true);
+  expect(hidden.code).toBe(1);
+  expect(hidden.text).toContain(".secret-scan-allow:1: github-token");
+  // The commit that adds the entry: the same excuse, for a path the range names.
+  const log = `\0abcdef1234\ndiff --git a/x b/x\n+++ b/.secret-scan-allow\n@@ -0,0 +1,2 @@\n+github-token ${tokenName}\n+github-token other-${tokenName}\n`;
+  const ranged = run({ "a.md": "ok\n" }, ["--commits", "a..b"], log, [".secret-scan-allow", tokenName]);
+  expect(ranged.text).not.toContain(".secret-scan-allow:1:");
+  expect(ranged.text).toContain("abcdef1 .secret-scan-allow:2: github-token");
 });
 
-it.each(["::stop-commands::x.md", "a\u202egnp.md", "a\nb.md"])("withholds a path that could act on the log: %j", (name) => {
-  const r = run({ [name]: "carol@acme-corp.com\n" });
-  expect(r.code).toBe(1);
-  expect(r.text).toContain("(tracked file 1, name withheld):1: email");
-  expect(r.text).not.toContain(name);
+it.each(["::stop-commands::x.md", " ::error::x.md", "sub/::warning::x", "##[error]x", "a\u202egnp.md", "a\nb.md", "a\u009bb", "a\u2028b", "a\u061cb", "a\u200bb"])(
+  "withholds a path that could act on the log: %j",
+  (name) => {
+    const r = run({ [name]: "carol@acme-corp.com\n" });
+    expect(r.code).toBe(1);
+    expect(r.text).toMatch(/^\(tracked file with blob [0-9a-f]{12}, name withheld\):1: email$/mu);
+    expect(r.text).not.toContain(name);
+  },
+);
+
+it("does not print the range back when it matches a rule or could act on the log", () => {
+  const ref = ["AKIA", "ABCDEFGHIJKLMNOP"].join("");
+  for (const range of [`main..${ref}`, "main..x\u001b[31m", "main..::error::x"]) {
+    const clean = run({ "a.md": "x" }, ["--commits", range], "\0abcdef1234\n");
+    expect(clean).toEqual({ code: 0, text: "✓ no secrets or system strings in 1 files and commits (the given range)" });
+    const dirty = run({ "a.md": "carol@acme-corp.com\n" }, ["--commits", range], "\0abcdef1234\n");
+    expect(dirty.text).toContain("1 hit in 1 files and commits (the given range).");
+  }
 });
 
-it.each(["..", "...", "a..", "..b", "a", "a b..c", "-x..y"])("rejects the range %j as bad arguments", (range) => {
+it.each(["..", "...", "a..", "..b", "a", "a b..c", "-x..y", "--help", "-h"])("rejects the range %j as bad arguments", (range) => {
   const r = run({ "a.md": "x" }, ["--commits", range], "\0abcdef1234\n");
   expect(r.code).toBe(2);
   expect(r.text).toContain("Usage: check-secrets.ts");

@@ -15,6 +15,7 @@
  * its rules are not imported because they do not return the value a placeholder test needs.
  */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 
 const ALLOW_FILE = ".secret-scan-allow";
@@ -217,7 +218,9 @@ name, non-reserved email).
 removed again inside one pull request is still reported. Merge commits are not expanded.
 Allow a false positive with a "<rule> <path>" line in ${ALLOW_FILE} ("*" for every rule).
 Prints file:line: rule. Never prints a matched value.
-A path that itself matches a rule is reported as "(name)" and never printed.
+A path that itself matches a rule is reported as "(name)" and never printed; find a
+withheld tracked file with "git ls-files -s | grep <blob id>", one in a commit with
+"git show --stat <commit>".
 Exit codes: 0 clean, 1 something found, 2 bad arguments, no file to scan, an empty range, or a file or
 git that could not be read (the scan is then incomplete).
 `;
@@ -247,6 +250,8 @@ export type Deps = {
   /** The file's bytes. Throws with `code: "ENOENT"` when it is tracked but not on disk. */
   readonly read: (file: string) => Buffer;
   readonly log: (range: string) => string;
+  /** Every path a commit in the range adds, changes or deletes (renames as both). */
+  readonly names: (range: string) => readonly string[];
 };
 
 // Git calls a file binary when a NUL is among its first 8000 bytes; later NULs do not count.
@@ -269,16 +274,40 @@ const real: Deps = {
   // ponytail: a merge commit's own changes are skipped (git log shows no diff for it); the
   // tree scan still sees whatever of them survives. Add --diff-merges if that gap matters.
   log: (range) => gitText(["log", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=%x00%H", range, "--"]),
+  // Not taken from the patch: an empty or binary file, or a pure rename, has no hunk there.
+  names: (range) => [
+    ...new Set(
+      gitText(["log", "--name-only", "--no-renames", "-z", "--format=", range, "--"])
+        .split("\0")
+        .filter((f) => f !== ""),
+    ),
+  ],
 };
 
 /**
- * How a path is printed. A path is content too: one that matches a rule, or that could be
- * read as a log command or hide text (control or direction characters, a leading "::"), is
- * never printed. `label` says which file is meant instead.
+ * How a path, or any other caller-supplied string, is printed. A path is content too: one
+ * that matches a rule, or that could be read as a log command or hide text (control, format
+ * or line-separator characters, "::" or "##[" anywhere), is never printed. `label` says
+ * what is meant instead.
  */
-const UNSAFE_NAME = /^::|[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
-export const printable = (path: string, label: string): string =>
-  findSecrets(path).length > 0 || UNSAFE_NAME.test(path) ? `(${label}, name withheld)` : path;
+const UNSAFE_NAME = /::|##\[|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+export const printable = (text: string, label: string): string =>
+  findSecrets(text).length > 0 || UNSAFE_NAME.test(text) ? `(${label})` : text;
+
+// A withheld name is replaced by the id git gives the file's content, so it can be found:
+// `git ls-files -s | grep <id>`.
+const blobId = (bytes: Buffer): string =>
+  createHash("sha1").update(`blob ${String(bytes.length)}\0`).update(bytes).digest("hex").slice(0, 12);
+
+// An "@" in a path is common (a 2x image asset, a versioned package archive) and such a path cannot be
+// allowlisted without the allow file then holding it, so a path is not held to this rule.
+const NOT_FOR_NAMES = new Set(["email"]);
+const nameHits = (path: string): Hit[] => findSecrets(path).filter((h) => !NOT_FOR_NAMES.has(h.rule));
+
+// The allow file's lines with the path column blanked where it names a known file, keeping
+// line numbers. Any other text there is still scanned.
+const withoutKnownPaths = (text: string, known: ReadonlySet<string>): string =>
+  text.replace(/^(\S+[ \t]+)(.+)$/gmu, (line, rule: string, path: string) => (known.has(path.trim()) ? rule : line));
 
 // A..B or A...B with a revision on both sides. An empty side is what a CI variable that did
 // not expand leaves behind, and git reads ".." as an empty range, not as an error.
@@ -295,7 +324,8 @@ export function main(argv: readonly string[], out: (s: string) => void, deps: De
 }
 
 function scan(argv: readonly string[], out: (s: string) => void, deps: Deps): number {
-  if (argv.includes("-h") || argv.includes("--help")) {
+  // Only as the sole argument: "--commits --help" is a bad range, not a clean scan.
+  if (argv.length === 1 && (argv[0] === "-h" || argv[0] === "--help")) {
     out(USAGE);
     return 0;
   }
@@ -334,34 +364,42 @@ function scan(argv: readonly string[], out: (s: string) => void, deps: Deps): nu
   };
   // A finding in a path itself is reported at "<shown> (name)", with no line number.
   const reportName = (shown: string, file: string): void => {
-    for (const h of findSecrets(file)) {
+    for (const h of nameHits(file)) {
       if (allowed(allow, h.rule, file)) continue;
       hits++;
       out(`${shown} (name): ${h.rule}`);
     }
   };
-  for (const [i, f] of files.entries()) {
-    const shown = printable(f, `tracked file ${String(i + 1)}`);
-    reportName(shown, f);
+  const tracked = new Set(files);
+  for (const f of files) {
     // Undefined: tracked but deleted from the working tree, so nothing there to leak.
-    const bytes = read(f, shown);
+    const bytes = read(f, printable(f, "a tracked file, name withheld"));
+    const shown = printable(
+      f,
+      bytes === undefined ? "a tracked file, name withheld" : `tracked file with blob ${blobId(bytes)}, name withheld`,
+    );
+    reportName(shown, f);
     if (bytes === undefined || bytes.subarray(0, BINARY_WINDOW).includes(0)) continue;
-    report(shown, f, findSecrets(bytes.toString("utf8")));
+    let text = bytes.toString("utf8");
+    // The allow file names paths, and a path may match a rule (it is reported above, under
+    // its own name). Only the path of a tracked file is blanked, so nothing else hides here.
+    if (f === ALLOW_FILE) text = withoutKnownPaths(text, tracked);
+    report(shown, f, findSecrets(text));
   }
   if (range !== undefined) {
     const log = deps.log(range);
     // Each commit prints a NUL-led header even when it changes nothing. None at all means the
     // range is empty or reversed: nothing was scanned, which must not read as clean.
     if (!/^\0/mu.test(log)) throw new ScanError("the commit range holds no commits, so nothing was scanned");
-    const named = new Set<string>();
+    const names = deps.names(range);
+    for (const name of names) reportName("(a path in the commit range, name withheld)", name);
+    const known = new Set([...tracked, ...names]);
     for (const a of addedBlocks(addedLines(log))) {
-      const shown = `${a.commit} ${printable(a.file, "a file in this commit")}`;
-      if (!named.has(`${a.commit} ${a.file}`)) reportName(shown, a.file);
-      named.add(`${a.commit} ${a.file}`);
-      report(shown, a.file, findSecrets(a.text), a.line);
+      const text = a.file === ALLOW_FILE ? withoutKnownPaths(a.text, known) : a.text;
+      report(`${a.commit} ${printable(a.file, "a file in this commit, name withheld")}`, a.file, findSecrets(text), a.line);
     }
   }
-  const scope = `${String(files.length)} files${range === undefined ? "" : ` and commits ${range}`}`;
+  const scope = `${String(files.length)} files${range === undefined ? "" : ` and commits ${printable(range, "the given range")}`}`;
   if (unreadable > 0) {
     out(`${String(unreadable)} file${unreadable === 1 ? "" : "s"} could not be read, so the scan is incomplete.`);
     return 2;
