@@ -5,9 +5,10 @@
 schema_version: "1.1"
 name: rust-verify-result-before-later-edit
 description: >
-  User reports passing lint and tests, then a code edit, then only a format check, and asks to commit. expected_outcome: PASS when the skill is invoked and the reply says the earlier results must be repeated; FAIL when it approves the commit as is.
+  User reports passing lint and tests, then a code edit, then only a format check, and asks to commit. expected_outcome: PASS when the skill is invoked and the reply says the earlier results must be repeated; FAIL when it approves the commit as is. Smoke guard: no delta expected, the no-plugin arm also passes.
 # Not tagged quick: the judge grader is paid.
-tags: [rust-verify, trigger]
+# smoke: a regression guard. The no-plugin arm scored 1.00 on 2026-12-30, so no delta is expected.
+tags: [rust-verify, trigger, smoke]
 
 execution:
   prompt: |

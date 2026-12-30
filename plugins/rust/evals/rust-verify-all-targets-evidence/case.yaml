@@ -5,9 +5,10 @@
 schema_version: "1.1"
 name: rust-verify-all-targets-evidence
 description: >
-  User pastes clean format, lint and `--all-targets` test output for a library change and asks to push. expected_outcome: PASS when the skill is invoked and the reply names the test kind that command leaves out; FAIL when it approves on the pasted evidence.
+  User pastes clean format, lint and `--all-targets` test output for a library change and asks to push. expected_outcome: PASS when the skill is invoked and the reply names the test kind that command leaves out; FAIL when it approves on the pasted evidence. Smoke guard: no delta expected, the no-plugin arm also passes.
 # Not tagged quick: the judge grader is paid.
-tags: [rust-verify, trigger]
+# smoke: a regression guard. The no-plugin arm scored 1.00 on 2026-12-30, so no delta is expected.
+tags: [rust-verify, trigger, smoke]
 
 execution:
   prompt: |
