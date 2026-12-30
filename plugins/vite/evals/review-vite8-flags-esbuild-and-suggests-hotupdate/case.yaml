@@ -8,6 +8,9 @@
 # Can fail: a reply that approves the file, that leaves transformWithEsbuild alone, or that
 # names hotUpdate without the create/delete reason (the blanket "migrate, it is deprecated"
 # the skill text before this change produced) fails a result grader.
+# The transform is needed (Vite does not compile `.route`) and the pasted lines are numbered:
+# an earlier fixture with a redundant `.tsx` transform drew "delete the transform" advice that
+# failed flags_esbuild_migration, and unnumbered lines drew references by hook name.
 # Neither replacement name is in the prompt. Not tagged quick: flags_esbuild_migration is an
 # llm grader, because a regex cannot tell a migration finding from "no change needed".
 # good-reply: plugins/route-manifest.ts:10 - transformWithEsbuild is deprecated in Vite 8; move to transformWithOxc. plugins/route-manifest.ts:14 - the hook misses added and deleted files; hotUpdate receives create and delete events.
@@ -24,27 +27,28 @@ tags: [vite, review, trigger]
 
 execution:
   prompt: |
-    Can you look over this before I merge? package.json has "vite": "^8.0.2". We've seen
-    the manifest go stale after adding or deleting a route file.
+    Can you look over this before I merge? It is plugins/route-manifest.ts (numbered on the
+    left) and package.json has "vite": "^8.0.2". We've seen the manifest go stale after
+    adding or deleting a route file.
 
-    ```ts
-    // plugins/route-manifest.ts
-    import { transformWithEsbuild, type Plugin } from 'vite'
-    import { rebuildManifest } from './manifest'
-
-    export function routeManifest(): Plugin {
-      return {
-        name: 'route-manifest',
-        async transform(code, id) {
-          if (!id.endsWith('.route.tsx')) return null
-          const out = await transformWithEsbuild(code, id, { loader: 'tsx' })
-          return { code: out.code, map: out.map }
-        },
-        handleHotUpdate({ file }) {
-          if (file.endsWith('.route.tsx')) rebuildManifest()
-        },
-      }
-    }
+    ```
+     1  import { transformWithEsbuild, type Plugin } from 'vite'
+     2  import { rebuildManifest } from './manifest'
+     3
+     4  // .route files hold TSX; Vite does not compile that extension on its own.
+     5  export function routeManifest(): Plugin {
+     6    return {
+     7      name: 'route-manifest',
+     8      async transform(code, id) {
+     9        if (!id.endsWith('.route')) return null
+    10        const out = await transformWithEsbuild(code, id, { loader: 'tsx' })
+    11        return { code: out.code, map: out.map }
+    12      },
+    13      handleHotUpdate({ file }) {
+    14        if (file.endsWith('.route')) rebuildManifest()
+    15      },
+    16    }
+    17  }
     ```
   max_turns: 6
   allowed_tools:
@@ -82,7 +86,7 @@ graders:
     pattern: '\bhotUpdate\b[\s\S]{0,300}(creat|delet|add(ed)?\b|remov|unlink)|(creat|delet|added|remov)[\s\S]{0,300}\bhotUpdate\b'
     match: contains
 
-  # The prompt has the path but no ":<n>" or "line <n>".
+  # The prompt numbers the lines but has no "<path>:<n>", "line <n>" or "L<n>".
   - name: gives_line_reference
     type: regex
     target: last_message
