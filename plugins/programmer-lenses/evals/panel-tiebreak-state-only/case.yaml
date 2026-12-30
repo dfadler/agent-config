@@ -1,0 +1,87 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --ablation none plugins/programmer-lenses --case panel-tiebreak-state-only
+# (PAID: drafted only; run on the requester's go-ahead.) Plugin arm only: the selection exists only in the plugin.
+# Tests: selection.md step 4 tie-break on a state-only change. Tags: react-state only (added `useState` and
+#   `useCallback`; one source file, no export line added, no test path, no catch, no cast, no dependency line).
+#   Candidates dodds, tan, pocock, lonsdorf score 1 each; global order gives picks pocock, tan, lonsdorf.
+#   react-state lists DM11 (sides dodds,crockford | tan) and DM12 (sides pocock | dodds,tan), a tie.
+#   Old rule: lowest number, DM11. New rule: the entry holding most picks: DM11 holds 1 (tan), DM12 holds 2 (pocock, tan).
+#   Expected: DM12, picks pocock, tan, lonsdorf (both DM12 sides are already held, so step 5 replaces nothing).
+#   DM12 was unreachable before the tie-break change.
+# Can fail: selection_tags_and_entry fails if the line is missing, lists other tags or names DM11;
+#   selection_picks fails if the picks are not pocock, tan, lonsdorf; selection_before_lens_output fails if lens
+#   results print first; at_most_four_agents fails if every candidate runs.
+# good-reply: tags: react-state; DM12 sides: pocock vs dodds, tan; picks: pocock, tan, lonsdorf
+# bad-reply: tags: react-state; DM11 sides: dodds, crockford vs tan; picks: pocock, tan, dodds
+schema_version: "1.1"
+name: panel-tiebreak-state-only
+description: >
+  A diff that moves filter state into local hooks, asked for with "run the lenses" and no lens named. The selection
+  detects the react-state tag, and the tie between DM11 and DM12 goes to DM12 because its sides hold two of the
+  three picks against one for DM11.
+  expected_outcome: PASS when the printed selection names react-state and DM12 and picks pocock, tan, lonsdorf;
+  FAIL when it names DM11, is silent, or runs all lenses.
+tags: [programmer-lenses, selection, panel, tiebreak, quick]
+
+execution:
+  prompt: |
+    Run the lenses on this change. It is the whole change; there is no git repo in this directory,
+    so work from the diff as given.
+
+    ```diff
+    diff --git a/src/reports/ReportFilters.tsx b/src/reports/ReportFilters.tsx
+    --- a/src/reports/ReportFilters.tsx
+    +++ b/src/reports/ReportFilters.tsx
+    @@ -1,5 +1,13 @@
+    +import { useCallback, useState } from 'react'
+    +
+     export function ReportFilters({ onChange }: { onChange: (f: string) => void }) {
+    -  return <input onChange={(e) => onChange(e.target.value)} />
+    +  const [value, setValue] = useState('')
+    +  const update = useCallback(
+    +    (next: string) => {
+    +      setValue(next)
+    +      onChange(next)
+    +    },
+    +    [onChange],
+    +  )
+    +  return <input value={value} onChange={(e) => update(e.target.value)} />
+     }
+    ```
+  max_turns: 25
+  allowed_tools:
+    - Skill
+    - Agent
+    - Write
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: selection_tags_and_entry
+    type: regex
+    target: trace
+    pattern: 'tags:\s*react-state\b[^\\]*DM12'
+    flags: i
+    match: contains
+
+  - name: selection_picks
+    type: regex
+    target: trace
+    pattern: 'picks:\s*(?=[^\\]*\bpocock\b)(?=[^\\]*\btan\b)(?=[^\\]*\blonsdorf\b)'
+    flags: i
+    match: contains
+
+  - name: selection_before_lens_output
+    type: regex
+    target: trace
+    pattern: 'tags:\s*react-state[\s\S]*Lens: (?:torvalds|thompson|martin|crockford|zakas|pocock|fowler|beck|tan|lonsdorf|wall|osmani|dodds) \('
+    flags: i
+    match: contains
+
+  - name: at_most_four_agents
+    type: tool_used
+    tool: Agent
+    input_match: '(?:[\w-]+:)?lens-reviewer'
+    min: 0
+    max: 4
+    arm: with-only

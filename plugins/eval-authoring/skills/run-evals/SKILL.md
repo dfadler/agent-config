@@ -23,9 +23,10 @@ A run is paid: cases x runs x arms agent runs, plus three judge calls per `llm` 
 list-price estimates of those model calls, not a bill.
 
 **Who may start a run.** Only the user's go-ahead. A user who asked for a run in this
-conversation ("run the evals now") has given it; do not ask again. Otherwise ask in chat,
-stating the tier and cost ceiling, and wait. If they decline or do not answer, step 4
-hands the command over instead.
+conversation ("run the evals now") has given it; do not ask again. Otherwise ask in chat
+for approval of the paid run, stating the tier and cost ceiling, and wait. The ask is a
+yes-or-no question, never a command for the user to run. On a yes, run it from this
+session (step 4). If they decline, stop; give the command only when they ask for it.
 
 One standing go-ahead exists: `EVAL_AUTO_APPROVE_MAX_USD`, set by the user. Run without
 asking only when all three hold:
@@ -47,8 +48,7 @@ asking only when all three hold:
 
 If any one fails, ask as above; a larger ceiling needs a new approval decision. The cap
 counts only when it was already in the session environment: leave it as the user set it, and
-set no variable or flag yourself to approve a run. A session with no login and no credential
-(`claude auth status` fails, no token variable set) hands off either way.
+set no variable or flag yourself to approve a run.
 
 The wrapper is `${CLAUDE_SKILL_DIR}/../../scripts/ts/run-evals/run-evals.ts`, run with
 a current `node` (see `.nvmrc`). It owns tiers, grants, preflight checks and exit codes; call
@@ -71,6 +71,9 @@ it, do not rebuild any of that.
 2. **Lint first** (free, no model calls):
    `node ${CLAUDE_SKILL_DIR}/../../scripts/ts/lint/cli.ts <plugin-path>`.
    Do not run a paid eval while the lint reports errors; show the findings instead.
+   For a new or rewritten case, ask whether `case-reviewer` ran on it (author-cases, step
+   "Review and hand off"); if not, run it first. A paid run of an unreviewed case can score
+   0.00 in both arms because its prompt never fires the skill.
 3. **Show the plan:** run the wrapper with `--dry-run` and the chosen tier. Tell the
    user the tier's run count and cost ceiling, and the grants it will pass. Grants
    come from `<eval-dir>/grants.yaml` ([format](../../docs/grants-format.md)); each
@@ -81,19 +84,46 @@ it, do not rebuild any of that.
    `--keep-temp` keeps run traces and writes `replies/` next to the result: each run's
    final reply and tool calls, redacted, at
    `<eval-dir>/results/run-<time>/replies/<NN>-<case>/<case>/<arm>-<run>.md`.
-4. **Run or hand off.** Run it from this session if the user asked for a run in this
+4. **Ask, then run.** Run it from this session if the user asked for a run in this
    conversation, or the plan is pre-approved (see "Who may start a run"). If neither holds
    (you reached this skill while doing something else), ask
-   in chat for a go-ahead, naming the tier and cost ceiling, and wait. If they decline or
-   do not answer, give the exact non-dry-run command to run in their own shell and stop.
+   in chat "Approve this paid run?", naming the tier and cost ceiling, and wait. On a yes,
+   run it from this session. If they decline, stop; give the non-dry-run command only when
+   they ask for it.
 
-   Before starting, check login with `claude auth status`; child runs fail with
-   `Not logged in` otherwise. Hand the command to the user only if that check fails
-   and the session has no credential. In the desktop app (host-managed auth:
-   `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1`) `auth status` reports logged out; if
-   `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY` is set, the wrapper strips the
-   host-managed variables from the eval child itself, so go ahead and run.
-   Do not assume a session cannot authenticate: check. Make progress visible: start it
+   A `claude auth status` that shows `loggedIn: false` does not stop the run: start it and
+   judge by the children's output. In the desktop app (host-managed auth:
+   `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1`), if `ANTHROPIC_AUTH_TOKEN` or
+   `ANTHROPIC_API_KEY` is set, the wrapper strips the host-managed variables from the eval
+   child itself. A rerun after any case spent money counts against the approved ceiling,
+   whichever rung it uses: pass `--max-cost-usd` as the approved ceiling minus the total cost
+   that all earlier runs in this session printed (each wrapper process starts its own spend
+   counter at zero, so you carry the total), or report the spend and ask before going over
+   it. With a $5 ceiling and $1.20 then $0.50 spent, the next ceiling is $3.30. When a child
+   prints `Not logged in`, climb this ladder and stop at the first rung that works:
+   - When `command -v claude-eval` finds an executable (a user-made wrapper that supplies
+     gateway credentials and clears the host's `CLAUDE_CODE_*` variables), rerun the same
+     command with `claude-eval` as its first word. A user with a standard sign-in has no
+     such file and never reaches this rung; do not prefix a run that did not print
+     `Not logged in`.
+   - Rerun with the variables named in `EVAL_CHILD_ENV_UNSET` unset, one `-u <NAME>` per
+     name on an `env` prefix, written out in full. The user sets it under "env" in
+     `~/.claude/settings.json` as space-separated names (an empty or missing value skips this
+     rung), for environments whose host or gateway tells the CLI it supplies the credential.
+     Read it with
+     `node -p 'JSON.parse(require("fs").readFileSync(require("os").homedir()+"/.claude/settings.json","utf8")).env?.EVAL_CHILD_ENV_UNSET'`,
+     skip any name that does not match `[A-Za-z_][A-Za-z0-9_]*`, and leave the value as the
+     user wrote it. Claude Code writes each `env` entry of a settings file into the process
+     environment, replacing the shell's value in most sessions
+     ([precedence](https://code.claude.com/docs/en/env-vars.md#precedence)), so a name that is
+     also set under `env` may come back at launch: when the rerun still prints
+     `Not logged in`, go to the next rung.
+   - Run the same wrapper command in the user's Terminal panel (`run_in_terminal`), which
+     starts their own login shell.
+   - Hand the command to the user, quoting the `Not logged in` log line, only after both
+     rungs fail.
+
+   Make progress visible: start it
    in the background (`run_in_background`) with its output going to a file, never piped
    through `tail`, `head` or `grep`, which hide everything until the command exits. Tell
    the user the output path (or the terminal tab) as soon as it starts, then read that

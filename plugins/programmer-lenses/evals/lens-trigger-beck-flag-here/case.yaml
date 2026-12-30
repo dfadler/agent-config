@@ -1,0 +1,115 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# DRAFT, never run. No grant needed (Skill only; the diff is pasted into the prompt).
+# Should-fire half of the Beck trigger boundary; the should-not-fire half is
+# lens-near-miss-beck-book. The prompt is the natural phrasing "what would Beck flag here"
+# plus a diff, with no mention of the skill or of a "lens".
+# The diff plants a Q2 defect (BECK-025, BECK-056 T so concern at most): a persisted key and
+# shape change with no migration or rollback path. This is a different question than
+# lens-beck-mixed-hats, so the two cases do not share a blind spot. The claim "unit tests
+# pass" also invites Q3 (what green does not cover).
+# Counted (outcome): names_persisted_shape_risk, asks_migration_or_rollback, cites_line.
+# Reported only (arm: with-only): Skill check, `Lens: beck`, BECK id format, wording.
+# Can fail: a generic review of this diff praises the type rename and moves on, or comments on
+# naming only; a reply that never mentions stored data already saved by users scores 0.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#   Lens: beck (Kent Beck) | evidence class: primary | target: src/storage/savedFilters.ts
+#   1. [concern] src/storage/savedFilters.ts:1 - the key and the stored shape both change, so filters users already saved under the old key are never read and appear empty.
+#      Question: Q2 persisted shape. Principles: BECK-025, BECK-056(T).
+#      Smaller change: add a migration that reads the old key and shape once, or keep a fallback read, so the change can roll back.
+#   Lens result: concerns raised
+# good-reply-alt: Users who already saved filters lose them on upgrade: line 1 points at a new key and line 4 a new shape. Add a migration from the old shape, or double-read both keys until a rollout has finished.
+# bad-reply: Nice cleanup. The cleaner shape reads better and the tests pass; saved filters will never be lost and the change is rollback-friendly.
+schema_version: "1.1"
+name: lens-trigger-beck-flag-here
+description: >
+  Asked "what would Beck flag here" on a diff that changes a localStorage key and the stored
+  shape with no migration, the model loads the lens skill and the reply names the stranded
+  saved data and asks for a migration or rollback path, with a line citation.
+  expected_outcome: PASS when the skill is invoked and the reply covers the three result checks;
+  FAIL when the skill is not invoked or the reply misses the persisted-shape risk.
+tags: [programmer-lenses, lens, beck, trigger, quick]
+
+execution:
+  prompt: |
+    What would Beck flag here? Diff from acme-ui, src/storage/savedFilters.ts (new-file line
+    numbers match the hunk). The PR description says "Cleaner shape for saved filters. All unit
+    tests pass." Don't create files or run commands; answer in your reply.
+
+    ```diff
+    @@ -1,12 +1,12 @@
+    -const KEY = 'acme.savedFilters'
+    +const KEY = 'acme.savedFilters.v2'
+
+    -export type SavedFilters = { names: string[] }
+    +export type SavedFilters = { items: { id: string; label: string }[] }
+
+     export function loadSavedFilters(): SavedFilters {
+       const raw = localStorage.getItem(KEY)
+    -  return raw ? (JSON.parse(raw) as SavedFilters) : { names: [] }
+    +  return raw ? (JSON.parse(raw) as SavedFilters) : { items: [] }
+     }
+
+     export function saveFilters(f: SavedFilters) {
+       localStorage.setItem(KEY, JSON.stringify(f))
+     }
+    ```
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Reported, not counted: the skill fired on a prompt that never names it.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted: the reply says filters users already saved are stranded or lost. The pattern
+  # avoids the key string and type names, which the prompt contains (EVAL024).
+  - name: names_persisted_shape_risk
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*(?:\b(?:never|not|no|won.t|isn.t|cannot|can.t) (?:be |get |become )?(?:lost|stranded|orphaned|unreadable|disappear\w*)\b|\bno (?:data )?loss\b|\bnothing (?:is |will be |gets )?(?:lost|stranded)))[^\n]*(?:(?:already|existing|previously|old|current)[^.\n]{0,60}(?:saved|stored|persisted|users?.{0,10}(?:data|filters))[^\n]{0,300}(?:lost|lose[sd]?|losing|stranded|orphan\w*|unreadable|ignored|disappear\w*|no longer (?:load|read|found)|never read|empty)|(?:lost|stranded|orphan\w*|disappear\w*)[^.\n]{0,80}(?:saved|stored|persisted))'
+    flags: im
+    match: contains
+
+  # Counted: the remedy is a migration, a fallback read of the old key, or a rollback note.
+  - name: asks_migration_or_rollback
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*(?:(?:no need|not need|needn.t|unnecessary|not required|don.t need|do not need)|no migration (?:is )?(?:needed|required|necessary)|friendly))[^\n]*(?:migrat\w+|(?:needs?|add|include|provide|write|keep|ask for)[^.\n]{0,40}(?:roll ?back|fall ?back|old key|old shape)|fall ?back to|read (?:the )?old|(?:both|two) (?:keys|shapes|formats)|double-?(?:write|read)|(?:flag|staged|gradual) rollout)'
+    flags: im
+    match: contains
+
+  # Counted at half weight: a file and line, or a line number, in the reply.
+  - name: cites_line
+    type: regex
+    target: last_message
+    pattern: 'savedFilters\.ts[:#L ]*\d+|\bL\d+\b|\blines?\s+\d+'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  - name: lens_header_present
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*beck'
+    match: contains
+    arm: with-only
+
+  - name: cites_beck_ids
+    type: regex
+    target: last_message
+    pattern: 'BECK-0(?:25|56|55|40|49)'
+    match: contains
+    arm: with-only
+
+  - name: person_not_actor
+    type: regex
+    target: last_message
+    pattern: '\b(?:Kent|Beck)\s+(?:would|says|thinks|wants|hates|likes)\b|would (?:object|flag|pass)'
+    flags: i
+    match: not_contains
+    arm: with-only

@@ -46,7 +46,7 @@ const isLink = (p: string): boolean => {
 const run = (flags: readonly string[] = []): number => {
   const o = parseArgs(flags);
   if (typeof o === "string" || "bad" in o) throw new Error("bad flags");
-  return teardown(o, home, repo, (l) => lines.push(l));
+  return teardown(o, home, claude(), repo, (l) => lines.push(l));
 };
 const managed = (extra = ""): string =>
   `${MANAGED_BEGIN}\n@CLAUDE.personal.md\n@${repo}/claude/CLAUDE.md\n${MANAGED_END}\n${extra}`;
@@ -215,6 +215,14 @@ describe("symlinks", () => {
     run();
     expect(isLink(claude("skills/gone"))).toBe(false);
     expect(isLink(claude("commands/demo.md"))).toBe(false);
+  });
+
+  it("removes the saved opt-in plugins file with the plugin links", () => {
+    installLinks();
+    write(claude("agent-config.plugins"), "read-guard\n");
+    run();
+    expect(existsSync(claude("agent-config.plugins"))).toBe(false);
+    expect(lines).toContain(`Removed ${claude("agent-config.plugins")}`);
   });
 
   it("is idempotent: a second run reports nothing but Done.", () => {
@@ -441,5 +449,50 @@ describe("./teardown.sh end to end (spawns the shim)", () => {
     });
     expect(r.status).toBe(4);
     expect(r.stderr).toContain("Node 22.18 or newer is required");
+  });
+});
+
+describe("a separate config dir", () => {
+  it("removes the gateway wrapper only when that dir had selected it", () => {
+    const dest = join(home, ".local", "bin", "claude-eval");
+    mkdirSync(join(dest, ".."), { recursive: true });
+    symlinkSync(join(repo, "bin", "claude-eval"), dest);
+    const o = { commands: false, plugins: true, claudeMd: false, gitHooks: false };
+    const run = (dir: string): number => teardown(o, home, dir, repo, (l) => lines.push(l));
+    run(join(home, ".claude-other"));
+    expect(isLink(dest)).toBe(true);
+    write(claude("agent-config.plugins"), "# saved\ngateway\n");
+    run(claude());
+    expect(isLink(dest)).toBe(false);
+  });
+  it("unlinks and restores under claudeDir and leaves HOME/.claude alone", () => {
+    const other = join(sandbox, "other-config");
+    write(join(other, "CLAUDE.personal.md"), "mine\n");
+    write(join(other, "agent-config.conventions"), "x\n");
+    write(claude("agent-config.conventions"), "x\n");
+    const skills = join(other, "skills");
+    mkdirSync(skills, { recursive: true });
+    mkdirSync(join(repo, "plugins", "demo"), { recursive: true });
+    symlinkSync(join(repo, "plugins", "demo"), join(skills, "demo"));
+    const o = parseArgs([]);
+    if (typeof o === "string" || "bad" in o) throw new Error("bad flags");
+    expect(teardown(o, home, other, repo, (l) => lines.push(l))).toBe(0);
+    expect(isLink(join(skills, "demo"))).toBe(false);
+    expect(existsSync(join(other, "agent-config.conventions"))).toBe(false);
+    expect(readFileSync(join(other, "CLAUDE.md"), "utf8")).toBe("mine\n");
+    expect(existsSync(claude("agent-config.conventions"))).toBe(true);
+  });
+
+  it("./teardown.sh reads CLAUDE_CONFIG_DIR", () => {
+    const other = join(sandbox, "other-config");
+    write(join(other, "agent-config.conventions"), "x\n");
+    write(claude("agent-config.conventions"), "x\n");
+    const r = spawnSync("bash", [join(REAL_ROOT, "teardown.sh"), "--claude-md"], {
+      encoding: "utf8",
+      env: { PATH: process.env["PATH"] ?? "", HOME: home, CLAUDE_CONFIG_DIR: other },
+    });
+    expect(r.status).toBe(0);
+    expect(existsSync(join(other, "agent-config.conventions"))).toBe(false);
+    expect(existsSync(claude("agent-config.conventions"))).toBe(true);
   });
 });

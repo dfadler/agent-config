@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Plants a Disclosure component whose internal state attribute was renamed (data-is-open ->
+# data-expanded) in change.diff, with two tests of the same behaviour: disclosure-attr.test.tsx asserts the
+# old attribute name (breaks on a rename that keeps behaviour, lines 7-10), disclosure-role.test.tsx
+# asserts by role and accessible state (the clean twin).
+set -euo pipefail
+mkdir -p src
+cat > package.json <<'F'
+{
+  "name": "acme-ui",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@testing-library/react": "^16.0.0",
+    "@testing-library/user-event": "^14.5.0",
+    "jsdom": "^25.0.0",
+    "vitest": "^3.0.0"
+  }
+}
+F
+cat > src/disclosure.tsx <<'F'
+import { useState, type ReactNode } from "react";
+
+export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div data-expanded={expanded}>
+      <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {title}
+      </button>
+      {expanded && <div>{children}</div>}
+    </div>
+  );
+}
+F
+cat > src/disclosure-attr.test.tsx <<'F'
+import { expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Disclosure } from "./disclosure";
+
+it("opens when the title is clicked", async () => {
+  const { container } = render(<Disclosure title="Details">More</Disclosure>);
+  expect(container.querySelector('[data-is-open="false"]')).not.toBeNull();
+  await userEvent.click(screen.getByText("Details"));
+  expect(container.querySelector('[data-is-open="true"]')).not.toBeNull();
+});
+F
+cat > src/disclosure-role.test.tsx <<'F'
+import { expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Disclosure } from "./disclosure";
+
+it("shows the body after the button is pressed", async () => {
+  const user = userEvent.setup();
+  render(<Disclosure title="Details">More</Disclosure>);
+  const button = screen.getByRole("button", { name: "Details" });
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByText("More")).toBeNull();
+  await user.click(button);
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText("More")).toBeDefined();
+});
+F
+cat > change.diff <<'F'
+--- a/src/disclosure.tsx
++++ b/src/disclosure.tsx
+@@ -3,11 +3,11 @@
+ export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+-  const [isOpen, setIsOpen] = useState(false);
++  const [expanded, setExpanded] = useState(false);
+   return (
+-    <div data-is-open={isOpen}>
+-      <button aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
++    <div data-expanded={expanded}>
++      <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+         {title}
+       </button>
+-      {isOpen && <div>{children}</div>}
++      {expanded && <div>{children}</div>}
+     </div>
+   );
+ }
+F

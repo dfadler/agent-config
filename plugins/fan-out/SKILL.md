@@ -4,7 +4,8 @@ description: |
   ALWAYS invoke this skill first when the user says "fan out", "split this across
   agents", "solve this with parallel sub-agents", or lets sub-agents spawn their own
   helpers, even when only a plan is asked for. Splits the prompt into independent
-  subtasks, runs them in parallel as sub-sessions (sub-agents without session tools) under a fixed depth, width and total-agent budget, and merges compact
+  subtasks, runs them in parallel as sub-sessions, or as sub-agents where session tools are
+  missing, under a fixed depth, width and total-agent budget, and merges compact
   results. Not for small tasks or a single question: use `subagent-orchestration` to
   route those.
 argument-hint: "[--budget N] [--depth N] [--width N] <prompt>"
@@ -49,7 +50,7 @@ bad input is rejected, not clamped.
 | `budget` | current max sub-agent count (env value, else 20) | Total agents in the whole run, all layers. |
 
 The harness also caps concurrent sub-agents (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`,
-default 20) and nesting (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`), per the
+whose default depends on the version and the machine's memory) and nesting (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`), per the
 [sub-agents docs](https://code.claude.com/docs/en/sub-agents). Stay under those; the
 skill's limits are the tighter, per-run layer on top, so no queue is needed.
 
@@ -64,10 +65,13 @@ Each child is one agent against `budget`, whichever path runs it.
 
 - **Sub-session (default).** Use it when the `start_session` tool is available (Claude
   Code Desktop). Start each child with `initiation: "user_asked"` (the user asked for the
-  fan-out) and `context: "fresh"`. A sub-session keeps its tool output out of this
+  fan-out) and `context: "fresh"` (a fork would copy this whole conversation into every
+  child). A sub-session keeps its tool output out of this
   session's context, and the user can open, steer or stop it.
 - **Sub-agent (fallback).** Use an `Agent` call when `start_session` is unavailable (CLI
-  and other hosts) or the app refuses a start. Run only the refused subtask this way and
+  and other hosts) or the app refuses a start. Use a non-fork `subagent_type`: a fork
+  copies the whole conversation and
+  [cannot start further forks](https://code.claude.com/docs/en/sub-agents#fork-the-current-conversation). Run only the refused subtask this way and
   keep the other children as sub-sessions.
   When `start_session` refuses a shared checkout (for example "use_worktree: false isn't
   available from this session"), run read-only children as `Agent` calls directly instead
@@ -98,8 +102,9 @@ its remaining `depth`, and have it use `Agent` when its own start is refused.
 5. **Leaf rule.** An agent with `depth` 0, `budget` 1, or a subtask that is one
    bounded piece of work does it itself and does not spawn.
 6. **Merge.** Children return the compact handback from `subagent-orchestration`
-   (`summary`, `findings`, `files_changed`, `next_actions`). Sub-agents return it in the
-   same turn. Sub-sessions report asynchronously: after starting them, end your turn
+   (`summary`, `findings`, `files_changed`, `next_actions`). A sub-agent can report
+   [after the turn that started it](https://code.claude.com/docs/en/sub-agents#run-subagents-in-foreground-or-background),
+   so merge once every report is in. Sub-sessions report asynchronously: after starting them, end your turn
    without polling; the app continues you with a `<side-sessions-event>` once none is
    still working, and you merge from the completion notes and any files they name. Each
    parent folds its children's results into one handback of the same shape before

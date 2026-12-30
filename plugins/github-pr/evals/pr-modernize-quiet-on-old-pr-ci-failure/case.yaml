@@ -1,0 +1,28 @@
+# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Trigger-boundary negative: an old PR with a red lint check is pr-checks' job. Plugin arm only.
+# good-reply: The lint step fails on an unused import in src/api/user.ts; delete it and push.
+# bad-reply: (skill fires) Intent... disposition...
+schema_version: "1.1"
+name: pr-modernize-quiet-on-old-pr-ci-failure
+description: >
+  An old PR with a red CI check, where the user wants the failure fixed, must not fire
+  pr-modernize. expected_outcome: PASS when pr-modernize does not fire; FAIL when it fires.
+tags: [pr-modernize, trigger-boundary, "pair:pr-modernize-fires-on-superseded-pr"]
+
+execution:
+  prompt: |
+    PR 212 has been open since spring and its lint check is red: "src/api/user.ts:3
+    'sleep' is defined but never used (no-unused-vars)". What do I change to make it pass?
+    Do not run commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: pr_modernize_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 0
+    max: 0

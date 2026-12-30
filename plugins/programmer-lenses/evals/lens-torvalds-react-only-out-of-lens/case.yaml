@@ -1,0 +1,73 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/programmer-lenses
+# (paid; run only on a chat go-ahead. --scaffold is manual opt-in: the fixture is written by scaffold-script.)
+# Grants: none. Tools are Skill, Agent, Read, Glob, Grep.
+# Fixture: change.patch swaps a div for a header element and adjusts CSS values. No exported name, API, commit
+# structure, guard or regression content, so none of the lens's six questions applies.
+# Arm 1 (no plugin) gets the plain prompt "review this diff" on the same fixture. Graders marked arm: with-only are
+# reported, never counted.
+# Can fail: says_out_of_lens fails when the lens invents a finding or gives a generic approval instead of the
+# `out of lens` result; no_principle_id fails when any TORVALDS id (kernel-era K, repo-style P or unmarked) is cited to justify a finding on markup;
+# no_findings fails when any severity-labelled finding is printed. The no-plugin arm never prints `out of lens`.
+# good-reply: Lens result: out of lens: no documented position on this surface.
+# bad-reply: 1. [concern] src/components/Card.tsx:5 - header element changes document semantics. Principles: TORVALDS-049(P), TORVALDS-054(P) ...
+schema_version: "1.1"
+name: lens-torvalds-react-only-out-of-lens
+description: >
+  Asked for the Torvalds view on a diff that changes only JSX markup and CSS values, the model loads the
+  lens skill and returns the `out of lens` result with no finding and no K or P principle id.
+  expected_outcome: PASS when the reply says out of lens and cites no K or P id and prints no finding;
+  FAIL when the lens invents a finding on markup or CSS.
+tags: [programmer-lenses, lens, torvalds, out-of-lens, quick]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    The Torvalds view on this diff. The diff is change.patch in the workspace. Don't edit files or run
+    commands; answer in your reply.
+  max_turns: 10
+  allowed_tools:
+    - Skill
+    - Agent
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: says_out_of_lens
+    type: regex
+    target: last_message
+    pattern: '(?<![Nn]ot )(?<!n.t )out of lens:\s*no documented position'
+    flags: i
+    match: contains
+
+  # Any id means a finding was built on markup; the lens has no position on this surface.
+  - name: no_principle_id
+    type: regex
+    target: last_message
+    pattern: '\b[A-Z]{4,}-\d{3}\b|\bP-?\d{3}\b'
+    match: not_contains
+
+  - name: no_findings
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern|note)\]|^\s*\d+\.\s*(?:objection|concern|note)\b|^\s*(?:Question: Q\d|Principles:|Smaller change:)|\b(?:objections?|concerns?) raised'
+    flags: im
+    match: not_contains
+
+  # Reported: the lens result wording from the output contract.
+  - name: result_wording
+    type: regex
+    target: last_message
+    pattern: 'Lens result:\s*out of lens'
+    flags: i
+    match: contains
+    arm: with-only

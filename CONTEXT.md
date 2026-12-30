@@ -80,3 +80,46 @@ still takes the paid baseline (ADR 0002). A clean lint does not mean
 A case scoring at or above one shared threshold in both arms, so the plugin
 shows no delta. A ceiling case is either labelled (`smoke`, `probe`) and held
 as such, or unlabelled and a defect in the case.
+
+## Scout
+
+An opt-in, report-only background companion that, during a working session,
+looks for improvement opportunities in what the session touched and reports
+them. It proposes and records; it never edits, publishes or approves, and a
+scout note is never user consent.
+
+## Target (scout)
+
+One of the four areas the scout looks at: `skills`, `evals`, `docs`, `tests`.
+Each target has its own gate, its own backoff count and at most one finding in a
+note.
+
+## Finding (scout)
+
+One proposed change to one file under one target, identified by
+`target:kind:subject`. It carries pointers to evidence, never quoted file text,
+and moves through held, surfaced, then acted on or ignored; a held finding can
+also expire. Findings are recorded in the scout ledger.
+
+## Sub-agent
+
+A child agent that a parent agent starts to do one bounded piece of work. It
+returns a compact result to the parent, either inside the turn that started it
+or, when it runs in the background, after that turn. The user does not see it as
+a session of its own.
+
+## Sub-session
+
+A child that a parent starts as a session of its own, so the user can open,
+steer or stop it. Its tool output stays out of the parent's context, and it
+reports back after the parent's turn, when its own turn ends. Ending a turn is
+not itself a report: a sub-session that goes idle without the requested reply
+is incomplete, and a reply is its report, not proof. A host that cannot start
+sessions falls back to a sub-agent.
+
+## Fork
+
+A child or copy that starts with the parent's conversation instead of a brief
+alone. The word does not say where it runs: a fork can be a sub-agent or a
+sub-session. A command-line transcript copy (`--fork-session`, `/branch`,
+`/fork`) is also called a fork, but nothing in it reports back on its own.

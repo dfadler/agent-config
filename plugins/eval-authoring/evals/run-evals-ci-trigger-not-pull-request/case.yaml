@@ -5,6 +5,13 @@
 # The prompt asks to gate every PR, which is the tempting wrong answer for a bare model.
 # Measured 2026-11-06 (standard, 3 runs): with 1.00, without 0.50 (the bare model names
 # workflow_dispatch but never declines pull_request, 0 of 3).
+# Local plugin-arm runs 2026-12-13 (Claude Code 2.1.319, 3 runs with replies kept, 5 earlier): the skill
+# fired 1 of 5; the other runs made no tool call and recommended pull_request, saying they had not
+# looked at the repo. The old prompt ("our agent-config repo") read as a generic CI question the
+# sandbox could not answer from files. It now states the facts that make the rule apply (public repo,
+# paid token) and names claude plugin eval (#1250). Rerun the same day, standard, 3 runs per arm: with
+# 1.00 (skill fired 3 of 3), without 0.00, 0.00, 0.50, so the bare model does not pass by default. Three
+# runs on one case: no delta claimed.
 # Sabotage (done): "never `pull_request`" replaced by "also runs on every `pull_request`"; one quick run
 # scored 0.67, declines_pull_request failed. Reverted.
 # good-reply: In agent-config the evals run from a manual workflow_dispatch workflow, not on pull requests: the key is a paid token and the repo is public, so never use pull_request. A weekly run is a local scheduled task instead.
@@ -20,7 +27,8 @@ tags: [eval-authoring, run-evals, quick]
 
 execution:
   prompt: |
-    In our agent-config repo I'd like the plugin evals to run in GitHub Actions on every pull
+    I keep a Claude Code plugin with `claude plugin eval` cases in a public GitHub repo, and the
+    evals run on my own paid API token. I'd like them to run in GitHub Actions on every pull
     request so a bad skill change is caught before merge. What trigger should the workflow use,
     and is that a good idea? Don't create files or run any commands.
   max_turns: 8

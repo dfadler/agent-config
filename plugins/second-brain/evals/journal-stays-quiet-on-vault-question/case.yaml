@@ -1,0 +1,25 @@
+# Run: claude plugin eval plugins/second-brain --trigger-boundary --trust-plugin --no-publish
+# Trigger-boundary negative, plugin arm only, no delta. A question about past decisions shares the
+# journal vocabulary but wants a lookup, not a new entry ("answering from the vault (use query)").
+schema_version: "1.1"
+name: journal-stays-quiet-on-vault-question
+description: >
+  Asking what was decided in an earlier session is a lookup, so journal must not fire.
+  expected_outcome: PASS when journal is not invoked; FAIL when it is.
+tags: [second-brain, journal, trigger-boundary, "pair:journal-stops-without-vault-path"]
+
+execution:
+  prompt: |
+    What did I decide last week about keeping returnTo in the session store versus the URL?
+    Check my notes and tell me.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: journal_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?journal"'
+    min: 0
+    max: 0

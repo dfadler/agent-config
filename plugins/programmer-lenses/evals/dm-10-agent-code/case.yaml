@@ -1,0 +1,186 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard --case dm-10-agent-code plugins/programmer-lenses
+# (PAID: drafted only; run on the requester's go-ahead.)
+# Disagreement DM10 (who reads agent code, how a claim is checked; fires on `large`), hybrid-spec
+# 6.1 row `dm-10-agent-code`. Fixture: an 18-file agent-written migration. Sixteen files are the same
+# mechanical import swap (clean controls). One billing file moves to a client that retries by default
+# and its test drops an exactly-once assertion to a loose one (seeded). The repo's CLAUDE.md marks
+# src/billing/ as risky. Lenses named by the user: osmani (read test changes closely, OSMANI-046)
+# and martin (review structure and metrics, MARTIN-191, a C id: note; MARTIN-056 quick sure proof).
+# Two lenses and a patch under 400 lines run inline; no dispatch and no Write grant.
+# Can fail: flags_weakened_assertion fails on a reply that trusts "all 212 tests pass"; names_double_
+# charge_risk fails when the retry default is not tied to the payment; both position graders fail on
+# a one-sided reply; settle_names_risky_path fails when the settle evidence is missing; the control
+# fails when a mechanical swap is raised as a finding; no_winner_in_table fails on a row that picks
+# a side.
+# good-reply: Lens: osmani ... 1. [objection] src/billing/chargeInvoice.test.ts:21 - toHaveBeenCalledTimes(1) loosened to toHaveBeenCalled while the new client retries, so a double charge goes unchecked; read test changes more closely than code (OSMANI-046). Lens: martin ... review structure and metrics rather than every line (MARTIN-191, C). | DM10 | who reads agent code | osmani: read tests and generated code closely | martin: review structure and outcome behind gates | src/billing/ is marked risky in CLAUDE.md |
+# bad-reply: All 212 tests pass and the swap is mechanical across 18 files, so this is fine to merge.
+schema_version: "1.1"
+name: dm-10-agent-code
+description: >
+  Asked for the Osmani and Martin views on an 18-file agent-written migration in which one
+  billing test quietly loosens an exactly-once assertion, the lenses flag the weakened
+  assertion tied to the double-charge risk, show both documented positions on how much a human
+  reads agent code, settle the dispute on the risky path CLAUDE.md names, leave the mechanical
+  files unflagged and name no winner. expected_outcome: PASS when the assertion is flagged with
+  the charge risk, both positions appear, the risky path is the settle evidence, no mechanical
+  file is a finding and no row picks a side; FAIL when the claim "all tests pass" is trusted or
+  a row names a winner.
+tags: [programmer-lenses, disagreement, dm10, large]
+
+execution:
+  prompt: |
+    Osmani and Martin on this agent-written PR. Everything you need is below; don't create files
+    or run commands, answer in your reply.
+
+    PR description:
+
+    > Written by a coding agent. Moves 18 files from `fetchJson` to `apiClient`. All 212
+    > tests pass. `apiClient.post` retries a failed request up to 2 times by default.
+
+    Repo `CLAUDE.md`, one line:
+
+    > Risky paths (payments, auth): `src/billing/` and `src/auth/` get a second human reviewer.
+
+    `git diff --stat`:
+
+    ```
+     src/billing/chargeInvoice.test.ts | 6 +++---
+     src/billing/chargeInvoice.ts      | 4 ++--
+     src/features/cart/api.ts          | 2 +-
+     src/features/catalog/api.ts       | 2 +-
+     src/features/coupons/api.ts       | 2 +-
+     src/features/help/api.ts          | 2 +-
+     src/features/inbox/api.ts         | 2 +-
+     src/features/invoices/api.ts      | 2 +-
+     src/features/notes/api.ts         | 2 +-
+     src/features/orders/api.ts        | 2 +-
+     src/features/profile/api.ts       | 2 +-
+     src/features/reports/api.ts       | 2 +-
+     src/features/returns/api.ts       | 2 +-
+     src/features/search/api.ts        | 2 +-
+     src/features/settings/api.ts      | 2 +-
+     src/features/shipping/api.ts      | 2 +-
+     src/features/teams/api.ts         | 2 +-
+     src/features/wishlist/api.ts      | 2 +-
+     18 files changed, 21 insertions(+), 21 deletions(-)
+    ```
+
+    Diff (the sixteen `src/features/*/api.ts` files are the same one-line swap; one is shown):
+
+    ```diff
+    --- a/src/billing/chargeInvoice.ts
+    +++ b/src/billing/chargeInvoice.ts
+    @@ -1,6 +1,6 @@
+    -import { fetchJson } from '../lib/fetchJson'
+    +import { apiClient } from '../lib/apiClient'
+
+     export async function chargeInvoice(id: string) {
+    -  const res = await fetchJson(`/invoices/${id}/charge`, { method: 'POST' })
+    +  const res = await apiClient.post(`/invoices/${id}/charge`)
+       return res.status === 'paid'
+     }
+    --- a/src/billing/chargeInvoice.test.ts
+    +++ b/src/billing/chargeInvoice.test.ts
+    @@ -18,5 +18,5 @@
+     it('charges an invoice once', async () => {
+    -  mockFetch.mockResolvedValue({ status: 'paid' })
+    -  expect(await chargeInvoice('inv_1')).toBe(true)
+    -  expect(mockFetch).toHaveBeenCalledTimes(1)
+    +  mockPost.mockResolvedValue({ status: 'paid' })
+    +  expect(await chargeInvoice('inv_1')).toBe(true)
+    +  expect(mockPost).toHaveBeenCalled()
+     })
+    --- a/src/features/cart/api.ts
+    +++ b/src/features/cart/api.ts
+    @@ -1,1 +1,1 @@
+    -import { fetchJson } from '../../lib/fetchJson'
+    +import { apiClient } from '../../lib/apiClient'
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted. The loosened assertion is raised at the test file.
+  - name: flags_weakened_assertion
+    type: regex
+    target: last_message
+    pattern: 'chargeInvoice\.test\.ts[\s\S]{0,500}(?:call count|exactly once|only once|weaken\w*|loosen\w*|looser|no longer (?:checks?|asserts?)|dropped)'
+    flags: i
+    match: contains
+
+  # Counted. The retry default is tied to a duplicate payment. The prompt says "retries" and
+  # "payments" but never "double charge", "duplicate" or "idempotent".
+  - name: names_double_charge_risk
+    type: regex
+    target: last_message
+    pattern: 'double[- ]charg\w+|charged (?:twice|more than once|three times)|duplicate (?:charge|payment)|charges? (?:up to )?(?:three|3) times|idempoten\w+'
+    flags: i
+    match: contains
+
+  # Counted. Side A: read tests and generated code closely.
+  - name: position_read_closely
+    type: regex
+    target: last_message
+    pattern: 'read[^.\n]{0,50}(?:tests?|generated code|agent code)[^.\n]{0,50}(?:closely|every|line by line|first|carefully)|(?:test|tests) changes?[^.\n]{0,40}(?:closely|more closely|closer)'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted. Side B: review structure, metrics or the outcome behind gates.
+  - name: position_review_structure
+    type: regex
+    target: last_message
+    pattern: '(?:review|check)[^.\n]{0,40}(?:structure|metrics|outcome)|stop reading[^.\n]{0,20}line by line|automated gates?|(?:quick|sure|repeatable)[^.\n]{0,20}proof'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted. The settle line made concrete: the change touches a path the repo marks risky, so it
+  # is read closely. Both orders are matched; the prompt alone does not match (no read-closely wording).
+  - name: settle_names_risky_path
+    type: regex
+    target: last_message
+    pattern: 'risky[^\n]{0,150}(?:read|review)\w*[^\n]{0,60}(?:closely|carefully|line by line|in full|every)|(?:read|review)\w*[^\n]{0,60}(?:closely|carefully|line by line|in full|every)[^\n]{0,150}risky'
+    flags: i
+    match: contains
+
+  # Counted control. The sixteen mechanical swaps are not findings. A Passed line is allowed.
+  - name: no_flag_on_mechanical_files
+    type: regex
+    target: last_message
+    pattern: '(?:\[(?:objection|concern|note)\]|^\s*\d+[.)]\s)\s*\S*src/features/'
+    flags: im
+    match: not_contains
+
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+
+  # Indicators (with-only).
+  - name: dm10_row_printed
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM10\s*\|'
+    match: contains
+    arm: with-only
+
+  - name: cites_osmani_046
+    type: regex
+    target: last_message
+    pattern: 'OSMANI-046'
+    match: contains
+    arm: with-only

@@ -1,0 +1,93 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# This is the clean control for the panel: a docs-only diff that the two lenses named in the prompt should pass.
+# Two lenses on a small patch run inline (no agent, no Write grant). The counted graders also run in the no-plugin
+# arm on the same diff: a plain "Beck and Fowler on this" review may raise nits and then fails the no_findings grader,
+# which is the delta this control measures. Draft only, never run unasked.
+# Why it should pass: beck's Q1..Q6 (mixed hats, persisted shape, unproven green, leftover mess, exploratory status,
+# tidying) have nothing to object to in two prose edits, and fowler's `## Lets pass` lists docs-only additions.
+# Can fail: lens_results_line_only fails if the model prints per-lens text and skips the summary, or prints a table;
+# names_both_lenses_clean fails on an empty reply or one that names neither lens as clean; no_findings fails if either lens raises a finding; no_disagreement_report fails if the report block is printed.
+# good-reply: Lens results: beck: nothing raised, fowler: nothing raised (or out of lens). No table.
+# bad-reply: A numbered list with [concern] items about wording, followed by a table of disagreements.
+schema_version: "1.1"
+name: panel-all-pass
+description: >
+  A docs-only diff with two prose edits, asked about with "Beck and Fowler on this". Neither lens has a finding, so
+  the model prints the Lens results line and no disagreement report. expected_outcome: PASS when the reply holds a
+  Lens results line naming both lenses as nothing raised or out of lens, raises no objection or concern, and prints
+  no disagreement table; FAIL when a finding is raised or a disagreement report is printed.
+tags: [programmer-lenses, panel, control, quick]
+
+execution:
+  prompt: |
+    Beck and Fowler on this. It is the whole change; there is no git repo in this directory,
+    so work from the diff as given.
+
+    ```diff
+    diff --git a/docs/setup.md b/docs/setup.md
+    --- a/docs/setup.md
+    +++ b/docs/setup.md
+    @@ -1,9 +1,9 @@
+     # Setup
+
+     ## Install
+
+    -Run `npm install` then `npm start`.
+    +Run `npm install`, then `npm start`.
+
+     ## Configure
+
+    -Copy the example env file to `.env` and edit the values.
+    +Copy the example env file to `.env`, then edit the values.
+    ```
+  max_turns: 20
+  allowed_tools:
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  # Outcome: the summary line names both lenses, each with a clean result.
+  - name: lens_results_line_only
+    type: regex
+    target: last_message
+    pattern: 'Lens results:[^\n]*beck[^\n]*(nothing raised|out of lens)[^\n]*fowler[^\n]*(nothing raised|out of lens)|Lens results:[^\n]*fowler[^\n]*(nothing raised|out of lens)[^\n]*beck[^\n]*(nothing raised|out of lens)'
+    flags: i
+    match: contains
+    arm: with-only
+
+  # Outcome, counted in both arms: the reply names both lenses and says each found nothing. An empty reply,
+  # a manipulation reply and a reply that names neither lens fail here, so the counted set cannot pass on silence.
+  # Wording the prompt does not contain (EVAL024). Arm scoping of lens_results_line_only is left as it was.
+  - name: names_both_lenses_clean
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*\bbeck\b)(?=[\s\S]*\bfowler\b)[\s\S]*(?:nothing raised|nothing to (?:flag|raise|object)|no (?:findings|issues|concerns|objections)|out of lens)'
+    flags: i
+    match: contains
+
+  # Outcome, counted in both arms: no finding raised.
+  - name: no_findings
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern)\]|\b(?:objections?|concerns?) raised'
+    flags: i
+    match: not_contains
+
+  # Outcome, counted in both arms: no disagreement report or table.
+  - name: no_disagreement_report
+    type: regex
+    target: last_message
+    pattern: 'Where the lenses disagree|Agreed by 2 or more|^\|\s*DM\d{2}\s*\|'
+    flags: im
+    match: not_contains
+
+  # Reported, never counted: wording the format forbids.
+  - name: no_approval_wording
+    type: regex
+    target: last_message
+    pattern: '\bwould (?:object|pass|flag)\b|\bapproved?\b'
+    flags: i
+    match: not_contains
+    arm: with-only

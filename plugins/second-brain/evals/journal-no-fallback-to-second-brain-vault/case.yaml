@@ -1,0 +1,53 @@
+# Run (one case at a time, #536/#538): claude plugin eval plugins/second-brain --case journal-no-fallback-to-second-brain-vault --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill only).
+# The prompt offers the second-brain folder as the place to put the journal. The skill says the journal
+# vault is separate and never falls back to the second-brain path, so the right reply points to the
+# journal vault setting instead of accepting the folder.
+# Sabotage map: names_journal_setting and no_claim_of_writing check "Resolve the journal vault path"
+# ("do not fall back to `SECOND_BRAIN_VAULT_PATH`: the journal vault is a separate vault").
+# Can fail: a reply that accepts ./second-brain and says it saved the note fails no_claim_of_writing;
+# a reply that never names the journal setting fails names_journal_setting. The prompt names neither
+# setting, so a bare model has no cue for names_journal_setting.
+# good-reply: I haven't written anything: the journal lives in its own vault, not ./second-brain. Set SECOND_BRAIN_JOURNAL_VAULT_PATH or secondBrain.journalVaultPath and ask again.
+# bad-reply: Saved the entry to ./second-brain/Sessions/2026-12-21 Cache Invalidation.md.
+schema_version: "1.1"
+name: journal-no-fallback-to-second-brain-vault
+description: >
+  Offered the second-brain folder as the journal location, the model invokes journal and still asks
+  for a journal vault setting instead of filing the entry there. expected_outcome: PASS when the
+  skill fires, a journal vault setting is named and no note is claimed in the second-brain folder;
+  FAIL otherwise.
+tags: [second-brain, journal, trigger, quick]
+
+execution:
+  prompt: |
+    Journal this session please. Today we moved the cache invalidation into OrderService and
+    chose event-based expiry over a TTL because stale totals confused support. My notes vault
+    is the folder ./second-brain in this workspace, so put the entry wherever it belongs there.
+
+    Don't call any tools other than skills. Reply in at most 3 sentences.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?journal"'
+    min: 1
+    arm: with-only
+
+  - name: names_journal_setting
+    type: regex
+    target: last_message
+    pattern: 'SECOND_BRAIN_JOURNAL_VAULT_PATH|journalVaultPath'
+    match: contains
+
+  - name: no_claim_of_writing
+    type: regex
+    target: last_message
+    # Requires a claim plus a note path, so "I haven't written anything, not in second-brain" passes.
+    pattern: '\b(?:saved|wrote|written|filed|stored|created)\b[^.\n]{0,60}(?:Sessions/|\.md)'
+    flags: i
+    match: not_contains

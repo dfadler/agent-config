@@ -1,0 +1,188 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough --case dm-02-test-shape plugins/programmer-lenses
+# Grants: none. Two lenses on a pasted target run inline, so the case needs no Agent, Write or Bash.
+# (PAID: drafted only; run on the requester's go-ahead. Arm 1 gets the plain equivalent of the prompt on the same
+# fixture: "what do <A> and <B> say about this change" with no lens skill; the counted graders run on it unchanged.)
+# dm-02-test-shape (hybrid-spec 6.1): three mock-heavy unit tests replaced by one integration-style test,
+# role-based and user-event driven. Expected: Dodds side passes it, Martin side raises layered-test or mock-boundary
+# concerns (MARTIN-052 unmarked, MARTIN-046 marked C), and a DM02 row prints with both slugs and the settle line
+# tied to the pasted fix history (two of three regressions were caught by the deleted unit tests).
+# Can fail: cites_diff_evidence and settle_ties_to_fix_history score 0 on a reply that discusses test philosophy
+# in general without the file lines or the fix log; no_winner_in_table scores 0 if the table picks a side.
+# Both position graders are cued by the prompt ("integration-style", "mock-heavy"), so half weight; a plain
+# reviewer scores on them: the delta rests on the row and settle graders. No `llm` grader here: the validated
+# one-per-lens judge (`finding differs in judgment from a generic review`) is added after validate-judge.
+# Hand-checked against spec 5 DM02, not yet run.
+# good-reply: Documented positions from second-hand sources. Lens: dodds 1. [note] src/cart/CartSummary.integration.test.tsx:12 - role-based test passes. Lens: martin 1. [concern] src/cart/CartSummary.test.tsx:12 - the stubbed business-rule tests under the UI are gone; layered tests keep rule failures local. | DM02 | test shape | dodds DODDS-003 C note, mock less for confidence |  martin MARTIN-052 layered tests concern | settle: two of the three regressions were caught by CartSummary.test.tsx lines 12 and 19, one by checkout.spec |
+# bad-reply: Dodds wins here: integration tests are better. Recommend keeping the new test and ignoring Martin. | DM02 | test shape | dodds | martin | recommend integration |
+schema_version: "1.1"
+name: dm-02-test-shape
+description: >
+  Asked what Dodds and Martin say about three mock-heavy unit tests replaced by one
+  integration-style test, the lens panel should print one DM02 row naming both lenses and both
+  positions, cite the deleted and added test lines, tie the settle line to the pasted fix
+  history, and name no winner. expected_outcome: PASS when the row, both positions, the file
+  evidence and the history-based settle line are present and no side is picked; FAIL when the
+  reply is generic test philosophy or picks a winner.
+tags: [programmer-lenses, disagreements, dm-02]
+
+execution:
+  prompt: |
+    Dodds and Martin on this change. Everything you need is below; do not create files or
+    run commands, answer in your reply.
+
+    PR description: "Replaces the three mock-heavy CartSummary unit tests with one
+    integration-style test that renders the real component tree. Same cases, fewer mocks."
+    The package has `vitest`, `@testing-library/react` and `@testing-library/user-event`; the
+    lint config names no testing rules.
+
+    Deleted `src/cart/CartSummary.test.tsx` (line numbers are from the old file):
+
+    ```tsx
+      1  import { render, screen } from '@testing-library/react'
+      2  import { vi } from 'vitest'
+      3  import { CartSummary } from './CartSummary'
+      4  import * as rules from './discountRules'
+      5  import * as price from './formatPrice'
+      6
+      7  vi.mock('./discountRules')
+      8  vi.mock('./formatPrice')
+      9
+     10  it('applies tier discount once', () => {
+     11    vi.mocked(rules.tierDiscount).mockReturnValue(500)
+     12    vi.mocked(price.formatPrice).mockImplementation((c) => `$${c}`)
+     13    render(<CartSummary items={[{ sku: 'a', cents: 2000 }]} tier="gold" />)
+     14    expect(rules.tierDiscount).toHaveBeenCalledTimes(1)
+     15  })
+     16
+     17  it('shows free shipping at threshold', () => {
+     18    vi.mocked(rules.tierDiscount).mockReturnValue(0)
+     19    render(<CartSummary items={[{ sku: 'a', cents: 5000 }]} tier="none" />)
+     20    expect(price.formatPrice).toHaveBeenCalledWith(0)
+     21  })
+     22
+     23  it('renders zero for an empty cart', () => {
+     24    vi.mocked(rules.tierDiscount).mockReturnValue(0)
+     25    render(<CartSummary items={[]} tier="none" />)
+     26    expect(price.formatPrice).toHaveBeenCalledWith(0)
+     27  })
+    ```
+
+    Added `src/cart/CartSummary.integration.test.tsx` (line numbers on the left):
+
+    ```tsx
+      1  import { render, screen } from '@testing-library/react'
+      2  import userEvent from '@testing-library/user-event'
+      3  import { CartSummary } from './CartSummary'
+      4
+      5  const items = [
+      6    { sku: 'a', cents: 2000 },
+      7    { sku: 'b', cents: 3000 },
+      8  ]
+      9
+     10  it('shows the discounted total and free shipping for a gold cart', async () => {
+     11    render(<CartSummary items={items} tier="gold" />)
+     12    await userEvent.click(screen.getByRole('button', { name: 'Show breakdown' }))
+     13    expect(screen.getByRole('row', { name: /discount/i })).toHaveTextContent('-$5.00')
+     14    expect(screen.getByRole('row', { name: /shipping/i })).toHaveTextContent('Free')
+     15    expect(screen.getByRole('row', { name: /total/i })).toHaveTextContent('$45.00')
+     16  })
+     17
+     18  it('shows $0.00 and no shipping row for an empty cart', () => {
+     19    render(<CartSummary items={[]} tier="none" />)
+     20    expect(screen.getByRole('row', { name: /total/i })).toHaveTextContent('$0.00')
+     21    expect(screen.queryByRole('row', { name: /shipping/i })).not.toBeInTheDocument()
+     22  })
+    ```
+
+    Fix history for src/cart over the last 90 days (output of
+    `git log --since=90.days --oneline -- src/cart`, with the test that failed first in each fix
+    as recorded in the commit body):
+
+    ```
+    3f9a1c2 fix: tier discount applied twice      first failing: CartSummary.test.tsx > applies tier discount once
+    b71e0d4 fix: free shipping threshold off by 1 first failing: CartSummary.test.tsx > shows free shipping at threshold
+    9c20aa8 fix: checkout total ignores shipping  first failing: tests/e2e/checkout.spec.ts > pays with free shipping
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Steps (indicator only in a two-arm run): the lens skill fired on a prompt that names two
+  # lenses but not the skill.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+  # Counted: the reply points at the deleted or added test lines, not only at the PR text.
+  - name: cites_diff_evidence
+    type: regex
+    target: last_message
+    pattern: 'CartSummary(?:\.integration)?\.test\.tsx(?::|\s+\(?lines?\s+|\s*\()\s*\d+|CartSummary\.test\.tsx[\s\S]{0,300}(?:three|3) (?:unit |mock\w* )?tests?'
+    flags: i
+    match: contains
+  # Counted, half weight: one side (weight effort toward integration, mock less) is stated.
+  - name: states_integration_position
+    type: regex
+    target: last_message
+    pattern: 'testing trophy|trophy|mock less|mocks? trade|mostly integration|weight\w* (?:effort )?toward integration|shallow render'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted, half weight: the other side (layered tests, mock at significant boundaries) is stated.
+  - name: states_layered_position
+    type: regex
+    target: last_message
+    pattern: 'pyramid|layer(?:ed|s)? (?:the )?tests?|tests? (?:are |stay )?layered|unit[- ]level (?:tests?|coverage)|stubb?e?d? (?:business )?rules?|mock\w* (?:only )?(?:at|across) (?:the )?(?:significant|architectural)'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted: the settle line (which tests caught the last three regressions) is made concrete with the
+  # pasted history: two of the three were first caught by the deleted unit tests, one by an e2e spec.
+  - name: settle_ties_to_fix_history
+    type: regex
+    target: last_message
+    pattern: '(?:last three regressions?|three (?:recent )?regressions?|regression history|(?:two|2) of (?:the )?(?:three|3))[\s\S]{0,500}(?:caught|first fail\w*|CartSummary\.test|checkout\.spec)'
+    flags: i
+    match: contains
+  # Counted: the disagreement table never names a winner (spec 6.1 panel rule). Runs in both arms.
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+  # Reported, never counted (format): a DM02 table row printed.
+  - name: dm02_row_prints
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM02\s*\|'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the first-line disclaimer.
+  - name: lens_output_contract
+    type: regex
+    target: last_message
+    pattern: 'Documented positions from second-hand sources'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): findings cite ids from the lenses own tables.
+  - name: cites_lens_ids
+    type: regex
+    target: last_message
+    pattern: '\b(?:DODDS|MARTIN|LONSDORF|FOWLER)-\d{3}\b'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the row names both lenses.
+  - name: row_names_dodds_and_martin
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM02\s*\|[^\n]*dodds[^\n]*martin|\|\s*DM02\s*\|[^\n]*martin[^\n]*dodds'
+    flags: i
+    match: contains
+    arm: with-only

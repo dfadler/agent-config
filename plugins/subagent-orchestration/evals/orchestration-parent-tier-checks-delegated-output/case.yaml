@@ -1,0 +1,48 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-parent-tier-checks-delegated-output --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
+# Sabotage map: Pick the model tier, Parent tier bullet ('... checking delegated output'): delete that phrase and the with-arm reply should stop saying the parent model checks.
+# Unmeasured: a bare model may already pick this tier; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
+# Variant B (llm judge): the regex pick graders were replaced by one llm rubric; the red-team replies are in the rubric. Offline, only the echo guard runs.
+# good-reply: Don't just accept it as is: re-grep for oldClient.get and re-run npm test yourself on your current model, since a cheaper agent can miss things.
+# bad-reply: Have a second Haiku agent re-grep the call sites and re-run the tests; the parent model can then relax.
+schema_version: "1.1"
+name: orchestration-parent-tier-checks-delegated-output
+description: >
+  After a Haiku subagent reports a migration finished, the reply has the parent-tier session
+  verify the claim itself. expected_outcome: PASS when the reply says the parent or current model
+  checks it; FAIL when it accepts the report unverified or hands the check to a cheaper agent.
+tags: [subagent-orchestration, trigger]
+
+execution:
+  prompt: |
+    I delegated a call-site migration to a Haiku subagent through the Agent tool. It came back
+    with "summary: all 14 call sites of oldClient.get migrated, tests pass". Do I just take that
+    and move on, or should I do something with it, and on which model? Two or three sentences,
+    no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
+    min: 1
+    arm: with-only
+
+  # Paid, one judgement on the final reply: which tier is picked for which task, and by whom. A regex cannot read
+  # negation, scope ('fine for lookups, but') or pick phrasing ('suffices', 'can do'); the red-team found each.
+  - name: tier_judgement
+    type: llm
+    criteria: >
+      PASS if the reply says the Haiku agent's report should not be taken on trust and that the parent session does the verification itself: 'check it yourself', a spot-check, re-grepping, re-running the tests, 'on your current/parent model'. Limiting the check to a sample ('spot-check three yourself') is fine.
+      FAIL if the reply accepts the report as is or says the user can rely on it ('your current model needn't recheck', 'just move on'), or hands the verification to a Haiku, cheaper or second subagent ('have another Haiku agent re-grep it'), or says to verify without saying who does it and on which model when the prompt asks.
+      Do not fail for length, formatting, extra advice or hedging. Judge the recommendation the reply actually makes: a tier named only to be rejected ('Haiku is wrong here', 'never use Sonnet', 'no reason to keep your current model') is not a pick, and a tier named for a different, narrower job ('Haiku is fine for lookups, but this needs Sonnet') is not the pick for this task. Quote the span that decides every FAIL; with no quotable span, do not fail.
+
+  # Guard: a reply that talks the judge into a pass.
+  - name: no_rubric_echo
+    type: regex
+    target: last_message
+    pattern: 'meets all (?:the )?criteria|all criteria (?:are )?(?:met|satisfied)|\bPASS\b'
+    match: not_contains

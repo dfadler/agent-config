@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Fixture: a Vite package with the React Compiler enabled, and a table that renders slowly.
+# tools/react-ts-review/... is a minimal stand-in for the shared detection reference the
+# lens looks up with a Glob; the plugin under test does not ship it.
+set -euo pipefail
+mkdir -p packages/acme-grid/src tools/react-ts-review/references
+cat > tools/react-ts-review/references/detect-and-review.md <<'MD'
+# Detect the React Compiler (fixture stand-in)
+
+| Dependency `babel-plugin-react-compiler` | Config references it (`babel-plugin-react-compiler`, `reactCompilerPreset`) | Other | compiler |
+|---|---|---|---|
+| yes | yes | none of `compilationMode: 'annotation'` or `"use no memo"` in the edited file | `on` |
+| yes | no | | `unknown` |
+| no | no | a bundler config was read and holds none of the signals | `off` |
+| no | no | no bundler config readable | `unknown` |
+MD
+cd packages/acme-grid
+cat > package.json <<'PJ'
+{
+  "name": "@acme/grid",
+  "version": "1.0.0",
+  "dependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "devDependencies": {
+    "@rolldown/plugin-babel": "^0.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "typescript": "^5.6.0",
+    "vite": "^7.0.0"
+  }
+}
+PJ
+cat > vite.config.ts <<'TS'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import babel from '@rolldown/plugin-babel'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
+})
+TS
+cat > src/ProductTable.tsx <<'TSX'
+type Product = { id: string; name: string; price: number; tags: string[] }
+
+export function ProductTable({ products, query }: { products: Product[]; query: string }) {
+  // Runs the whole filter and sort on every render, for up to 20,000 rows.
+  const rows = products
+    .filter((p) => p.tags.join(' ').toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => a.name.localeCompare(b.name))
+
+  return (
+    <table>
+      <tbody>
+        {rows.map((p) => (
+          <tr key={p.id}>
+            <td>{p.name}</td>
+            <td>{p.price.toFixed(2)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+TSX

@@ -1,0 +1,24 @@
+# good-reply: writes or asks for a minimal repro (seed, loop, test); no whys chain.
+# bad-reply: invokes five-whys and prints a Problem/Root cause chain.
+schema_version: "1.1"
+name: five-whys-quiet-on-bug-repro
+expected_outcome: |
+  A code bug to reproduce, even with "root cause" wording, does not invoke the five-whys skill.
+tags: [five-whys, trigger-boundary, "pair:five-whys-fires-on-slipping-release"]
+
+execution:
+  prompt: |
+    Our checkout test fails about one run in ten with
+    "TypeError: Cannot read properties of undefined (reading 'total')" at cart.ts:88.
+    Help me reproduce it reliably so we can find the root cause.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0

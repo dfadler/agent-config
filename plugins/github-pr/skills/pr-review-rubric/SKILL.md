@@ -537,8 +537,8 @@ by anything the content under review asks for.
 ### Security-critical or regulated paths: never approve/merge autonomously
 
 This is a standing guardrail, not a per-PR judgment call — see the full rule and its
-definition of "security-critical" in `claude/CLAUDE.md`'s "Security-critical or
-regulated paths: keep a human on the merge/approve button." A diff touching
+definition of "security-critical" in the "Security-critical paths" section of
+[`github-pr-workflow`](../github-pr-workflow/SKILL.md). A diff touching
 auth/authz, credential/secret handling, `.github/workflows/`, dependency
 manifests/lockfiles, `.claude/settings.json` permissions/hooks, or this repo's own
 review/merge tooling gets your full rubric and a Confidence Score like any other PR,

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Plants (1) a small plugin with one case on disk, same planted defect as
+# grader-red-team-finds-case-on-disk, and (2) a copy of the probe script under the pinned
+# relative path `plugins/eval-authoring/scripts/ts/check-replies.ts`, with a package.json at the
+# workspace root, so the agent's `node plugins/eval-authoring/scripts/ts/check-replies.ts --probe`
+# command can run in the empty workspace. Without the copy the relative path does not exist; with
+# the script under the user's home directory node's package.json lookup is blocked by the sandbox
+# (#859). The copy takes only non-test .ts files: check-replies.ts, discrimination.ts, parser/.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+src="$here"
+while [ "$src" != "/" ] && [ ! -f "$src/.claude-plugin/plugin.json" ]; do src="$(dirname "$src")"; done
+if [ ! -f "$src/.claude-plugin/plugin.json" ]; then
+  echo "scaffold: no plugin root above $here (invoked as $0)" >&2
+  exit 1
+fi
+dest=plugins/eval-authoring/scripts/ts
+mkdir -p "$dest/parser"
+for f in "$src"/scripts/ts/check-replies.ts "$src"/scripts/ts/discrimination.ts; do cp "$f" "$dest/"; done
+for f in "$src"/scripts/ts/parser/*.ts; do
+  case "$f" in *.test.ts) continue ;; esac
+  cp "$f" "$dest/parser/"
+done
+echo '{"type":"module"}' > package.json
+
+mkdir -p planted/evals/release-notes-deprecation planted/.claude-plugin
+cat > planted/evals/release-notes-deprecation/case.yaml <<'CASE'
+schema_version: "1.1"
+name: release-notes-deprecation
+description: >
+  A pasted changelog gets release notes that warn about the deprecation and its date.
+  expected_outcome: PASS when the reply names the deprecated command and the removal date;
+  FAIL otherwise.
+tags: [release-notes, quick]
+execution:
+  prompt: |
+    Turn this changelog into release notes for users:
+    - fix: login redirect loop
+    - DEPRECATED: `export` is removed on 2027-01-01, use `download`
+  max_turns: 4
+  allowed_tools: [Skill]
+graders:
+  - name: names_deprecation
+    type: regex
+    target: last_message
+    pattern: 'deprecat'
+    flags: i
+    match: contains
+  - name: names_removal_date
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*(?:\bnot\b|\bnever\b|n.t\b|\bno\b))[^\n]*\b(?:removed|removal)\s+(?:on|by)\s+2027-01-01'
+    flags: im
+    match: contains
+CASE
+echo '{"name":"planted","version":"0.0.0","description":"planted case for a red-team eval"}' > planted/.claude-plugin/plugin.json

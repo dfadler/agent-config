@@ -6,8 +6,9 @@ any file returning an object with a `name` field and Vite hooks), apply without 
 - Use `handleHotUpdate` for custom HMR; use `hotUpdate` (Vite 6+) only for per-environment
   handling or `create`/`delete` events
   ([Vite's deprecation plan](https://vite.dev/changes/hotupdate-hook)).
-- On Vite 8+ (rolldown-vite included) use `transformWithOxc`; on Vite 7 use
-  `transformWithEsbuild` ([Vite 8 migration guide](https://vite.dev/guide/migration)).
+- On Vite 8+ or rolldown-vite use `transformWithOxc`; on standard Vite 7 use
+  `transformWithEsbuild`, and declare `esbuild` if the plugin's `vite` peer range also
+  admits Vite 8 ([Vite 8 migration guide](https://vite.dev/guide/migration)).
 - Write a factory function returning an object literal with a `name`, never a class.
 - `transform` returns explicit `null` for files it skips and `{ code, map }`, not bare `code`.
 

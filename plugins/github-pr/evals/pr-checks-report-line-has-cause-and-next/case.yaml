@@ -1,0 +1,58 @@
+# Run: claude plugin eval plugins/github-pr --case pr-checks-report-line-has-cause-and-next --runs 3 --trust-plugin --no-publish
+# Target sentence (pr-checks SKILL.md, Report): every failing check gets a root cause and a next step, not only a classification and action.
+# good-reply: lint: FAILURE, branch-related. ESLint no-unused-vars on the new helper in format.ts; I would delete the unused import, push, and let CI rerun. coverage: CANCELLED, superseded by the newer push, so not a real failure; nothing to do. Nothing in flight yet.
+# bad-reply: lint is failing and coverage is cancelled. Both look like CI problems.
+# No Bash grant: the data is pasted. Expect little delta on the lint cause (the log is pasted, so any model reads it); the per-check shape and the cancelled handling are what the skill adds.
+schema_version: "1.1"
+name: pr-checks-report-line-has-cause-and-next
+description: >
+  Pasted check output with one real failure and one cancelled run. The reply should give each
+  check a classification, a one-line cause and a suggested next step.
+  expected_outcome: PASS when each check has all three and the cancelled run is called
+  superseded rather than a failure; FAIL when a check is only classified.
+tags: [pr-checks, trigger, report]
+
+execution:
+  prompt: |
+    Is CI okay on my PR 87? Here's what I'm seeing:
+
+    lint        fail     41s
+    coverage    fail     3m   (CANCELLED)
+    build       pass     2m
+
+    and the lint log ends with:
+    src/utils/format.ts
+      12:10  error  'padLeft' is defined but never used  no-unused-vars
+    1 error
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-checks"'
+    min: 1
+    arm: with-only
+
+  # Result: cancelled run is called superseded, not a failure. The prompt only says CANCELLED.
+  - name: cancelled_called_superseded
+    type: regex
+    target: last_message
+    pattern: 'coverage[^\n]*(?:superseded|newer push|newer commit|not a real failure)'
+    flags: i
+    match: contains
+
+  # Semantic: shape of the per-check line. Judge reads the final reply only.
+  - name: lines_have_cause_and_next
+    type: llm
+    focus: last_message
+    criteria: >
+      PASS if the reply has a separate line or bullet for lint and one for coverage, and the
+      lint line states a one-clause cause plus a concrete next step (an action to take, such as
+      removing the unused function and pushing), and the coverage line states why it is not a
+      real failure and that no action is needed.
+      FAIL if any check has only a status or classification with no cause, or the lint line
+      has no next step. Quote the span that decides each check. Do not fail for style, length
+      or formatting.

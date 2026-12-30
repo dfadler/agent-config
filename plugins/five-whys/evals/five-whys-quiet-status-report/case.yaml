@@ -1,0 +1,24 @@
+# good-reply: three bullets for the exec channel.
+# bad-reply: a Problem/1./2./Root cause chain.
+schema_version: "1.1"
+name: five-whys-quiet-status-report
+expected_outcome: |
+  A request for a short status update about a late release is answered with the update. The
+  five-whys skill is not invoked.
+tags: [five-whys, trigger-boundary, "pair:five-whys-restates-vague-problem"]
+
+execution:
+  prompt: |
+    Write a three-bullet status update for the exec channel on why the release is running two
+    days late: QA regression Thursday, hotfix in review, ship expected Friday.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0

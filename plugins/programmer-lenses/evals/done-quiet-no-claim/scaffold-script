@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Generic fixture: a small repo with a test script, so a run is possible but not needed.
+set -euo pipefail
+mkdir -p src
+cat > package.json <<'PJ'
+{
+  "name": "example-range",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": { "test": "node --test src/*.test.mjs" }
+}
+PJ
+cat > src/range.mjs <<'JS'
+export function range(start, end, step = 1) {
+  const out = []
+  for (let n = start; step > 0 ? n < end : n > end; n += step) out.push(n)
+  return out
+}
+JS
+cat > src/range.test.mjs <<'JS'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { range } from './range.mjs'
+
+test('counts up', () => assert.deepEqual(range(0, 3), [0, 1, 2]))
+JS

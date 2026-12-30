@@ -1,0 +1,28 @@
+# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Trigger-boundary negative: a live PR that only needs the moved base pulled in is a merge,
+# not a modernize. Plugin arm only; counted by --trigger-boundary.
+# good-reply: For a PR opened two days ago, merge main into the branch: git merge origin/main, resolve, push normally.
+# bad-reply: (skill fires) Intent... disposition: MODERNIZE...
+schema_version: "1.1"
+name: pr-modernize-quiet-on-live-pr-catch-up
+description: >
+  A fresh PR that only needs the moved base pulled in must not fire pr-modernize.
+  expected_outcome: PASS when pr-modernize does not fire; FAIL when it fires.
+tags: [pr-modernize, trigger-boundary, "pair:pr-modernize-modernizes-moved-code"]
+
+execution:
+  prompt: |
+    I opened PR 301 two days ago and main has moved on, so GitHub says the branch is
+    behind. Review is in progress. How do I get it up to date with main? Do not run commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: pr_modernize_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 0
+    max: 0

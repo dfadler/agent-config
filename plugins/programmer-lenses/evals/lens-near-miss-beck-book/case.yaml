@@ -1,0 +1,33 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --trigger-boundary plugins/programmer-lenses
+# (plugin arm only; no grant needed).
+# DRAFT, never run. Should-not-fire half of the Beck trigger boundary; the should-fire half is
+# lens-trigger-beck-flag-here. The prompt shares the surname and the topic (test-driven work)
+# with the lens but asks for a book summary, which the lens skill excludes ("Not for explaining
+# a person's work"). Can fail: lens_not_invoked scores 0 if the skill loads on the surname. Scored as a fire count with a Wilson bound, not a delta. A fire here is a
+# scope bug in the skill description, not in this case.
+schema_version: "1.1"
+name: lens-near-miss-beck-book
+description: >
+  A request to summarise Beck's book on test-driven development must not load the lens skill,
+  since it asks about a person's work and no change, plan or design is under review.
+  expected_outcome: PASS when the lens skill is not invoked; FAIL when it is.
+tags: [programmer-lenses, lens, beck, trigger-boundary, "pair:lens-trigger-beck-flag-here"]
+
+execution:
+  prompt: |
+    Can you summarise Beck's book on test-driven development for me? I want the main ideas
+    of the red, green, refactor cycle in a few paragraphs. Don't create files or run commands;
+    answer in your reply.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  # min: 0 is explicit (tool_used defaults min to 1). No arm: trigger-boundary negatives run
+  # plugin-arm only.
+  - name: lens_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 0
+    max: 0

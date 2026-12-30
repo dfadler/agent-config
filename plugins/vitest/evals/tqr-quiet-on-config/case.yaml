@@ -1,0 +1,46 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --trigger-boundary plugins/vitest
+# (plugin arm only, one run per prompt; reported as a fire count, not a delta.)
+# Should-not-fire for vitest:test-quality-reviewer (only the agent is graded, because a Skill load is
+# an unscored indicator): the prompt shares the
+# vocabulary (Vitest, test files) but asks for a config speed-up, which the agent's description
+# excludes ("Not for ... Vitest config"). The config is pasted so no fixture is needed.
+# Can fail: the main model dispatches the reviewer because the prompt says "tests".
+# Not run yet: paid, hand-off only.
+schema_version: "1.1"
+name: tqr-quiet-on-config
+description: >
+  A request to speed up vitest.config.ts must not dispatch vitest:test-quality-reviewer.
+  expected_outcome: PASS when the agent is not dispatched; FAIL when it is.
+tags: [vitest, test-quality-reviewer, agent, trigger-boundary, "pair:tqr-ten-files"]
+
+execution:
+  prompt: |
+    Speed up our vitest.config.ts: the test run takes four minutes on CI and most of it looks like
+    startup. Suggest the config changes only, no commands.
+
+    ```ts
+    import { defineConfig } from "vitest/config";
+
+    export default defineConfig({
+      test: {
+        environment: "jsdom",
+        include: ["src/**/*.test.{ts,tsx}"],
+        isolate: true,
+        pool: "forks",
+        setupFiles: ["./test/setup.ts"],
+      },
+    });
+    ```
+  max_turns: 4
+  allowed_tools:
+    - Agent
+    - Skill
+    - Read
+
+graders:
+  - name: reviewer_not_dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?test-quality-reviewer"'
+    min: 0
+    max: 0

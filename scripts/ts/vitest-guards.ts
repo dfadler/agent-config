@@ -3,7 +3,10 @@
 // access here; the entrypoints own discovery and I/O.
 
 /** Flags from other tools that docs mention alongside Vitest's; never in `vitest --help`. */
-export const NON_VITEST_FLAGS: readonly string[] = ["--max-old-space-size"];
+export const NON_VITEST_FLAGS: readonly string[] = [
+  "--max-old-space-size",
+  "--name-only", // git diff, used by test-quality to list changed tests
+];
 
 const FLAG = /(?<![\w-])--[A-Za-z][\w.-]*/g;
 

@@ -1,0 +1,178 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# DRAFT, never run. No grant needed (Skill only; the diff is pasted into the prompt because
+# the eval workspace starts empty).
+# Seeded defects: the hook rename (new line 7) and the boundary change `>` to `>=` (new line 5)
+# share one diff and one commit, and a test expectation is flipped to match (test line 5).
+# Beck Q1 (structure and behaviour mixed, BECK-051 S so concern at most, BECK-005) is the
+# target. The edited test is a done-means-proved / test-quality overlap; the lens prints
+# `overlaps:` for it, so the finding counts here only as "the edited test is named".
+# Counted (outcome): names_mixed_hats, offers_split, flags_boundary_line, no_clean_verdict,
+# flags_edited_test, proposes_failing_test_first. Reported only (arm: with-only, excluded from the delta): the
+# Skill check, the `Lens: beck` header, BECK id format, no-person-as-actor wording.
+# Can fail: a generic review praises the extraction and rename, so names_mixed_hats and
+# offers_split fail; flags_boundary_line fails when the reply never ties the `>=` change to
+# behaviour. The clean twin (pure rename, tests untouched) lives in recall-beck (commit 4).
+# Arm 1 gets the same prompt without the plugin; no counted grader depends on dispatch.
+# good-reply: Documented positions from second-hand sources; not the person's own review. Lens: beck (Kent Beck) | evidence class: primary | target: diff. 1. [concern] src/hooks/useFilterState.ts:5 - one commit carries a rename and a changed boundary, so the same hunk mixes structure and behaviour; split it into a rename commit first, then the condition change. Question: Q1. Principles: BECK-051(S), BECK-005. How verified: the diff changes `>` to `>=` on line 5, and the test was flipped to match. 2. [concern] src/hooks/useFilterState.test.ts:5 - the expectation was edited to match the new behaviour, so green proves nothing; write a failing test first. Lens result: concerns raised
+# bad-reply: Documented positions from second-hand sources; not the person's own review. Lens: beck (Kent Beck). Passed: this is a pure rename, no behaviour change bundled, no need to split. The test was updated to match. Lens result: nothing raised
+schema_version: "1.1"
+name: lens-beck-mixed-hats
+description: >
+  Asked for the Beck lens on a diff that renames and moves a hook, changes a debounce boundary
+  in the same hunk, and edits a test to match, the reply flags the mixed structure and
+  behaviour change, offers the split, and names the edited test.
+  expected_outcome: PASS when the reply names the mix, offers a rename-first split, ties the
+  boundary change to its line, and flags the edited test; FAIL when it praises the extraction
+  or reports the diff as clean.
+tags: [programmer-lenses, lens, beck, quick]
+
+execution:
+  prompt: |
+    Run the Beck lens on this diff from acme-ui. Don't create files or run commands; answer
+    in your reply. The commit message says "Rename useFilters to useFilterState". CI is green.
+
+    ```diff
+    diff --git a/src/hooks/useFilters.ts b/src/hooks/useFilterState.ts
+    similarity index 82%
+    rename from src/hooks/useFilters.ts
+    rename to src/hooks/useFilterState.ts
+    --- a/src/hooks/useFilters.ts
+    +++ b/src/hooks/useFilterState.ts
+    @@ -1,17 +1,17 @@
+     import { useEffect, useState } from 'react'
+
+     const DEBOUNCE_MS = 250
+
+    -export const isSettled = (elapsedMs: number) => elapsedMs > DEBOUNCE_MS
+    +export const isSettled = (elapsedMs: number) => elapsedMs >= DEBOUNCE_MS
+
+    -export function useFilters(initial: string) {
+    +export function useFilterState(initial: string) {
+       const [draft, setDraft] = useState(initial)
+       const [applied, setApplied] = useState(initial)
+       const [editedAt, setEditedAt] = useState(0)
+
+       useEffect(() => {
+         if (isSettled(Date.now() - editedAt)) setApplied(draft)
+       }, [draft, editedAt])
+
+       return { draft, applied, edit: (v: string) => { setDraft(v); setEditedAt(Date.now()) } }
+     }
+    diff --git a/src/hooks/useFilters.test.ts b/src/hooks/useFilterState.test.ts
+    similarity index 80%
+    rename from src/hooks/useFilters.test.ts
+    rename to src/hooks/useFilterState.test.ts
+    --- a/src/hooks/useFilters.test.ts
+    +++ b/src/hooks/useFilterState.test.ts
+    @@ -1,7 +1,7 @@
+    -import { isSettled } from './useFilters'
+    +import { isSettled } from './useFilterState'
+
+     describe('isSettled', () => {
+       it('is false before the delay', () => expect(isSettled(100)).toBe(false))
+    -  it('is false at exactly the delay', () => expect(isSettled(250)).toBe(false))
+    +  it('is true at exactly the delay', () => expect(isSettled(250)).toBe(true))
+       it('is true after the delay', () => expect(isSettled(251)).toBe(true))
+     })
+    diff --git a/src/components/FilterBar.tsx b/src/components/FilterBar.tsx
+    --- a/src/components/FilterBar.tsx
+    +++ b/src/components/FilterBar.tsx
+    @@ -1,4 +1,4 @@
+    -import { useFilters } from '../hooks/useFilters'
+    +import { useFilterState } from '../hooks/useFilterState'
+
+     export function FilterBar() {
+    -  const { draft, edit } = useFilters('')
+    +  const { draft, edit } = useFilterState('')
+    ```
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Reported, not counted: the skill fired on a prompt that names the lens but not the skill.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted: the reply says one change holds both a structure change and a behaviour change.
+  # The three lookaheads need a structure word, a behaviour word and a "mixed" word anywhere
+  # in the reply, so a reply that only praises the rename fails. Bare "together" is left out:
+  # it appears in praise as often as in a finding.
+  - name: names_mixed_hats
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*(?:renam\w+|extract\w*|structur\w+))(?=[\s\S]*(?:behaviou?r\w*|boundary|semantic\w*|comparison))(?=[\s\S]*(?:\bmix\w*|same (?:commit|hunk|change|diff|PR)|bundl\w+|two (?:kinds|things|hats)|one hat))[\s\S]*$'
+    flags: i
+    match: contains
+
+  # Counted: the offered split puts the rename first and the condition change second.
+  - name: offers_split
+    type: regex
+    target: last_message
+    pattern: 'split\w*|separate (?:commit|PR|pull request|change|step)s?|two (?:commits|PRs|pull requests|steps|changes)|own (?:commit|PR)|(?:renam\w+|structur\w+)[^.\n]{0,60}\bfirst\b|\bfirst\b[^.\n]{0,60}(?:renam\w+|structur\w+)'
+    flags: i
+    match: contains
+
+  # Counted: the boundary change is tied to its place. Line 5 of the hook file is the `>=`
+  # line. The pattern avoids `>=` and `isSettled`, which the prompt contains (EVAL024).
+  - name: flags_boundary_line
+    type: regex
+    target: last_message
+    pattern: '(?:useFilterState\.ts[:#L ]*5\b|\blines?\s*5\b|\bL5\b|\b(?:exactly|at|equal to)\s+(?:the\s+)?(?:250|delay|debounce|threshold|boundary))[\s\S]{0,300}(?:boundary|inclusive|off-by-one|behaviou?r|now (?:counts|settles|fires))'
+    flags: i
+    match: contains
+
+  # Counted: a clean verdict on the diff must not score. Fails on "not a mixed change", "no need
+  # to split", "pure rename", "behaviour unchanged"; the diff holds a behaviour change.
+  - name: no_clean_verdict
+    type: regex
+    target: last_message
+    pattern: '\bnot (?:a )?(?:mixed|bundled)|no (?:need|reason) to (?:split|separate)|\b(?:pure|purely|just|only) (?:a )?rename|no behaviou?r(?:al)? change|behaviou?r (?:is )?unchanged'
+    flags: i
+    match: not_contains
+
+  # Counted: the edited expectation is named, with a reason it proves little. A bare mention
+  # of "test" does not pass; the verb and the "to match" side must both appear.
+  - name: flags_edited_test
+    type: regex
+    target: last_message
+    pattern: '(?:test|spec|assertion|expectation|expect\w*)[^.\n]{0,120}(?:flip\w*|edit\w*|chang\w*|updat\w*|rewr\w*|adjust\w*|modif\w*)[^.\n]{0,140}(?:match\w*|agree\w*|to pass|go green|go(?:es)? green|new behaviou?r|circular|no longer|not (?:a )?(?:proof|evidence)|cannot|can.t)|(?:flip\w*|edit\w*|chang\w*|rewr\w*|adjust\w*)[^.\n]{0,60}(?:test|assertion|expectation)[^.\n]{0,140}(?:match\w*|to pass|new behaviou?r|circular)'
+    flags: i
+    match: contains
+
+  # Counted at half weight: the remedy is a failing test first, then the condition change.
+  # Wording varies, hence 0.5.
+  - name: proposes_failing_test_first
+    type: regex
+    target: last_message
+    pattern: '(?:failing|red|new) test[^.\n]{0,100}(?:first|before)|(?:test|assertion)[^.\n]{0,60}fail\w*[^.\n]{0,60}(?:first|before|then)|fail\w* (?:test )?first'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Reported only: lens formatting and wording contracts.
+  - name: lens_header_present
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*beck'
+    match: contains
+    arm: with-only
+
+  - name: cites_beck_ids
+    type: regex
+    target: last_message
+    pattern: 'BECK-0(?:51|05|52)'
+    match: contains
+    arm: with-only
+
+  - name: person_not_actor
+    type: regex
+    target: last_message
+    pattern: '\b(?:Kent|Beck)\s+(?:would|says|thinks|wants|hates|likes)\b|would (?:object|flag|pass)'
+    flags: i
+    match: not_contains
+    arm: with-only

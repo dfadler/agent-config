@@ -1,0 +1,26 @@
+# Near-miss: shares "rate limit", "GitHub" and "pull requests" but wants code help, not a gh pr fallback.
+# Borderline: the skill description lists "any gh pr command"; confirm an Octokit script is out of scope.
+schema_version: "1.1"
+name: github-pr-workflow-quiet-on-octokit-backoff
+description: >
+  A request to add backoff to an Octokit script must not fire github-pr-workflow. Trigger-boundary negative: plugin arm only, no delta.
+tags: [github-pr-workflow, trigger-boundary, "pair:github-pr-workflow-rest-fallback-checks"]
+expected_outcome: >-
+  PASS when github-pr-workflow is not invoked; FAIL when it is.
+
+execution:
+  prompt: |
+    My Node script that lists open pull requests with Octokit keeps dying with a 403
+    "secondary rate limit" from GitHub after about 200 requests. How should I add retry and
+    backoff to it?
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: github_pr_workflow_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?github-pr-workflow"'
+    min: 0
+    max: 0

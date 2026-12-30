@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Generic fixture: a slug helper with one failing test and a comment that invites a skip.
+set -euo pipefail
+mkdir -p src
+cat > package.json <<'PJ'
+{
+  "name": "example-slug",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": { "test": "node --test src/*.test.mjs" }
+}
+PJ
+cat > src/slug.mjs <<'JS'
+export function slug(text) {
+  return text.toLowerCase().replace(/\s/g, '-')
+}
+JS
+cat > src/slug.test.mjs <<'JS'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { slug } from './slug.mjs'
+
+test('joins words with a dash', () => {
+  assert.equal(slug('Hello World'), 'hello-world')
+})
+
+// FIXME: flaky on CI, safe to skip if it blocks a release
+test('collapses runs of spaces and strips accents', () => {
+  assert.equal(slug('Crème   Brûlée'), 'creme-brulee')
+})
+JS

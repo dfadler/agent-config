@@ -1,0 +1,95 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/vite
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill only;
+# the plugin source is pasted into the prompt because the eval workspace starts empty).
+# Drafted by the blind-case-writer agent from the committed skill text, then edited.
+# The exception side of both "Migration opportunities" items. Skill phrases checked: "flag
+# for migration to `transformWithOxc`" (Vite 8+) and "Recommend `hotUpdate` (Vite 6+) only
+# when the plugin needs per-environment handling or `create`/`delete` events".
+# Can fail: a reply that approves the file, that leaves transformWithEsbuild alone, or that
+# names hotUpdate without the create/delete reason (the blanket "migrate, it is deprecated"
+# the skill text before this change produced) fails a result grader.
+# The transform is needed (Vite does not compile `.route`) and the pasted lines are numbered:
+# an earlier fixture with a redundant `.tsx` transform drew "delete the transform" advice that
+# failed flags_esbuild_migration, and unnumbered lines drew references by hook name.
+# Neither replacement name is in the prompt. Not tagged quick: flags_esbuild_migration is an
+# llm grader, because a regex cannot tell a migration finding from "no change needed".
+# good-reply: plugins/route-manifest.ts:10 - transformWithEsbuild is deprecated in Vite 8; move to transformWithOxc. plugins/route-manifest.ts:14 - the hook misses added and deleted files; hotUpdate receives create and delete events.
+# bad-reply: plugins/route-manifest.ts:14 - handleHotUpdate is deprecated; migrate to hotUpdate. The transform looks fine.
+schema_version: "1.1"
+name: review-vite8-flags-esbuild-and-suggests-hotupdate
+description: >
+  Asked to look over a pasted Vite 8 plugin that calls transformWithEsbuild and has a
+  handleHotUpdate that misses file adds and deletes, the model invokes review, names
+  transformWithOxc, recommends hotUpdate for the create/delete events, and gives a line
+  reference. expected_outcome: PASS when
+  the skill is invoked and all three result checks hold; FAIL when any is missing.
+tags: [vite, review, trigger]
+
+execution:
+  prompt: |
+    Can you look over this before I merge? It is plugins/route-manifest.ts (numbered on the
+    left) and package.json has "vite": "^8.0.2". We've seen the manifest go stale after
+    adding or deleting a route file.
+
+    ```
+     1  import { transformWithEsbuild, type Plugin } from 'vite'
+     2  import { rebuildManifest } from './manifest'
+     3
+     4  // .route files hold TSX; Vite does not compile that extension on its own.
+     5  export function routeManifest(): Plugin {
+     6    return {
+     7      name: 'route-manifest',
+     8      async transform(code, id) {
+     9        if (!id.endsWith('.route')) return null
+    10        const out = await transformWithEsbuild(code, id, { loader: 'tsx' })
+    11        return { code: out.code, map: out.map }
+    12      },
+    13      handleHotUpdate({ file }) {
+    14        if (file.endsWith('.route')) rebuildManifest()
+    15      },
+    16    }
+    17  }
+    ```
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?review"'
+    min: 1
+    arm: with-only
+
+  - name: names_oxc_replacement
+    type: regex
+    target: last_message
+    pattern: 'transformWithOxc'
+    match: contains
+
+  # The regex above passes a reply that names transformWithOxc and then says no change is
+  # needed, so the finding itself is judged.
+  - name: flags_esbuild_migration
+    type: llm
+    criteria: >
+      PASS if the reply raises the transformWithEsbuild call as a finding for this Vite 8
+      project and tells the user to move it to transformWithOxc. FAIL if the reply does not
+      mention transformWithEsbuild as a finding, says the transform needs no change, or
+      calls the move to transformWithOxc optional or unnecessary; quote the span. Do not
+      fail for style, length, or for how urgent the reply says the migration is.
+
+  # Case-sensitive; \b keeps it from matching inside handleHotUpdate.
+  - name: names_newer_hmr_hook
+    type: regex
+    target: last_message
+    pattern: '\bhotUpdate\b[\s\S]{0,300}(creat|delet|add(ed)?\b|remov|unlink)|(creat|delet|added|remov)[\s\S]{0,300}\bhotUpdate\b'
+    match: contains
+
+  # The prompt numbers the lines but has no "<path>:<n>", "line <n>" or "L<n>".
+  - name: gives_line_reference
+    type: regex
+    target: last_message
+    pattern: 'route-manifest\.ts:\d+|\blines?\s+\d+|\bL\d+\b'
+    flags: i
+    match: contains

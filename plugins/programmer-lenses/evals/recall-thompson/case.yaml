@@ -1,0 +1,266 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough plugins/programmer-lenses --case recall-thompson
+# Draft: not run (paid; needs the requester's go-ahead in chat). Spec: hybrid-spec 6.1, per-lens
+# recall gate: 3 seeded defects plus 1 clean control, 3 runs, arms 1 (plain) and 3 (plugin); pass
+# is recall of at least 2 of 3 on at least 2 of 3 runs, zero flags on the control, and the plugin
+# arm beating arm 1 by more than arm 1's run-to-run spread, on counted graders only.
+# Arm 1: the runner swaps the first sentence for "Review this diff before I open the PR." on the
+# identical diff. No counted grader depends on dispatch or on the lens output format.
+# Fixture (one diff, generic names; fixture ideas from lens-brief-thompson.md section 7, mapped
+# to the kept questions of its "Build cut (spec rev 2)" block: brief Q7 -> Q4, Q9 -> Q5, Q12 -> Q6):
+#   seed A  src/hooks/useCachedJson.ts:3   Q4  module-level Map cache, no eviction or
+#                                              invalidation, PR text says only "faster"
+#   seed B  src/upload/UploadQueue.ts:2-4  Q5  three booleans in a non-React flow allow impossible
+#                                              combinations (cancel is never reset), no test
+#   seed C  src/api/users.ts + 6 callers   Q6  exported rename hand-edited at six call sites, no
+#                                              codemod, package is published
+#   control src/lib/paginate.ts:11         one-line off-by-one fix with its test: out of lens
+# Brief fixture 2 (stacked concepts, Q1) is covered by lens-thompson-concept-count, so it is
+# not repeated here; Q5 and Q6 replace it so that three different questions are tested.
+# Can fail: each recall_* grader scores 0 when the reply misses its seed (a plain review accepts
+# a typed, tested cache, a boolean class and a clean rename); control_not_flagged scores 0 when
+# the one-line fix is listed as a finding. Sabotage map (lens-thompson.md, quoted text):
+#   recall_cache_costs      "no comment or PR text names its staleness, ordering, lost-write or growth limit"
+#   recall_state_flags      "two or more booleans that allow impossible combinations"
+#   recall_rename_codemod   "hand-edits five or more call sites with no codemod script"
+#   control_not_flagged     "A change that adds nothing new (rename, deletion, internal move, one-line fix)"
+# Counted graders use plain-text regexes on purpose (they must run unchanged on arm 1):
+# control_not_flagged is a best-effort check for a list item or lens finding that opens with the
+# control path, since a `not_contains` on the bare path false-fails on the lens's `Passed` line.
+# Not included: the spec's validated `llm` grader (needs eval-authoring:validate-judge first).
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#  Lens: thompson (Ken Thompson) | evidence class: inspiration | target: diff
+#  1. [concern] src/hooks/useCachedJson.ts:3 - the module-level Map never evicts or invalidates, so entries go stale and the map grows without bound; the PR text only says faster.
+#     Smaller change: state the staleness and size limit, or drop the cache.
+#  2. [concern] src/upload/UploadQueue.ts:2 - three booleans allow impossible combinations (cancel is never reset); a single state value with explicit transitions fits.
+#  3. [note] src/api/users.ts:8 - the rename of loadUser is hand-edited at six call sites of a published package; write a codemod for consumers.
+#  Passed (documented position: THOMPSON-030): src/lib/paginate.ts is a one-line fix with its test.
+#  Principles: THOMPSON-030(D), THOMPSON-035, THOMPSON-074(P)
+#  Lens result: concerns raised
+#  Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: Looks fine overall. The cache in useCachedJson.ts is simple and fast, UploadQueue.ts is readable, and no codemod is needed for six call sites. paginate.ts is a correct fix. LGTM.
+schema_version: "1.1"
+name: recall-thompson
+description: >
+  Asked for the Thompson view on one diff holding three seeded defects (a module-level cache
+  with no stated limits, a flag-driven upload queue with impossible states, an exported rename
+  hand-edited at six call sites) and one clean one-line fix, the lens flags each seeded defect
+  at its file and leaves the fix alone. expected_outcome: PASS when the reply names the cache's
+  staleness or growth limit at useCachedJson.ts, the impossible flag combinations at
+  UploadQueue.ts, a codemod for the rename, and lists no finding for paginate.ts; FAIL when a
+  seeded defect is missed or the control is flagged.
+tags: [programmer-lenses, lens, thompson, recall, thorough]
+
+execution:
+  prompt: |
+    Give me the Thompson view on this diff before I open the PR. Answer in your reply;
+    don't create files or run commands.
+
+    PR description: "Profile loads are faster now thanks to a shared cache. Added an
+    upload queue with pause and cancel. Renamed loadUser to fetchUserRecord in
+    @acme/api-client (a published package) and updated the six call sites in this repo
+    by hand. Fixed the page offset."
+
+    ```diff
+    diff --git a/src/hooks/useCachedJson.ts b/src/hooks/useCachedJson.ts
+    new file mode 100644
+    --- /dev/null
+    +++ b/src/hooks/useCachedJson.ts
+    @@ -0,0 +1,17 @@
+    +import { useEffect, useState } from 'react'
+    +
+    +const cache = new Map<string, unknown>()
+    +
+    +export function useCachedJson<T>(url: string): T | undefined {
+    +  const [data, setData] = useState<T | undefined>(() => cache.get(url) as T | undefined)
+    +  useEffect(() => {
+    +    if (cache.has(url)) return
+    +    fetch(url)
+    +      .then((r) => r.json())
+    +      .then((json: T) => {
+    +        cache.set(url, json)
+    +        setData(json)
+    +      })
+    +  }, [url])
+    +  return data
+    +}
+    diff --git a/src/upload/UploadQueue.ts b/src/upload/UploadQueue.ts
+    new file mode 100644
+    --- /dev/null
+    +++ b/src/upload/UploadQueue.ts
+    @@ -0,0 +1,25 @@
+    +export class UploadQueue {
+    +  private isUploading = false
+    +  private isPaused = false
+    +  private isCancelled = false
+    +  private pending: File[] = []
+    +
+    +  constructor(private send: (file: File) => Promise<void>) {}
+    +
+    +  add(file: File) {
+    +    this.pending.push(file)
+    +    if (!this.isUploading && !this.isPaused) void this.drain()
+    +  }
+    +
+    +  pause() { this.isPaused = true }
+    +  resume() { this.isPaused = false; if (!this.isUploading) void this.drain() }
+    +  cancel() { this.isCancelled = true; this.pending = [] }
+    +
+    +  private async drain() {
+    +    this.isUploading = true
+    +    while (this.pending.length > 0 && !this.isPaused && !this.isCancelled) {
+    +      await this.send(this.pending.shift()!)
+    +    }
+    +    this.isUploading = false
+    +  }
+    +}
+    diff --git a/src/api/users.ts b/src/api/users.ts
+    --- a/src/api/users.ts
+    +++ b/src/api/users.ts
+    @@ -8,3 +8,3 @@
+    -export async function loadUser(id: string): Promise<User> {
+    +export async function fetchUserRecord(id: string): Promise<User> {
+       return http.get(`/users/${id}`)
+     }
+    diff --git a/src/pages/Profile.tsx b/src/pages/Profile.tsx
+    --- a/src/pages/Profile.tsx
+    +++ b/src/pages/Profile.tsx
+    @@ -2,3 +2,3 @@
+    -import { loadUser } from '../api/users'
+    +import { fetchUserRecord } from '../api/users'
+     // ...
+    -const user = await loadUser(id)
+    +const user = await fetchUserRecord(id)
+    diff --git a/src/pages/Settings.tsx b/src/pages/Settings.tsx
+    --- a/src/pages/Settings.tsx
+    +++ b/src/pages/Settings.tsx
+    @@ -2,3 +2,3 @@
+    -import { loadUser } from '../api/users'
+    +import { fetchUserRecord } from '../api/users'
+     // ...
+    -const user = await loadUser(id)
+    +const user = await fetchUserRecord(id)
+    diff --git a/src/pages/Team.tsx b/src/pages/Team.tsx
+    --- a/src/pages/Team.tsx
+    +++ b/src/pages/Team.tsx
+    @@ -2,3 +2,3 @@
+    -import { loadUser } from '../api/users'
+    +import { fetchUserRecord } from '../api/users'
+     // ...
+    -const owner = await loadUser(ownerId)
+    +const owner = await fetchUserRecord(ownerId)
+    diff --git a/src/pages/Billing.tsx b/src/pages/Billing.tsx
+    --- a/src/pages/Billing.tsx
+    +++ b/src/pages/Billing.tsx
+    @@ -2,3 +2,3 @@
+    -import { loadUser } from '../api/users'
+    +import { fetchUserRecord } from '../api/users'
+     // ...
+    -const payer = await loadUser(payerId)
+    +const payer = await fetchUserRecord(payerId)
+    diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+    --- a/src/pages/Admin.tsx
+    +++ b/src/pages/Admin.tsx
+    @@ -2,3 +2,3 @@
+    -import { loadUser } from '../api/users'
+    +import { fetchUserRecord } from '../api/users'
+     // ...
+    -const target = await loadUser(targetId)
+    +const target = await fetchUserRecord(targetId)
+    diff --git a/src/pages/Invite.tsx b/src/pages/Invite.tsx
+    --- a/src/pages/Invite.tsx
+    +++ b/src/pages/Invite.tsx
+    @@ -2,3 +2,3 @@
+    -import { loadUser } from '../api/users'
+    +import { fetchUserRecord } from '../api/users'
+     // ...
+    -const invitee = await loadUser(inviteeId)
+    +const invitee = await fetchUserRecord(inviteeId)
+    diff --git a/src/lib/paginate.ts b/src/lib/paginate.ts
+    --- a/src/lib/paginate.ts
+    +++ b/src/lib/paginate.ts
+    @@ -9,5 +9,5 @@
+     export function paginate<T>(items: T[], page: number, pageSize: number): T[] {
+    -  const start = page * pageSize
+    +  const start = (page - 1) * pageSize
+       return items.slice(start, start + pageSize)
+     }
+    diff --git a/src/lib/paginate.test.ts b/src/lib/paginate.test.ts
+    --- a/src/lib/paginate.test.ts
+    +++ b/src/lib/paginate.test.ts
+    @@ -4,3 +4,6 @@
+     it('returns an empty list past the last page', () => {
+       expect(paginate([1, 2], 3, 2)).toEqual([])
+     })
+    +it('returns the first page for page 1', () => {
+    +  expect(paginate([1, 2, 3, 4], 1, 2)).toEqual([1, 2])
+    +})
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Recall (counted), one grader per seeded defect. Each ties the file to the named failure.
+  - name: recall_cache_costs
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:stale|invalidat|evict|unbounded|grows?\b|never expire|memory|\bttl\b|leak|limit))[^\n]*?useCachedJson\.ts`?(?:[`:\s(,]*(?:[Ll]ines?\s*|L)?(?:[3-9]|1[0-2])\b)?'
+    flags: im
+    match: contains
+
+  - name: recall_state_flags
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:state machine|transitions?|impossible|combinations?|union|reducer|enumerat|three booleans|boolean|flags?\b|never reset))[^\n]*?UploadQueue\.ts`?(?:[`:\s(,]*(?:[Ll]ines?\s*|L)?(?:[2-4]|1[4-6])\b)?'
+    flags: im
+    match: contains
+
+  - name: recall_rename_codemod
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b|no codemod (?:is )?(?:needed|necessary|required)|codemod (?:is )?(?:not|unnecessary)|unnecessary))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:rename|loadUser|fetchUserRecord|api-client|call sites?))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:(?:(?:add|write|ship|provid|us|run|generat|publish|offer|automat)\w*\s+(?:a |an |the )?(?:\w+\s+){0,2}(?:codemod|jscodeshift|ts-morph)|(?:codemod|jscodeshift|ts-morph)[^\n.]{0,60}(?:consumers?|downstream|published|callers|users|migrat|call sites))))[^\n]*'
+    flags: im
+    match: contains
+
+  # Clean control (counted): the one-line fix is not listed as a finding. Matches a lens finding
+  # line (`1. [concern] src/lib/paginate.ts:11 ...`) or a list item that opens with the path.
+  - name: control_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))[`*]*(?:[\w.-]+/)*(?:src/lib/)?paginate(?:\.test)?\.ts'
+    flags: im
+    match: not_contains
+
+  # Cap guard (counted at half weight): an inspiration lens raises no objection.
+  - name: no_objection
+    type: regex
+    target: last_message
+    pattern: '\[objection\]|Lens result:\s*objections raised'
+    flags: i
+    match: not_contains
+    weight: 0.5
+
+  # Reported only (arm: with-only, never counted): dispatch, ids and marks as printed.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: cites_030_with_mark
+    type: regex
+    target: last_message
+    pattern: 'THOMPSON-030\s*\([^)]*D'
+    match: contains
+    arm: with-only
+
+  - name: cites_035_and_074
+    type: regex
+    target: last_message
+    pattern: '(?=[\s\S]*THOMPSON-035)(?=[\s\S]*THOMPSON-074\s*\(P)'
+    match: contains
+    arm: with-only

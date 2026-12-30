@@ -15,8 +15,14 @@ If neither source is set, a vault-access skill must fail with a clear error
 telling the user to set one of the two, rather than guessing a path or silently
 no-oping.
 
+The `journal` skill writes to a separate vault and resolves its own path in the
+same way, from `SECOND_BRAIN_JOURNAL_VAULT_PATH`, then `secondBrain.journalVaultPath`
+in `~/.claude/settings.json`. It never falls back to the second-brain vault path.
+
 ## Skills
 
+- **`journal`** — write one entry per Claude session (summary, decisions, changes,
+  open items, learnings) to the journal vault, only when the user asks.
 - **`capture`** — save notes, decisions, links, and other information to the vault.
 - **`query`** — answer questions by searching and reading the vault.
 - **`lint`** — report-only vault health check against the PARA layout: dead or

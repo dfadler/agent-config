@@ -120,7 +120,7 @@ describe("eval job: cost ceiling", () => {
 // with a chosen code. The step must hand the checker every result file in ONE
 // call: the mean-delta floor (#736) needs all cases of the plugin at once.
 const checkStep = (
-  /- name: Check results\n {8}run: \|\n([\s\S]*?)\n\n {6}- name: Upload results/.exec(
+  /- name: Check results\n {8}id: check\n {8}run: \|\n([\s\S]*?)\n\n {6}- name: Upload results/.exec(
     workflow,
   )?.[1] ?? ""
 ).replace(/^ {10}/gm, "");
@@ -151,6 +151,7 @@ const check = (resultFiles: string[], wrapperExit = "0", checkerRc = 0) => {
       ...process.env,
       ["PATH"]: `${bin}:${process.env["PATH"] ?? ""}`,
       ["OUT_DIR"]: out,
+      ["PLUGIN"]: "demo-plugin",
       ["GITHUB_STEP_SUMMARY"]: summary,
     },
   });
@@ -167,6 +168,7 @@ describe("eval job: check results step", () => {
     expect(r.calls).toHaveLength(1);
     const call = r.calls[0] ?? "";
     expect(call).toContain("--delta-floor 0.14");
+    expect(call).toContain("--baseline docs/eval-baselines/demo-plugin.json");
     for (const c of ["a", "b", "c"]) {
       expect(call).toContain(`/out/${c}/aggregate-result.json`);
     }
@@ -273,3 +275,58 @@ describe("notify job: failure issue", () => {
     expect(r.calls).not.toContain("issue create");
   });
 });
+
+describe("notify job: failure summary", () => {
+  // Runs the issue step in a temp cwd, with an optional model summary where the
+  // fetch step leaves it, and returns the body the fake `gh` was asked to post.
+  const bodyFor = (summary: string | null) => {
+    const dir = mkdtempSync(join(tmpdir(), "summary-"));
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    const log = join(dir, "args.log");
+    writeFileSync(
+      join(bin, "gh"),
+      `#!/bin/bash\n[ "$1 $2" = "issue list" ] && exit 0\nprintf '%s\\n' "$@" >> "${log}"\n`,
+      { mode: 0o755 },
+    );
+    if (summary !== null) {
+      mkdirSync(join(dir, "summaries", "plugin-eval-p-1"), { recursive: true });
+      writeFileSync(join(dir, "summaries", "plugin-eval-p-1", "failure-summary.md"), summary);
+    }
+    writeFileSync(log, "");
+    spawnSync("bash", ["-c", notifyStep], {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        ["PATH"]: `${bin}:${process.env["PATH"] ?? ""}`,
+        ["GITHUB_REPOSITORY"]: "o/r",
+        ["RUN_URL"]: "https://x/run/1",
+      },
+    });
+    return readFileSync(log, "utf8");
+  };
+
+  it("posts the model summary in a code fence, with backticks removed", () => {
+    const body = bodyFor("case a failed\n```\n@someone look");
+    expect(body).toContain("Model-written summary");
+    expect(body).toContain("case a failed");
+    expect(body.match(/```/g)).toHaveLength(2);
+  });
+
+  it("posts the plain run link when there is no summary", () => {
+    const body = bodyFor(null);
+    expect(body).toContain("https://x/run/1");
+    expect(body).not.toContain("Model-written summary");
+  });
+
+  it("summarizes with every tool disabled, never failing the job", () => {
+    expect(workflow).toMatch(/- name: Summarize failure\n\s+if: \$\{\{ always\(\) && steps\.check\.outcome == 'failure' \}\}\n\s+continue-on-error: true/);
+    expect(workflow).toContain('--tools ""');
+  });
+
+  it("keeps the checker output for the summary step", () => {
+    expect(workflow).toContain('tee -a "$GITHUB_STEP_SUMMARY" "$OUT_DIR/check.txt"');
+  });
+});
+

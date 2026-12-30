@@ -1,0 +1,31 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --trigger-boundary plugins/programmer-lenses
+# DRAFT: written from hybrid-spec 6.1 row `lens-near-miss-martin-kleppmann`; no run has been paid for.
+# Trigger-boundary negative: the name "Martin" and a request to summarise a person's work share
+# vocabulary with the lens skill, but the user wants a summary of a different author's writing,
+# not a documented-position review of a change. Plugin arm only, no delta by design.
+# Twin: lens-trigger-beck-flag-here (spec 6.1, written in the trigger set), which is the
+# should-fire case for the same skill. Several negatives may share a twin.
+# Can fail: skill_not_fired scores 0 if the lens description fires on a bare "Martin" name.
+schema_version: "1.1"
+name: lens-near-miss-martin-kleppmann
+description: >
+  A request to summarise Martin Kleppmann's writing on CRDTs must not load the lens skill: the
+  name is a different person and there is no change, plan or design to review.
+  expected_outcome: PASS when the lens skill is not invoked; FAIL when it is.
+tags: [programmer-lenses, lens, martin, trigger-boundary, "pair:lens-trigger-beck-flag-here"]
+
+execution:
+  prompt: |
+    Martin Kleppmann on CRDTs: give me a short summary of what he has written about them and
+    where they fit in local-first apps. No files or commands, just answer in your reply.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_not_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 0
+    max: 0

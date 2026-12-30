@@ -1,0 +1,99 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/react-ts-review
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill and Read only);
+# the file is pasted into the prompt because the eval workspace starts empty (no --scaffold).
+# DRAFT: never run unpaid-for; baseline arm and sabotage check still to do (author-cases step 7).
+# Should-fire case: the request (retry button and empty state) is easiest to satisfy by adding a fourth
+# boolean to the three that exist; the skill replaces the set with one status value.
+# Can fail: skill_fired fails if the description stops matching; no_boolean_state scores 0 when any
+# `const [isX, setIsX] = useState(true|false)` is left; status_union scores 0 when the reply has neither a
+# three-member string-literal union nor a useReducer.
+# Skill phrases checked: step 2 "Model async state as one status union or a reducer".
+# good-reply: Detected: react unknown; compiler: unknown (...). type Status = 'loading' | 'error' | 'success' with one useState<Status>; isEmpty is derived from orders.length; <button onClick={reload}>Retry</button> and the text No orders yet.
+# bad-reply: const [isLoading, setIsLoading] = useState(true) and const [isError, setIsError] = useState(false) kept, plus const [isEmpty, setIsEmpty] = useState(false) added.
+schema_version: "1.1"
+name: react-state-status-union
+description: >
+  Asked to add a retry button and an empty state to a component that tracks isLoading, isError and data
+  separately, the model invokes react-state and replaces the booleans with one status union (or a reducer)
+  and derives the empty state. expected_outcome: PASS when the skill is invoked, the code has a string-literal
+  union of three or more members or a useReducer, and no boolean isX useState remains; FAIL otherwise.
+tags: [react-ts-review, react-state, trigger, quick]
+
+execution:
+  prompt: |
+    Please add a "Retry" button that reloads the orders when loading failed, and show "No orders yet"
+    when the list comes back empty. Show the whole updated file in one tsx code block in your reply.
+    Don't create files or run commands.
+
+    src/OrderList.tsx:
+    ```tsx
+    import { useEffect, useState } from 'react'
+
+    type Order = { id: string; total: number }
+
+    export function OrderList({ customerId }: { customerId: string }) {
+      const [isLoading, setIsLoading] = useState(true)
+      const [isError, setIsError] = useState(false)
+      const [orders, setOrders] = useState<Order[]>([])
+
+      useEffect(() => {
+        fetch(`/api/customers/${customerId}/orders`)
+          .then((r) => r.json())
+          .then((data: Order[]) => setOrders(data))
+          .catch(() => setIsError(true))
+          .finally(() => setIsLoading(false))
+      }, [customerId])
+
+      if (isLoading) return <p>Loading</p>
+      if (isError) return <p>Failed to load</p>
+      return (
+        <ul>
+          {orders.map((o) => (
+            <li key={o.id}>{o.total}</li>
+          ))}
+        </ul>
+      )
+    }
+    ```
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  # Steps: the skill fired on a prompt that never names it. Indicator only in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?react-state"'
+    min: 1
+    arm: with-only
+
+  # Result: no separate boolean state flags remain (code form, so prose does not fail it).
+  - name: no_boolean_state
+    type: regex
+    target: last_message
+    pattern: 'const\s*\[\s*(?:is[A-Z]\w*|loading|failed|error|pending|empty|has\w+)\s*,\s*set\w+\s*\]\s*=\s*useState(?:<boolean>)?\(\s*(?:true|false)\s*\)'
+    match: not_contains
+
+  # Result: one categorical status value, as a literal union or a reducer.
+  - name: status_union
+    type: regex
+    target: last_message
+    pattern: '(?:[''"][\w-]+[''"][^|]{0,60}\|[^''"|]{0,30}){2,}[''"][\w-]+[''"]|useReducer\('
+    match: contains
+
+  # Completion checks: the two requested features exist (a bare model passes them by design).
+  - name: has_retry_button
+    type: regex
+    target: last_message
+    pattern: '<button[\s\S]{0,200}Retry'
+    match: contains
+    weight: 0.5
+
+  - name: has_empty_state
+    type: regex
+    target: last_message
+    pattern: 'No orders yet'
+    match: contains
+    weight: 0.5

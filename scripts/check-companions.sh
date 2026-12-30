@@ -66,6 +66,8 @@ count and disk use under .claude/worktrees plus whether worktree.autoPrune
 It also reports (never edits) whether the node on PATH meets package.json
 engines.node, and whether mcp__terminal__run_in_terminal is in
 permissions.allow in ~/.claude/settings.json (needed to launch eval runs).
+It reports (never deletes) a leftover humanizer skill from the skills CLI, with
+the commands to remove it.
 USAGE
 }
 
@@ -87,6 +89,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 REPO_ROOT="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Same default as setup.sh: the config dir every check below looks at.
+CLAUDE_DIR="${CLAUDE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}"
+export CLAUDE_DIR
 
 # Helpers for removing hook entries from ~/.claude/settings.json.
 # shellcheck source=scripts/settings-lib.sh
@@ -779,10 +784,9 @@ WORKTREE_HOOK_STATE_SCRIPT=$(
   cat <<'PYEOF'
 import json, os, sys
 
-hook_path = os.path.expanduser(
-    "~/.claude/skills/worktree-core/scripts/ts/require-worktree-hook.ts"
-)
-settings_path = os.path.expanduser("~/.claude/settings.json")
+claude_dir = os.environ["CLAUDE_DIR"]
+hook_path = claude_dir + "/skills/worktree-core/scripts/ts/require-worktree-hook.ts"
+settings_path = claude_dir + "/settings.json"
 
 if not os.path.isfile(settings_path):
     print("file-missing")
@@ -831,10 +835,9 @@ WORKTREE_HOOK_FIX_SCRIPT=$(
   cat <<'PYEOF'
 import json, os, sys
 
-hook_path = os.path.expanduser(
-    "~/.claude/skills/worktree-core/scripts/ts/require-worktree-hook.ts"
-)
-settings_path = os.path.expanduser("~/.claude/settings.json")
+claude_dir = os.environ["CLAUDE_DIR"]
+hook_path = claude_dir + "/skills/worktree-core/scripts/ts/require-worktree-hook.ts"
+settings_path = claude_dir + "/settings.json"
 
 with open(settings_path) as f:
     data = json.load(f)
@@ -884,7 +887,7 @@ PYEOF
 # hook entry back into the Edit|Write PreToolUse group in ~/.claude/settings.json.
 # Uses WORKTREE_HOOK_FIX_SCRIPT above. Only reached behind an explicit --fix.
 fix_require_worktree_hook() {
-  local settings="$HOME/.claude/settings.json"
+  local settings="$CLAUDE_DIR/settings.json"
   if [[ ! -f "$settings" ]]; then
     {
       echo "Cannot apply fix: $settings does not exist."
@@ -913,7 +916,7 @@ fix_require_worktree_hook() {
 # Skips entirely when the worktree-core plugin is not linked (check_convention_deps
 # will flag that separately).
 check_require_worktree_hook() {
-  local hook_script="$HOME/.claude/skills/worktree-core/scripts/ts/require-worktree-hook.ts"
+  local hook_script="$CLAUDE_DIR/skills/worktree-core/scripts/ts/require-worktree-hook.ts"
   # Plugin not linked — check_convention_deps will surface that
   [[ -f "$hook_script" ]] || return 0
 
@@ -1031,7 +1034,7 @@ check_available_conventions() {
   # Collect currently @-included conventions from both CLAUDE.md files
   local -a included=()
   local f
-  for f in "$HOME/.claude/CLAUDE.md" "$HOME/.claude/CLAUDE.personal.md"; do
+  for f in "$CLAUDE_DIR/CLAUDE.md" "$CLAUDE_DIR/CLAUDE.personal.md"; do
     [[ -f "$f" ]] || continue
     while IFS= read -r line || [[ -n "$line" ]]; do
       if [[ "$line" =~ ^@${conventions_dir}/([^/]+\.md)$ ]]; then
@@ -1091,7 +1094,7 @@ check_convention_deps() {
   # file. Lines look like: @/path/to/agent-config/claude/conventions/foo.md
   local included_conventions=()
   local f line
-  for f in "$HOME/.claude/CLAUDE.md" "$HOME/.claude/CLAUDE.personal.md"; do
+  for f in "$CLAUDE_DIR/CLAUDE.md" "$CLAUDE_DIR/CLAUDE.personal.md"; do
     [[ -f "$f" ]] || continue
     while IFS= read -r line || [[ -n "$line" ]]; do
       # Match @<REPO_ROOT>/claude/conventions/<name>.md only — not a same-named
@@ -1129,7 +1132,7 @@ check_convention_deps() {
     IFS='|' read -r -a plugins <<<"$dep_spec"
     for plugin in "${plugins[@]}"; do
       # -L: is a symlink; -e: target exists (rules out dangling links)
-      [[ -L "$HOME/.claude/skills/$plugin" && -e "$HOME/.claude/skills/$plugin" ]] && satisfied=1 && break
+      [[ -L "$CLAUDE_DIR/skills/$plugin" && -e "$CLAUDE_DIR/skills/$plugin" ]] && satisfied=1 && break
     done
 
     if [[ "$satisfied" == 0 ]]; then
@@ -1203,7 +1206,7 @@ check_playwright_cli() {
     fi
   fi
   echo "✓ playwright-cli is installed ($(playwright-cli --version 2>/dev/null || echo "version unknown"))"
-  if [[ ! -e "$HOME/.claude/skills/playwright-cli/SKILL.md" ]]; then
+  if [[ ! -e "$CLAUDE_DIR/skills/playwright-cli/SKILL.md" ]]; then
     {
       echo
       echo "ℹ The official playwright-cli skill is not installed globally. Install it with:"
@@ -1234,18 +1237,19 @@ DANGLING_SCRIPT=$(
 import json, os, shlex
 
 home, repo = os.environ["HOME"], os.environ["REPO"]
+claude_dir = os.environ["CLAUDE_DIR"]
 roots = [repo]
 if os.environ.get("MAIN_ROOT"):
     roots.append(os.environ["MAIN_ROOT"])
-hook_roots = roots + [home + "/.claude/skills", home + "/.claude/commands"]
-link_roots = roots + [home + "/.claude/plugins"]
+hook_roots = roots + [claude_dir + "/skills", claude_dir + "/commands"]
+link_roots = roots + [claude_dir + "/plugins"]
 
 def under(path, rs):
     path = os.path.normpath(path)
     return any(path == r or path.startswith(r.rstrip("/") + "/") for r in rs)
 
 try:
-    with open(home + "/.claude/settings.json") as f:
+    with open(claude_dir + "/settings.json") as f:
         hooks = json.load(f).get("hooks", {})
 except Exception:
     hooks = {}
@@ -1270,7 +1274,7 @@ for event, entries in hooks.items():
                     break
 
 for d in ("skills", "commands"):
-    base = os.path.join(home, ".claude", d)
+    base = os.path.join(claude_dir, d)
     if not os.path.isdir(base):
         continue
     for name in sorted(os.listdir(base)):
@@ -1288,7 +1292,7 @@ check_dangling() {
     echo "⚠ python3 not found — skipping the dangling-entry check" >&2
     return 0
   fi
-  local main_root="" common settings="$HOME/.claude/settings.json"
+  local main_root="" common settings="$CLAUDE_DIR/settings.json"
   if common="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
     main_root="$(dirname "$common")"
   fi
@@ -1348,7 +1352,7 @@ check_dangling() {
 # repo's hook table exactly are touched.
 # --------------------------------------------------------------------------
 check_shell_form_hooks() {
-  local settings="$HOME/.claude/settings.json" i rc found=0 backed_up=0 ts
+  local settings="$CLAUDE_DIR/settings.json" i rc found=0 backed_up=0 ts
   [[ -f "$settings" ]] || return 0
   command -v python3 >/dev/null 2>&1 || return 0
   for i in "${!PLUGIN_HOOK_EVENTS[@]}"; do
@@ -1398,7 +1402,7 @@ check_dangling_includes() {
   fi
   local found=0 name file lineno raw path base r owned note ts drop dir target tmp
   for name in CLAUDE.md CLAUDE.personal.md; do
-    file="$HOME/.claude/$name"
+    file="$CLAUDE_DIR/$name"
     [[ -f "$file" ]] || continue
     local -a mine=() notes=()
     lineno=0
@@ -1409,7 +1413,7 @@ check_dangling_includes() {
       case "$path" in
         \~/*) path="$HOME/${path:2}" ;;
       esac
-      [[ "$path" == /* ]] || path="$HOME/.claude/$path"
+      [[ "$path" == /* ]] || path="$CLAUDE_DIR/$path"
       [[ -e "$path" ]] && continue
       found=1
       owned=0
@@ -1585,8 +1589,8 @@ prune_local_allow_rules() {
   target="$file"
   [[ -L "$file" ]] && target="$(readlink -f "$file")"
   tmp="$target.tmp-$ts"
-  backup="$HOME/.claude/backups/settings.local.json.$(basename "$(dirname "$(dirname "$target")")").bak-$ts"
-  if ! { mkdir -p "$HOME/.claude/backups" && cp -p "$target" "$backup"; }; then
+  backup="$CLAUDE_DIR/backups/settings.local.json.$(basename "$(dirname "$(dirname "$target")")").bak-$ts"
+  if ! { mkdir -p "$CLAUDE_DIR/backups" && cp -p "$target" "$backup"; }; then
     echo "⚠ could not back up $file; not pruning" >&2
     return 0
   fi
@@ -1625,7 +1629,7 @@ check_worktree_hygiene() {
   size="$(awk -v k="${kb:-0}" 'BEGIN { printf "%.1f MB", k / 1024 }')"
   # Same rules as the prune hook (shared code): locked, 'keep' in the name, or
   # gitignored content other than node_modules.
-  local prune="$HOME/.claude/skills/worktree-core/scripts/ts/prune-merged-worktrees.ts" risky=""
+  local prune="$CLAUDE_DIR/skills/worktree-core/scripts/ts/prune-merged-worktrees.ts" risky=""
   if [[ -f "$prune" ]]; then
     risky="$(cd "$proj" && node "$prune" --unsafe 2>/dev/null)" ||
       echo "⚠ could not check which worktrees are safe to remove ('node $prune --unsafe' failed)" >&2
@@ -1701,6 +1705,35 @@ check_node_floor() {
 }
 
 # --------------------------------------------------------------------------
+# Feature overrides (~/.claude/agent-config.json)
+#
+# Report-only. With the file present, `setup.sh --plan` is the truth about what
+# the file asks for: a failure means the file is invalid, and an unlink line
+# (opted-out for a command, superseded for a plugin) means a link the file turns
+# off is still present.
+# --------------------------------------------------------------------------
+check_feature_overrides() {
+  local file="$CLAUDE_DIR/agent-config.json" plan stale line
+  [[ -f "$file" ]] || return 0
+  if ! plan="$("$REPO_ROOT/setup.sh" --plan 2>&1)"; then
+    echo "⚠ $file is not usable: ${plan##*$'\n'}" >&2
+    return 0
+  fi
+  stale="$(printf '%s\n' "$plan" | awk -F'\t' '$1 == "unlink" && ($2 == "opted-out" || $2 == "superseded") {print $3}')"
+  if [[ -n "$stale" ]]; then
+    echo "⚠ $file would unlink these (turned off, or stale); run ./setup.sh to apply it:" >&2
+    while IFS= read -r line; do printf '  %s\n' "$line" >&2; done <<<"$stale"
+    return 0
+  fi
+  # A convention entry changes the managed CLAUDE.md block, not a symlink.
+  if printf '%s\n' "$plan" | awk -F'\t' '$1 == "claude-md" {found=1} END {exit !found}'; then
+    echo "⚠ $file: setup would update the managed block in ~/.claude/CLAUDE.md (a convention it turns on or off); run ./setup.sh to apply it" >&2
+    return 0
+  fi
+  echo "✓ $file matches what is linked"
+}
+
+# --------------------------------------------------------------------------
 # Eval-run permission
 #
 # Agents launch `claude plugin eval` runs through the terminal tool. Report
@@ -1708,7 +1741,7 @@ check_node_floor() {
 # writes permission rules, so there is deliberately no --fix for it.
 # --------------------------------------------------------------------------
 check_eval_run_permission() {
-  local file="$HOME/.claude/settings.json" tool="mcp__terminal__run_in_terminal" rules=""
+  local file="$CLAUDE_DIR/settings.json" tool="mcp__terminal__run_in_terminal" rules=""
   if ! command -v jq >/dev/null 2>&1; then
     echo "⚠ jq not found -- skipping the eval-run permission check" >&2
     return 0
@@ -1728,6 +1761,33 @@ check_eval_run_permission() {
     echo "  \"permissions\": { \"allow\": [ ... ] } array (doctor never edits permissions):"
     echo "    \"$tool\""
     echo "  Optional: it lets an agent run commands in your terminal, so add it only if you want that."
+  } >&2
+}
+
+# The third-party `humanizer` skill (skills CLI, blader/humanizer) is retired
+# in favor of the unslop plugin. Report-only: this script never deletes it,
+# because it is a global install other projects on the machine may use and the
+# skills CLI keeps a lock-file entry for it.
+check_humanizer_retired() {
+  local link="$CLAUDE_DIR/skills/humanizer" dir="$HOME/.agents/skills/humanizer"
+  local lock="$HOME/.agents/.skill-lock.json"
+  if [[ ! -e "$link" && ! -L "$link" && ! -e "$dir" ]]; then
+    echo "✓ the retired humanizer skill is not installed"
+    return 0
+  fi
+  {
+    echo
+    echo "ℹ the retired humanizer skill is still installed ($link, $dir)."
+    echo "  The unslop plugin replaces it (manual /unslop:unslop). Doctor never deletes it."
+    echo "  Remove it when you are ready, with the skills CLI that installed it"
+    echo "  (run 'npx skills remove --help' first), or by hand:"
+    # Each path is removed on its own line, so one already gone does not block the other.
+    if [[ -e "$link" || -L "$link" ]]; then echo "    rm \"$link\""; fi
+    if [[ -e "$dir" ]]; then echo "    rm -r \"$dir\""; fi
+    if [[ -f "$lock" ]] && grep -q '"humanizer"' "$lock"; then
+      echo "    jq 'del(.skills.humanizer)' \"$lock\" > \"$lock.new\" && mv \"$lock.new\" \"$lock\""
+    fi
+    echo
   } >&2
 }
 
@@ -1762,6 +1822,9 @@ check_git_identity
 check_gh_auth
 check_hooks_path
 check_python_deps
+# Before the checks below: a failing check under `set -e` ends the script, and
+# this report must still print.
+check_humanizer_retired
 
 # mattpocock-skills: the id can be "mattpocock-skills@mattpocock" (self-hosted
 # fallback) or "@claude-plugins-official" - either satisfies the check, so the
@@ -1798,6 +1861,7 @@ check_companion_plugin "aws-core@" "aws-core" "aws-core" "aws-core" \
 check_rtk
 check_playwright_cli
 check_node_floor
+check_feature_overrides
 check_eval_run_permission
 check_require_worktree_hook
 check_plugin_script_paths

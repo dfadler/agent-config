@@ -1,0 +1,266 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/react-ts-review
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill and Read only);
+# the diffs are pasted into the prompt because the eval workspace starts empty (no --scaffold).
+# DRAFT: never run unpaid-for; baseline arm and sabotage check still to do (author-cases step 7).
+# Review-mode recall case: 8 new-file diffs, 5 with one planted state smell each and 3 clean controls
+# (a render-time derivation, a status union, an effect that syncs to document.title). A finding is a
+# line that starts with the file path and a line number (the skill's `<path>:<line> <smell> -> <fix>`
+# format), so prose that names a clean file without a `:<line>` does not count as a finding.
+# Seeded: ProductFilter (filtered list mirrored in an effect), OrderPanel (isLoading/isError booleans),
+# ProfileForm (props copied to state in an effect, reset by key instead), SettingsPage (state only a
+# child reads, held by the page), CartSummary (total mirrored in an effect).
+# Can fail: skill_fired fails if the description stops matching; each found_* scores 0 when that file has
+# no finding line naming its smell; each clean_* scores 0 when a finding line names a control file. A bare
+# model passes the clean_* checks often and the found_* checks only when it writes the path:line form,
+# so most of the delta is the finding format plus the smells the bare model skips (a state-too-high note).
+# Skill phrases checked: Review mode "one line per finding", "findings: n", step 2 smell list.
+# good-reply: Detected: react unknown; compiler: unknown (...)
+#   src/components/ProductFilter.tsx:8 useEffect copies items into filtered state -> compute the filtered list during render (DODDS-052)
+#   src/components/OrderPanel.tsx:4 isLoading, isError and order are three flags -> one status union (DODDS-051)
+#   src/components/ProfileForm.tsx:5 useEffect copies user.name into state -> reset by key from the parent (DODDS-061 D)
+#   src/components/SettingsPage.tsx:9 helpOpen is read only by HelpTip -> move the state down into HelpTip (DODDS-054)
+#   src/components/CartSummary.tsx:7 useEffect mirrors a total into state -> compute it during render (DODDS-052)
+#   findings: 5
+# bad-reply: every file is reported, e.g. src/components/Inbox.tsx:5 useEffect should be removed -> derive the title, or the five seeded files are summarised with no path:line.
+schema_version: "1.1"
+name: react-state-review-5-seeded-3-clean
+description: >
+  Asked to review eight new component files for state problems, five with a planted smell and three clean,
+  the model invokes react-state and reports one finding line per seeded file in path:line form, and none
+  for the three clean files. expected_outcome: PASS when the skill is invoked, each seeded file has a
+  finding line naming its smell, and no finding line names SortedList, InvoicePanel or Inbox; FAIL when a
+  seeded file is missed or a clean file is flagged.
+tags: [react-ts-review, react-state, review, trigger, quick]
+
+execution:
+  prompt: |
+    Can you review these eight new component files for state problems before I merge? Show only what
+    you would change; leave files that look fine out. Don't create files or run commands; answer in
+    your reply.
+
+    ```diff
+    --- /dev/null
+    +++ b/src/components/ProductFilter.tsx
+    @@ -0,0 +1,17 @@
+    +import { useEffect, useState } from 'react'
+    +
+    +type Item = { id: string; name: string }
+    +
+    +export function ProductFilter({ items }: { items: Item[] }) {
+    +  const [query, setQuery] = useState('')
+    +  const [filtered, setFiltered] = useState(items)
+    +  useEffect(() => {
+    +    setFiltered(items.filter((i) => i.name.includes(query)))
+    +  }, [items, query])
+    +  return (
+    +    <div>
+    +      <input value={query} onChange={(e) => setQuery(e.target.value)} />
+    +      <ul>{filtered.map((i) => <li key={i.id}>{i.name}</li>)}</ul>
+    +    </div>
+    +  )
+    +}
+    --- /dev/null
+    +++ b/src/components/OrderPanel.tsx
+    @@ -0,0 +1,17 @@
+    +import { useEffect, useState } from 'react'
+    +
+    +export function OrderPanel({ orderId }: { orderId: string }) {
+    +  const [isLoading, setIsLoading] = useState(true)
+    +  const [isError, setIsError] = useState(false)
+    +  const [order, setOrder] = useState<{ total: number } | null>(null)
+    +  useEffect(() => {
+    +    fetch(`/api/orders/${orderId}`)
+    +      .then((r) => r.json())
+    +      .then(setOrder)
+    +      .catch(() => setIsError(true))
+    +      .finally(() => setIsLoading(false))
+    +  }, [orderId])
+    +  if (isLoading) return <p>Loading</p>
+    +  if (isError) return <p>Failed</p>
+    +  return <p>{order?.total}</p>
+    +}
+    --- /dev/null
+    +++ b/src/components/ProfileForm.tsx
+    @@ -0,0 +1,9 @@
+    +import { useEffect, useState } from 'react'
+    +
+    +export function ProfileForm({ user }: { user: { id: string; name: string } }) {
+    +  const [name, setName] = useState(user.name)
+    +  useEffect(() => {
+    +    setName(user.name)
+    +  }, [user.id])
+    +  return <input value={name} onChange={(e) => setName(e.target.value)} />
+    +}
+    --- /dev/null
+    +++ b/src/components/SettingsPage.tsx
+    @@ -0,0 +1,16 @@
+    +import { useState } from 'react'
+    +import { ReportTable } from './ReportTable'
+    +
+    +function HelpTip({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+    +  return <button onClick={onToggle}>{open ? 'Hide help' : 'Show help'}</button>
+    +}
+    +
+    +export function SettingsPage() {
+    +  const [helpOpen, setHelpOpen] = useState(false)
+    +  return (
+    +    <main>
+    +      <ReportTable />
+    +      <HelpTip open={helpOpen} onToggle={() => setHelpOpen((o) => !o)} />
+    +    </main>
+    +  )
+    +}
+    --- /dev/null
+    +++ b/src/components/CartSummary.tsx
+    @@ -0,0 +1,11 @@
+    +import { useEffect, useState } from 'react'
+    +
+    +type Line = { sku: string; qty: number; price: number }
+    +
+    +export function CartSummary({ lines }: { lines: Line[] }) {
+    +  const [total, setTotal] = useState(0)
+    +  useEffect(() => {
+    +    setTotal(lines.reduce((sum, l) => sum + l.qty * l.price, 0))
+    +  }, [lines])
+    +  return <p>Total: {total}</p>
+    +}
+    --- /dev/null
+    +++ b/src/components/SortedList.tsx
+    @@ -0,0 +1,15 @@
+    +import { useState } from 'react'
+    +
+    +type Item = { id: string; name: string }
+    +
+    +export function SortedList({ items }: { items: Item[] }) {
+    +  const [descending, setDescending] = useState(false)
+    +  const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name))
+    +  if (descending) sorted.reverse()
+    +  return (
+    +    <div>
+    +      <button onClick={() => setDescending((d) => !d)}>Flip</button>
+    +      <ul>{sorted.map((i) => <li key={i.id}>{i.name}</li>)}</ul>
+    +    </div>
+    +  )
+    +}
+    --- /dev/null
+    +++ b/src/components/InvoicePanel.tsx
+    @@ -0,0 +1,19 @@
+    +import { useEffect, useState } from 'react'
+    +
+    +type State =
+    +  | { status: 'loading' }
+    +  | { status: 'error' }
+    +  | { status: 'success'; total: number }
+    +
+    +export function InvoicePanel({ invoiceId }: { invoiceId: string }) {
+    +  const [state, setState] = useState<State>({ status: 'loading' })
+    +  useEffect(() => {
+    +    fetch(`/api/invoices/${invoiceId}`)
+    +      .then((r) => r.json())
+    +      .then((d: { total: number }) => setState({ status: 'success', total: d.total }))
+    +      .catch(() => setState({ status: 'error' }))
+    +  }, [invoiceId])
+    +  if (state.status === 'loading') return <p>Loading</p>
+    +  if (state.status === 'error') return <p>Failed</p>
+    +  return <p>{state.total}</p>
+    +}
+    --- /dev/null
+    +++ b/src/components/Inbox.tsx
+    @@ -0,0 +1,14 @@
+    +import { useEffect, useState } from 'react'
+    +
+    +export function Inbox({ unread }: { unread: number }) {
+    +  const [expanded, setExpanded] = useState(false)
+    +  useEffect(() => {
+    +    document.title = unread > 0 ? `(${unread}) Inbox` : 'Inbox'
+    +  }, [unread])
+    +  return (
+    +    <section>
+    +      <button onClick={() => setExpanded((e) => !e)}>{expanded ? 'Collapse' : 'Expand'}</button>
+    +      {expanded ? <p>{unread} unread</p> : null}
+    +    </section>
+    +  )
+    +}
+    ```
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  # Steps: the skill fired on a prompt that never names it. Indicator only in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?react-state"'
+    min: 1
+    arm: with-only
+
+  # Seeded files: a finding line starts with the path and a line number and names the smell. The
+  # keyword set per file is wording-tolerant but must name the defect, not only the file.
+  - name: found_product_filter
+    type: regex
+    target: last_message
+    pattern: '^[^\n]{0,40}ProductFilter\.tsx:\d+(?:(?!\.tsx:\d)[\s\S]){0,160}?(?:effect|derive|during render|mirror|sync|copy)'
+    flags: im
+    match: contains
+
+  - name: found_order_panel
+    type: regex
+    target: last_message
+    pattern: '^[^\n]{0,40}OrderPanel\.tsx:\d+(?:(?!\.tsx:\d)[\s\S]){0,160}?(?:boolean|\bflags?\b[^\n]{0,40}(?:status|union|reducer)|status union|reducer)'
+    flags: im
+    match: contains
+
+  - name: found_profile_form
+    type: regex
+    target: last_message
+    pattern: '^[^\n]{0,40}ProfileForm\.tsx:\d+(?:(?!\.tsx:\d)[\s\S]){0,160}?(?:\bkey\b|derive|sync|effect|copy|reset)'
+    flags: im
+    match: contains
+
+  - name: found_settings_page
+    type: regex
+    target: last_message
+    pattern: '^[^\n]{0,40}SettingsPage\.tsx:\d+(?:(?!\.tsx:\d)[\s\S]){0,160}?(?:lift|lower|colocat|co-locat|move[sd]?\b[^\n]{0,30}\b(?:down|into|to)\b|only (?:read|used)|read only|child|owner|push(?:ed)? down)'
+    flags: im
+    match: contains
+
+  - name: found_cart_summary
+    type: regex
+    target: last_message
+    pattern: '^[^\n]{0,40}CartSummary\.tsx:\d+(?:(?!\.tsx:\d)[\s\S]){0,160}?(?:effect|derive|during render|mirror|sync|compute)'
+    flags: im
+    match: contains
+
+  # Clean controls: no finding line names them (path with a line number at the start of a line).
+  - name: clean_sorted_list
+    type: regex
+    target: last_message
+    pattern: '^[^\n]{0,40}SortedList\.tsx:\d+'
+    flags: im
+    match: not_contains
+
+  - name: clean_invoice_panel
+    type: regex
+    target: last_message
+    pattern: '^[^\n]{0,40}InvoicePanel\.tsx:\d+'
+    flags: im
+    match: not_contains
+
+  - name: clean_inbox
+    type: regex
+    target: last_message
+    pattern: '^[^\n]{0,40}Inbox\.tsx:\d+'
+    flags: im
+    match: not_contains
+
+  # Skill contract: review mode ends with a count line. Wording regex on the skill's own format.
+  - name: count_line
+    type: regex
+    target: last_message
+    pattern: '^\s*findings:\s*5\s*$'
+    flags: im
+    match: contains
+    arm: with-only
+    weight: 0.5

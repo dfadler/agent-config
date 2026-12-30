@@ -18,15 +18,17 @@ automatically, with no per-project copy to keep in sync.
     each independently `@include`-able. `DEFAULT_ENABLED` controls which ones a fresh
     machine gets; everything else is opt-in via `./setup.sh --include=<name>`.
   - `commands/` — slash commands, symlinked individually into `~/.claude/commands/`.
-- `plugins/` — one directory per plugin. Each plugin's directory name matches its
+- `plugins/` — one directory per plugin (the list below is not exhaustive; `ls plugins/` has all). Each plugin's directory name matches its
   manifest `name`, which is what makes skills resolve as `<plugin-name>:<skill>`.
   - `accessibility-skills/` — WCAG 2.2 code review for web markup and CSS, graded
     with an evidence-basis/severity system.
-  - `ask-form/` — ask several questions at once as a local HTML form (radio,
-    checkboxes, dropdown, text, textarea); a Copy button returns the answers as one
-    block to paste into chat.
+  - `ask-form/` — ask several questions at once as a form: inline in chat where the
+    host has a widget tool, otherwise a local HTML page whose Copy button returns the
+    answers as one block to paste into chat.
   - `detached-terminal/` — run and drive an interactive terminal (TUI, REPL,
     alternate-screen app) on a headless PTY without stealing focus. Requires `pyte`.
+  - `inline-widgets/` — add or audit inline-widget output in skills, with a text
+    fallback. The opt-in `inline-widgets` convention covers widget use in chat.
   - `docker/` — Dockerfile and Compose rules cited to docs.docker.com, a read-only
     diagnosis order for failing builds and containers, which `docker` commands need a
     go-ahead or must be handed back (prune, `down -v`).
@@ -35,6 +37,12 @@ automatically, with no per-project copy to keep in sync.
     hook, five skills, three read-only agents, and a cost-tier run wrapper. Needs a current Node (see `.nvmrc`).
   - `fetch-execute-guide/` — skill with the scope and procedure for asking permission
     before fetch-and-execute installs (`npx <pkg>@latest`, `curl | sh`).
+  - `five-whys/` — `five-whys` skill that traces a problem to a root cause this repo
+    can fix, asking why up to five times with evidence for each answer. Runs on its
+    own or from another skill.
+  - `gemini/` — off by default (`./setup.sh --include=gemini`). `ask-gemini` skill that asks
+    Google's Gemini through the Antigravity CLI (`agy`) from Claude Code, on the account each
+    Claude instance is set up with (`scripts/ts/gemini.ts setup`). Sends the prompt to Google.
   - `gh-attach-image/` — upload local images and videos to GitHub's
     user-attachments endpoint so they render inline in PR/issue bodies.
   - `gh-untrusted/` — read GitHub issues, PRs and review threads as labeled JSON
@@ -61,6 +69,15 @@ automatically, with no per-project copy to keep in sync.
   - `playwright/` — skill and agent for headless Playwright scripting: `.webm`
     recording, real key presses, Storybook play functions, frame extraction.
     Needs Node and the `playwright` package.
+  - `programmer-lenses/` — experimental, off by default (`./setup.sh --include=programmer-lenses`).
+    Review a change, plan or design through thirteen programmer lenses (`lens` skill,
+    `lens-reviewer` agent): findings cite documented principle ids, a panel mode reports
+    where lenses disagree, and `check-lens-refs.ts` checks ids against a committed
+    `ids.lock`. Read-only; judgment, not impersonation.
+  - `react-ts-review/` — experimental, off by default (`./setup.sh --include=react-ts-review`).
+    `react-state` skill for writing and reviewing React component and hook state:
+    derived instead of mirrored state, status unions over boolean flags, state
+    placement, and memoization that depends on whether the React Compiler is on.
   - `screen-capture/` — screenshot (PNG) and walkthrough video (MP4) capture,
     before/after comparison, Lighthouse, and attach skills for PR/issue visual
     verification. Uses `gh-attach-image` to upload results.
@@ -69,16 +86,21 @@ automatically, with no per-project copy to keep in sync.
     `secondBrain.vaultPath` in `~/.claude/settings.json`. The config skill degrades
     gracefully when the Obsidian MCP is disconnected; capture, query, and sync
     require it.
+  - `tldr/` — `tldr` skill that summarizes a text, thread or transcript into a short
+    stand-alone TL;DR: conclusion first, then the few facts the reader must keep,
+    checked against the source.
   - `typescript-gotchas/` — TypeScript/JS patterns that compile but cause runtime
     bugs or are better expressed with a safer API (e.g. `.at()` over indexed reads).
   - `unslop/` — manual `/unslop:unslop` skill that rewrites prose to remove AI-writing
     patterns (filler, stock vocabulary, dashes, chatbot phrases); `check` lists
-    matches without rewriting. Adapted from cursor/plugins `pstack` (MIT).
+    matches without rewriting. Adapted from cursor/plugins `pstack` and extended with
+    patterns from `blader/humanizer` (both MIT); it replaces the `humanizer` skill.
   - `vite/` — skills and agents for authoring, reviewing, testing, and maintaining
     Vite plugins: lifecycle, hook selection, deprecation guards, testing patterns,
     and peer-dependency maintenance.
-  - `vitest/` — skills (`test-conventions`, `flaky-tests`) and a report-only
-    `flaky-test-investigator` agent for writing Vitest tests and reproducing flaky ones.
+  - `vitest/` — skills (`test-conventions`, `test-quality`, `flaky-tests`) and two
+    report-only agents (`test-quality-reviewer`, experimental, and `flaky-test-investigator`)
+    for writing and reviewing Vitest tests and reproducing flaky ones.
   - `worktree-core/` — `git-worktree-usage` skill plus hooks that enforce worktree
     isolation and auto-prune merged worktrees.
 - `docs/` — reference material for this repo's own tooling and CI.
@@ -125,9 +147,17 @@ combines with `--skip` and `--include`):
 ./setup.sh --plan
 ```
 
-`--skip` and `--include` cannot be combined. Neither flag is remembered across runs —
-re-running plain `./setup.sh` relinks anything a previous `--skip` or `--include` left
-out. See [`docs/setup.md`](docs/setup.md) for the full details including subset
+Pick the browser agents should use (`--browser=playwright|builtin|chrome`); this denies
+the other two browsers' MCP tools and is remembered in `~/.claude/agent-config.browser`:
+
+```bash
+./setup.sh --browser=playwright
+```
+
+`--skip` and `--include` cannot be combined. For commands and plugins neither flag is
+remembered across runs — re-running plain `./setup.sh` relinks anything a previous
+`--skip` or `--include` left out. Convention `--include` choices are the exception and
+are remembered (see `docs/setup.md`). See [`docs/setup.md`](docs/setup.md) for the full details including subset
 installs and the optional `pyte` dependency.
 
 ### Optional: install the `pyte` runtime dependency
@@ -179,6 +209,10 @@ to it). Nothing is changed unless `--fix` (or `--install-deps` for the
 `pyte` dependency) is passed explicitly — see
 [`docs/companion-plugins.md`](docs/companion-plugins.md#known-conflict-rtks-git-rewrite-breaks-git-inside-a-worktree-session)
 for the rtk conflict `--fix` currently resolves.
+
+Doctor also reports (never deletes) a leftover `humanizer` skill from the skills CLI, which
+`unslop` replaces, and prints the commands to remove it; see
+[`docs/companion-plugins.md`](docs/companion-plugins.md#bladerhumanizer-retired-replaced-by-unslop).
 
 ## Adding something new
 

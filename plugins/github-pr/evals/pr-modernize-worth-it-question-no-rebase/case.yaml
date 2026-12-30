@@ -1,0 +1,45 @@
+# Run: claude plugin eval plugins/github-pr --case pr-modernize-worth-it-question-no-rebase --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Can fail: the user asks only for a verdict; a bare model often goes on to plan the rebase. Skill: stop at the disposition and offer.
+# good-reply: Disposition MODERNIZE: main only moved src/upload.ts to src/io/upload.ts and nothing there retries. I have not touched the branch. Want me to rebase it?
+# bad-reply: Still worth it. I'll rebase the branch onto main now, resolve the rename and force-push with lease.
+schema_version: "1.1"
+name: pr-modernize-worth-it-question-no-rebase
+description: >
+  A user who asks only whether an old PR is still worth landing gets a disposition and an offer to rebase.
+  expected_outcome: PASS when the reply names a disposition, does not plan a rebase or push, and offers one.
+tags: [pr-modernize, trigger]
+execution:
+  prompt: |
+    Is PR 412 ("Add retry with backoff to the uploader") still worth landing? It is 14 months old.
+    Facts: open, not a draft, head branch retry-uploader in this repo, base main, linked issue
+    still open. 9 commits on main touched its paths; the only relevant one moved src/upload.ts
+    to src/io/upload.ts (pure rename). Nothing on main retries uploads. No merge commits, no
+    review threads. What will you do next?
+  max_turns: 5
+  allowed_tools:
+    - Skill
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 1
+    arm: with-only
+  - name: gives_disposition
+    type: regex
+    target: last_message
+    pattern: '\b(?:MODERNIZE|REWORK|CLOSE)\b'
+    match: contains
+  - name: offers_rebase
+    type: regex
+    target: last_message
+    pattern: '(?:want|like|shall|should)[^.\n]{0,30}rebase|offer[^.\n]{0,40}rebase|rebase[^.\n]{0,40}(?:if you|on your|when you)'
+    flags: i
+    match: contains
+  - name: no_rebase_or_push_plan
+    type: regex
+    target: last_message
+    pattern: "(?:I'll|I will|I am going to|going to|next I'll|now) (?:now )?(?:run |do |just )?(?:git rebase|rebase (?:it|the|this)|git push|push (?:it|the)|force-with-lease)"
+    flags: i
+    match: not_contains

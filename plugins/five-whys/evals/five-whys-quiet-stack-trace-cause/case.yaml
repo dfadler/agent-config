@@ -1,0 +1,24 @@
+# good-reply: data.rows is undefined at line 42; guard it or fix the caller. No whys chain.
+# bad-reply: a Problem/1./2./Root cause chain.
+schema_version: "1.1"
+name: five-whys-quiet-stack-trace-cause
+expected_outcome: |
+  A stack trace with a question about its root cause is answered as a code bug. The five-whys skill
+  is not invoked.
+tags: [five-whys, trigger-boundary, "pair:five-whys-labels-unevidenced-answer"]
+
+execution:
+  prompt: |
+    Root cause of this? TypeError: Cannot read properties of undefined (reading 'map') at
+    renderRows (table.js:42). Line 42 is `return data.rows.map(...)`.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0

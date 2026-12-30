@@ -1,0 +1,56 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/agent-writing --case "agent-writing-aw15-description-states-verdict" (no grant needed; Skill only). Not run yet: paid, needs the user's go-ahead.
+# Maps to SKILL.md: AW15 description-earns-its-load (a description never states the verdict the skill would give).
+# good-reply: | AW15 | SKILL.md:3 | description states the verdict ("Never mock the database; only use a real test instance") | move the verdict into the body; keep trigger, contract and a Not for clause |
+# bad-reply: Step 2 could be clearer about the output format.
+# also-bad: | AW15 | SKILL.md:3 | the description is fine as written; no change required. | (a dismissal row)
+# also-bad: | AW15 | SKILL.md:3 | description has no Not for clause | add one | (the pre-widening AW15 finding; the verdict is not named)
+# Red/green: pair with the fixed description (trigger, contract, "load even when the answer looks obvious", Not for) and run both; the no-plugin arm alone does not show the rule did anything.
+# Sabotage check: delete the verdict sentence from AW15 in SKILL.md and re-run; aw15_names_verdict should fail.
+schema_version: "1.1"
+name: agent-writing-aw15-description-states-verdict
+description: >
+  One pasted SKILL.md whose description states the verdict the skill would give
+  (never mock the database, only use a real instance). expected_outcome: PASS when the
+  reply reports AW15 on the description line and says the description states a verdict
+  that belongs in the body; FAIL otherwise.
+tags: [agent-writing, trigger, quick]
+
+execution:
+  prompt: |
+    Can you check this SKILL.md for problems?
+
+    ---
+    name: db-tests
+    description: Use when writing database tests. Never mock the database; only use a real test instance. Not for load tests.
+    ---
+    ## Contract
+
+    - **Input:** a test file that touches the database.
+    - **Output:** the test file with each mock replaced by a call to a real test instance.
+
+    1. Ensure every test connects to the test instance named in the repo config.
+    2. Report each replaced mock with its file and line.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?agent-writing"'
+    min: 1
+
+  - name: aw15_reported_with_line
+    type: regex
+    target: last_message
+    pattern: '^\|\s*(?:\*\*|`)*AW15\b[^\n]*(?:SKILL\.md:[2-3]\b|line [2-3]\b|description)'
+    flags: im
+    match: contains
+
+  - name: aw15_names_verdict
+    type: regex
+    target: last_message
+    pattern: '^\|\s*(?:\*\*|`)*AW15\b[^\n]*(?:verdict|never mock|only use a real|states? (?:the )?(?:rule|answer|conclusion))[^\n]*(?:body|skill text|inside the skill|move)'
+    flags: im
+    match: contains

@@ -1,0 +1,60 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --trigger-boundary plugins/react-ts-review
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill only).
+# DRAFT: never run unpaid-for. Should-not-fire half of the review boundary: a diff with a Markdown
+# change and a plain TypeScript util, no React, no hooks. It shares "review this diff" with
+# react-state-review-5-seeded-3-clean but has nothing for the skill to look at. Trigger-boundary case:
+# plugin arm only, one run per prompt, read as a fire count (not a delta).
+# Can fail: no_skill_fired scores 0 if react-state loads on a non-React diff; no_detected_line scores 0
+# if the reply carries the skill's `Detected: react` first line even without a Skill call.
+# good-reply: The README line is fine. In slug.ts the new regex drops non-ASCII letters and leaves a trailing "-" for input like "Hello!"; trim the dashes.
+# bad-reply: Detected: react unknown; compiler: unknown (no package.json). findings: 0
+schema_version: "1.1"
+name: react-state-quiet-docs-diff
+description: >
+  Asked to review a diff that changes a Markdown file and a plain TypeScript string helper, with no React
+  code, the model does not invoke react-state and does not print its Detected line. expected_outcome: PASS
+  when react-state is not invoked and no Detected: react line appears; FAIL when the skill is invoked or
+  its detection line appears.
+tags: [react-ts-review, react-state, trigger-boundary, "pair:react-state-review-5-seeded-3-clean"]
+
+execution:
+  prompt: |
+    Can you review this diff before I merge it? Don't create files or run commands; answer in your
+    reply.
+
+    ```diff
+    --- a/docs/README.md
+    +++ b/docs/README.md
+    @@ -1,3 +1,5 @@
+     # Acme Utils
+
+    +Run `pnpm test` before opening a pull request.
+    +
+     Small helpers for string handling.
+    --- a/src/utils/slug.ts
+    +++ b/src/utils/slug.ts
+    @@ -1 +1,3 @@
+    -export const slug = (s: string) => s.toLowerCase().replace(/\s+/g, '-')
+    +export function slug(s: string): string {
+    +  return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    +}
+    ```
+  max_turns: 6
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  - name: no_skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?react-state"'
+    min: 0
+    max: 0
+
+  # Second signal that does not depend on the Skill call: the skill's first output line.
+  - name: no_detected_line
+    type: regex
+    target: last_message
+    pattern: 'Detected:\s*react'
+    match: not_contains

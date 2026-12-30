@@ -81,7 +81,8 @@ a CI failure here.
   UI prefix, kept different from the job name so the UI does not show two
   `all-checks` rows. To add a new gating check, call its reusable workflow from a job in
   `ci.yml` and add that job to the sentinel's `needs:`. Gating therefore
-  covers shell, TypeScript and Python checks; a failing Python check blocks merge.
+  covers shell, TypeScript and Python checks and the secret scan (`secret-scan.yml`,
+  see [contributing.md](contributing.md#secret-scan)); a failing Python check blocks merge.
 - **GitHub check names for reusable workflow callers** take the form
   `<caller-job-id> / <called-job-name>`, nesting one level per call. Name the
   inner job `run` (or another short neutral word) rather than repeating the check
@@ -198,7 +199,7 @@ increasing cost:
 5. **Local reproduction (`act`, via Docker) or SSH-into-the-runner
    (`mxschmitt/action-tmate`)** — last resort, and neither can diagnose a
    workflow-*syntax* error or a run that never reaches a runner (`actionlint`
-   is the required check for that; it never gets far enough to help there).
+   is the check to run for that; it never gets far enough to help there).
    For an in-progress run's actual runtime behavior: `act` doesn't guarantee
    parity with a real hosted runner (secrets handling and service containers
    are the usual divergence points) — lower value here, since every workflow

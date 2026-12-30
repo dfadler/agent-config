@@ -232,6 +232,64 @@ describe("main against a fixture tree", () => {
     });
   });
 
+  describe("import boundary", () => {
+    it("accepts imports that stay inside the plugin and bare packages", () => {
+      put("plugins/demo/scripts/a.ts", 'import { b } from "./lib/b.ts";\nimport fs from "node:fs";\n');
+      put("plugins/demo/scripts/lib/b.ts", 'export const b = 1;\n');
+      expect(check().tag).toBe("ok");
+    });
+
+    it.each([
+      ["a static import", 'import { x } from "../../../../scripts/ts/lib/run.ts";'],
+      ["a re-export", 'export * from "../../../other/x.ts";'],
+      ["a dynamic import", 'const m = await import("../../../other/x.ts");'],
+      ["a side-effect import", 'import "../../../other/x.ts";'],
+    ])("rejects %s that leaves the plugin", (_label, line) => {
+      put("plugins/demo/scripts/ts/a.ts", `${line}\n`);
+      expect(failure()).toContain("a.ts: imports '../../../");
+    });
+
+    it("rejects an import of a sibling plugin", () => {
+      plugin("other");
+      put("plugins/demo/a.ts", 'import { x } from "../other/x.ts";\n');
+      expect(failure()).toContain("outside the plugin");
+    });
+
+    it("rejects a side-effect import with a comment before the specifier", () => {
+      put("plugins/demo/a.ts", 'import /* why */ "../other/x.ts";\n');
+      expect(failure()).toContain("imports '../other/x.ts'");
+    });
+
+    it("still finds an import after a regex literal containing a quote", () => {
+      put("plugins/demo/a.ts", 'const r = /"/;\nimport "../other/x.ts";\n');
+      expect(failure()).toContain("imports '../other/x.ts'");
+    });
+
+    it("ignores import text inside a regex literal", () => {
+      put("plugins/demo/a.ts", 'const r = /import("..\\/other\\/x.ts")/;\n');
+      expect(check().tag).toBe("ok");
+    });
+
+    it("rejects an import-equals require that leaves the plugin", () => {
+      put("plugins/demo/a.ts", 'import x = require("../other/x.ts");\n');
+      expect(failure()).toContain("imports '../other/x.ts'");
+    });
+
+    it("ignores import text inside comments and string literals", () => {
+      put(
+        "plugins/demo/a.ts",
+        '// import("../other/x.ts");\n/* import "../other/y.ts"; */\nconst s = `import("../other/z.ts")`;\nconst t = \'from "../other/w.ts"\';\n',
+      );
+      expect(check().tag).toBe("ok");
+    });
+
+    it("ignores node_modules and non-source files", () => {
+      put("plugins/demo/node_modules/p/i.js", 'import "../../../../x.js";\n');
+      put("plugins/demo/notes.md", 'import "../../x.ts";\n');
+      expect(check().tag).toBe("ok");
+    });
+  });
+
   describe("hooks/hooks.json", () => {
     it("passes when absent or well-formed", () => {
       expect(check().tag).toBe("ok");

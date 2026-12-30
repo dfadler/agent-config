@@ -19,6 +19,8 @@
 //   * hooks/hooks.json, if present, parses as JSON, its top level is an
 //     object, and every command rooted at ${CLAUDE_PLUGIN_ROOT}/ names an
 //     existing executable file.
+//   * no .ts/.js file imports a relative path that resolves outside its plugin
+//     directory (a plugin installs on its own).
 //   * every row in scripts/plugin-hooks.tsv (what setup.sh registers in
 //     ~/.claude/settings.json) resolves, via the ~/.claude/skills/<plugin>
 //     link setup creates, to a file that exists under plugins/, and no
@@ -36,6 +38,8 @@ import {
   readFileSync,
   statSync,
 } from "node:fs";
+import { dirname, relative, resolve } from "node:path";
+import ts from "typescript";
 import { HOOK_TABLE_FILE, parseHookTable } from "./hook-table.ts";
 import { cliError, EXIT_FAILURE, EXIT_USAGE } from "./lib/exit-codes.ts";
 import { err, ok } from "./lib/result.ts";
@@ -320,6 +324,59 @@ const checkScripts = (scriptsDir: string): readonly string[] =>
       .map((s) => `${s}: not executable (chmod +x)`),
   );
 
+// ------------------------------------------------------------ import boundary
+
+const SOURCE_FILE = /\.[cm]?[jt]s$/;
+
+/** Module specifiers of the import nodes in a parsed file (not text in comments, strings or regexes). */
+const specifiersIn = (node: ts.Node): readonly string[] => {
+  const own =
+    (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+    node.moduleSpecifier !== undefined &&
+    ts.isStringLiteral(node.moduleSpecifier)
+      ? [node.moduleSpecifier.text]
+      : ts.isImportEqualsDeclaration(node) &&
+          ts.isExternalModuleReference(node.moduleReference) &&
+          ts.isStringLiteral(node.moduleReference.expression)
+        ? [node.moduleReference.expression.text]
+        : ts.isCallExpression(node) &&
+            node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+            node.arguments[0] !== undefined &&
+            ts.isStringLiteralLike(node.arguments[0])
+          ? [node.arguments[0].text]
+          : [];
+  return [...own, ...node.getChildren().flatMap(specifiersIn)];
+};
+
+/** Relative specifiers `file` imports, read from its syntax tree. */
+const relativeImports = (file: string, text: string): readonly string[] =>
+  specifiersIn(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)).filter(
+    (spec) => spec.startsWith("./") || spec.startsWith("../"),
+  );
+
+/** Source files under `dir`, skipping dotdirs and node_modules. */
+const sourceFiles = (dir: string): readonly string[] =>
+  entries(dir).flatMap((e) => {
+    const path = `${dir}/${e}`;
+    if (kindOf(path) === "dir") return e === "node_modules" ? [] : sourceFiles(path);
+    return SOURCE_FILE.test(e) ? [path] : [];
+  });
+
+/**
+ * A plugin installs on its own (docs/testing.md), so a relative import that
+ * resolves outside its directory (the repo's scripts/ts/lib/, another plugin)
+ * breaks the installed copy. Bare package names are not checked.
+ */
+const checkImports = (pluginDir: string): readonly string[] => {
+  const base = resolve(pluginDir);
+  return sourceFiles(pluginDir).flatMap((file) => {
+    const text = readText(file) ?? "";
+    return relativeImports(file, text)
+      .filter((spec) => relative(base, resolve(dirname(file), spec)).startsWith(".."))
+      .map((spec) => `${file}: imports '${spec}', outside the plugin (a plugin installs on its own)`);
+  });
+};
+
 const checkPlugin = (pluginDir: string): readonly string[] => {
   const pluginName = pluginDir.slice(pluginDir.lastIndexOf("/") + 1);
   const rootSkill = `${pluginDir}/SKILL.md`;
@@ -341,6 +398,7 @@ const checkPlugin = (pluginDir: string): readonly string[] => {
   return [
     ...checkManifest(pluginDir, pluginName),
     ...checkHooks(pluginDir),
+    ...checkImports(pluginDir),
     ...(kindOf(rootSkill) === "file"
       ? [
           ...checkFrontmatterDoc(rootSkill, pluginName, "plugin directory"),

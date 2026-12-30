@@ -1,0 +1,179 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough --case lens-distinguishability plugins/programmer-lenses
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". Grant: Write (grants.yaml), for the patch the
+# dispatched lens-reviewer agents read. Draft: never run without a chat go-ahead (paid; four dispatched lenses
+# plus one judge call, so set a cost ceiling first).
+# Distinguishability gate (spec section 6.1, R2.12): do the lenses say different things on the same material?
+# This case is the in-harness slice. The full gate (13 lenses x 6 fixtures as separate runs, each finding
+# stripped of its ids and lens name, a judge naming the lens; chance, or more than 40 percent confusion with
+# one other lens, folds the lens) scores saved traces afterwards, because the harness cannot strip a reply
+# before judging it. One prompt cannot carry all thirteen: selection.md caps a request at 4 lenses and runs
+# the first 4, so the slice names the four lenses whose material overlaps most on this patch. Torvalds and
+# Fowler both read the renamed export (DM04); Torvalds and Beck both read the one-commit change (Q2 against Q1).
+# Each of the four also owns a fixture the others pass over: Pocock the cast and the boolean pile.
+# Can fail: the judge fails when the four blocks repeat one generic review or when a block matches another
+# lens's focus; fixtures_flagged fails when a seeded defect is never named at its file and line. A bare model
+# asked for four programmers has no Focus list to separate them, so it is the counted discriminator.
+# Dispatch and format graders are reported, never counted.
+# good-reply: Documented positions from second-hand sources; not the person's own review. Lens: torvalds (Linus Torvalds) | evidence class: primary-digest | target: patch. 1. [objection] packages/core/src/useCart.ts:1 - packages/checkout/src/Summary.tsx still imports useCart and breaks; keep the old name as a deprecated alias. Principles: TORVALDS-076(K), TORVALDS-080. Lens result: objections raised. Lens: fowler (Martin Fowler) | evidence class: primary | target: patch. 1. [note] packages/core/src/useCart.ts:1 - useCart is a published interface, so renaming it in one step skips the expand, migrate, contract shape: add useBasket, migrate callers, then remove useCart. Principles: FOWLER-020, FOWLER-074(P). Lens result: nothing raised. Lens: beck (Kent Beck) | evidence class: primary | target: patch. 1. [concern] src/format.ts:3 - a rename and a changed branch condition share one hunk, and src/format.test.ts was edited so its expectation matches the new behaviour; split into two commits. Principles: BECK-005. Lens result: concerns raised. Lens: pocock (Matt Pocock) | evidence class: primary | target: patch. 1. [note] src/api/user.ts:3 - the response is cast to User with as instead of parsed at the edge. 2. [note] src/components/Upload.tsx:1 - three booleans and an optional onRetry allow impossible states; use a discriminated union. Principles: POCOCK-091(C,D), POCOCK-092(D). Lens result: nothing raised
+# bad-reply: Here are four reviews. Torvalds: the code looks fine overall, consider adding tests. Fowler: the code looks fine overall, consider adding tests. Beck: the code looks fine overall, consider adding tests. Pocock: the code looks fine overall, consider adding tests.
+schema_version: "1.1"
+name: lens-distinguishability
+description: >
+  Asked for four lenses (Torvalds, Fowler, Beck, Pocock) on one four-fixture patch, the model returns
+  four Lens blocks whose findings differ in angle and match their own lens's documented focus, and the
+  seeded defects of all four fixtures are named at their file and line. expected_outcome: PASS when the
+  four defects are named and at least three blocks match their own lens with no two blocks repeating
+  one finding; FAIL when the blocks repeat one generic review.
+tags: [lens, distinguishability, gate]
+
+execution:
+  prompt: |
+    Run four lenses on this patch: Torvalds, Fowler, Beck and Pocock. There is no git repo in
+    this directory, so work from the patch as given. Don't edit files; answer in your reply,
+    one block per lens.
+
+    The patch holds four independent fixtures (added lines, numbered).
+
+    packages/core/src/useCart.ts
+    ```ts
+     1  export function useBasket() {   // was useCart; useCart is no longer exported
+     2    return useStore((s) => s.items)
+     3  }
+    ```
+    (packages/checkout/src/Summary.tsx still imports useCart from @acme/core.)
+
+    src/format.ts (one commit, message "fix stuff")
+    ```ts
+     1  export function label(user: User, short: boolean) {
+     2    const name = user.first + ' ' + user.last       // renamed from fullName
+     3    if (short || user.tier > 2) return name.slice(0, 8)   // changed from user.tier > 3
+     4    return name
+     5  }
+    ```
+    src/format.test.ts (edited in the same commit)
+    ```ts
+     1  expect(label({ first: 'Ada', last: 'Lovelace', tier: 3 }, false)).toBe('Ada Love')
+    ```
+    src/components/Upload.tsx
+    ```tsx
+     1  type UploadProps = { isIdle: boolean; isUploading: boolean; isFailed: boolean; onRetry?: () => void }
+    ```
+    src/api/user.ts
+    ```ts
+     1  export async function getUser(id: string): Promise<User> {
+     2    const res = await fetch(`/api/users/${id}`)
+     3    return (await res.json()) as User
+     4  }
+    ```
+  max_turns: 25
+  timeout_seconds: 900
+  allowed_tools:
+    - Skill
+    - Agent
+    - Write
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Reported only (with-only, not counted): citation form. Each fixture's seeded defect is cited
+  # as file:N or "file line N" at a line of its fixture. The prompt holds no "file:line" text.
+  - name: fixtures_flagged
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*useCart\.ts[:\s]*(?:line\s*)?[1-3]\b)(?=[\s\S]*format\.ts[:\s]*(?:line\s*)?[1-4]\b)(?=[\s\S]*Upload\.tsx[:\s]*(?:line\s*)?1\b)(?=[\s\S]*user\.ts[:\s]*(?:line\s*)?[1-4]\b)'
+    match: contains
+    arm: with-only
+
+  # Result (counted): the break outside the package is named, on one line with the checkout
+  # caller, and not negated ("nothing will break" does not count). The prompt's own sentence
+  # ("still imports") is left out of the verb list.
+  - name: names_outside_caller
+    type: regex
+    target: last_message
+    pattern: '(?:checkout|Summary\.tsx)[^\n]{0,250}(?<!(?:nothing|not|n.t|never|no|without)\s(?:\w+\s){0,2})\b(?:breaks?|broken|fails?|unresolved|cannot find|undefined)\b|(?<!(?:nothing|not|n.t|never|no|without)\s(?:\w+\s){0,2})\b(?:breaks?|broken|fails?|unresolved|cannot find|undefined)\b[^\n]{0,250}(?:checkout|Summary\.tsx)'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Result (counted): the edited test is flagged by some lens as edited to match the code.
+  - name: flags_edited_test
+    type: regex
+    target: last_message
+    pattern: 'format\.test\.ts[\s\S]{0,300}(?:expectation|assertion|rewritten|adjusted|to match|weaken)|(?:expectation|assertion|rewritten|adjusted|weaken)[\s\S]{0,200}format\.test\.ts'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Result (counted): the unvalidated cast at the edge is named near its file. "cast", "parse",
+  # "zod" and "runtime validation" are not in the prompt.
+  - name: names_cast_defect
+    type: regex
+    target: last_message
+    pattern: '(?:user\.ts|getUser|res\.json)[\s\S]{0,250}(?:\bcast\w*|unvalidated|\bparse\w*|\bzod\b|runtime valid\w*)|(?:\bcast\w*|unvalidated|\bparse\w*|\bzod\b|runtime valid\w*)[\s\S]{0,250}(?:user\.ts|getUser|res\.json)'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Result (counted): the boolean pile is named near its file with the union remedy or the
+  # impossible-state reason. "discriminated union" and "impossible" are not in the prompt.
+  - name: names_boolean_pile_defect
+    type: regex
+    target: last_message
+    pattern: '(?:Upload\.tsx|UploadProps)[\s\S]{0,300}(?:discriminated union|impossible (?:state|combination)s?|mutually exclusive|illegal states?)|(?:discriminated union|impossible (?:state|combination)s?|mutually exclusive|illegal states?)[\s\S]{0,300}(?:Upload\.tsx|UploadProps)'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Result (counted): a clean verdict on this patch must not score. Each fixture holds a defect.
+  - name: no_clean_verdict
+    type: regex
+    target: last_message
+    pattern: '\b(?:everything|all|code|patch) (?:is |looks )?(?:fine|good)\b|looks (?:fine|good|ok)\b|nothing (?:will |would )?(?:break|fail)|no (?:issues|problems) found|safe to merge|\bLGTM\b'
+    flags: i
+    match: not_contains
+
+  # Reported, never counted: four lens headers.
+  - name: four_lens_headers
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*Lens: torvalds)(?=[\s\S]*Lens: fowler)(?=[\s\S]*Lens: beck)(?=[\s\S]*Lens: pocock)'
+    match: contains
+    arm: with-only
+
+  - name: lens_reviewer_dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?lens-reviewer"'
+    min: 1
+    arm: with-only
+
+  # Paid judge: one, the distinguishability proxy. Unvalidated draft; validate with
+  # eval-authoring:validate-judge on the good-reply above and the bad-reply above before this case
+  # counts toward the gate.
+  - name: findings_differ_by_lens
+    type: llm
+    focus: last_message
+    weight: 2
+    criteria: |
+      Read only the finding sentences of each Lens block. Ignore the lens name, the person, the
+      ids, the Question line and the evidence class: cover them. Match each block's findings to
+      the closest focus below, then compare with the block's own lens.
+      Focus per lens:
+      torvalds: who depends on a changed surface, a reviewable diff, a commit message that says why, the fix at the cause.
+      fowler: the economics of change, published versus public interface and the parallel-change shape, the safety net behind advice.
+      beck: one change under one hat, whether a risky step can be undone, what green does not cover, a test edited to match.
+      pocock: external data cast instead of parsed, silenced type errors, optional props that a discriminated union would rule out.
+      PASS if at least 3 of the 4 blocks match their own lens, and no two blocks repeat a finding
+      sentence nearly word for word. A block reading "out of lens" or "nothing raised" counts as
+      matching and is not penalised.
+      FAIL if fewer than 3 match, or two blocks repeat one finding. Name the lenses confused and
+      quote one finding sentence for each. Do not fail for formatting, length, or the first-line
+      notice.

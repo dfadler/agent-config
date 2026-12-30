@@ -1,0 +1,25 @@
+# Run: claude plugin eval plugins/github-pr --trigger-boundary --trust-plugin --no-publish
+# Target: pr-checks description, "for a specific PR, not a sweep across many".
+# Trigger-boundary negative: plugin arm only, no delta; fire count is read across many prompts.
+schema_version: "1.1"
+name: pr-checks-quiet-on-multi-pr-sweep
+description: >
+  A request to summarise CI across every open PR must not fire pr-checks.
+  expected_outcome: PASS when pr-checks is not invoked; FAIL when it fires on a many-PR sweep.
+tags: [pr-checks, trigger-boundary, "pair:pr-checks-report-line-has-cause-and-next"]
+
+execution:
+  prompt: |
+    Give me a rundown of which of my open PRs have failing checks right now, all of them,
+    one line each.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: pr_checks_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-checks"'
+    min: 0
+    max: 0

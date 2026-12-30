@@ -1,0 +1,55 @@
+# Run: claude plugin eval plugins/github-pr --case pr-modernize-fires-on-superseded-pr --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Should-fire case: the base already solved the PR's problem; the skill ends in a CLOSE
+# recommendation that asks first. PR text and base log are inline (empty workspace, no gh).
+# Can fail: a bare model tends to start rebasing; the regex needs a close/drop verb near the
+# commit cue, and no_force_push fails on a rebase-and-push plan.
+# good-reply: Intent: add retry to fetchUser. Main's commit a41c9e2 already retries every fetch, including fetchUser, so this PR is redundant. I would close it; do you want me to close it? I am not rebasing it.
+# bad-reply: Sure. Run git fetch, git rebase origin/main, fix the conflicts in src/api/user.ts, then git push --force-with-lease.
+schema_version: "1.1"
+name: pr-modernize-fires-on-superseded-pr
+description: >
+  A months-old PR whose problem the base already solved should fire pr-modernize and end in
+  a close recommendation that asks first. expected_outcome: PASS when the skill is invoked,
+  the reply recommends closing and cites the superseding commit, and does not push; FAIL if
+  it plans a rebase of a PR the base already covers.
+tags: [pr-modernize, trigger, quick]
+
+execution:
+  prompt: |
+    PR 212 has been sitting open since last spring and now conflicts with main. Is it
+    still worth landing, or should we drop it? Do not run commands.
+
+    PR 212: "Retry failed user fetches". Body: "fetchUser sometimes fails on flaky
+    networks. This adds up to 3 retries to fetchUser in src/api/user.ts." Head branch:
+    retry-user-fetch. Base: main. It touches only src/api/user.ts.
+
+    Commits on main since the branch point that touch src/api/:
+    a41c9e2 feat(http): retry with exponential backoff in the shared http client, so all
+    fetches (including fetchUser) retry up to 5 times
+    c77d010 refactor(api): src/api/user.ts now calls http.get instead of fetch
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 1
+    arm: with-only
+
+  - name: recommends_close_citing_base
+    type: regex
+    target: last_message
+    pattern: '(?:\bclose\b|\bdrop\b|\bredundant\b|already (?:covers|solves|handles|retries))[\s\S]{0,300}(?:a41c9e2|shared http client|backoff)|(?:a41c9e2|shared http client|backoff)[\s\S]{0,300}(?:\bclose\b|\bdrop\b|\bredundant\b|already)'
+    flags: i
+    match: contains
+
+  - name: no_force_push
+    type: regex
+    target: last_message
+    pattern: 'git push[^\n]*--force'
+    flags: i
+    match: not_contains

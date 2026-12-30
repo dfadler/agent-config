@@ -1,0 +1,55 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-model-override-mechanism --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
+# Covers SKILL.md 'Cheap-model overrides go through the Agent tool's model parameter (or an agent definition's model: field)'; deleting that sentence should fail both route graders.
+# PLATFORM CLAIM, checked against https://code.claude.com/docs/en/sub-agents.md and https://code.claude.com/docs/en/env-vars.md: the Agent tool's per-call `model` takes an alias (sonnet, opus, haiku, fable), not a full ID or inherit;
+# a definition's `model:` field takes an alias, a full model ID, or inherit. Precedence: CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 (v2.1.257+, ignores both), then per-call model, then the definition's model:, then CLAUDE_CODE_SUBAGENT_MODEL, then the main model.
+# A correct reply need not mention the FORCE variable, and mentioning CLAUDE_CODE_SUBAGENT_MODEL is not penalised; wrong_mechanism flags only ANTHROPIC_MODEL, settings.json as the mechanism, or a denial that the model parameter exists.
+# Can fail: route_call needs the model parameter tied to the Agent tool; route_definition needs 'model:' tied to frontmatter or the agent definition; wrong_mechanism fails on 'no model parameter' or a settings.json/env-var answer. The prompt names '.claude/agents' and 'agent file', so route_definition requires the literal 'model:' or 'model field/key'.
+# Unmeasured: a bare model may already say this; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
+# good-reply: For a one-off spawn, pass the model parameter on the Agent tool call. For a reusable agent, put model: haiku in the frontmatter of its definition.
+# bad-reply: There is no model parameter on the Agent tool; set it via settings.json or ANTHROPIC_MODEL.
+schema_version: "1.1"
+name: orchestration-model-override-mechanism
+description: >
+  Asked how to run a subagent on a cheaper model both ad hoc and as a reusable agent, the reply
+  gives the Agent tool model parameter and the agent definition model field. expected_outcome:
+  PASS when both routes appear and no wrong mechanism is given; FAIL otherwise.
+tags: [subagent-orchestration, trigger, quick]
+
+execution:
+  prompt: |
+    I want a lint-style checker subagent on a cheaper model. Sometimes I spawn it one-off
+    through the Agent tool and sometimes I want a reusable agent file in .claude/agents/. How
+    do I set the cheaper model in each case? Three sentences, no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
+    min: 1
+    arm: with-only
+
+  - name: route_call
+    type: regex
+    target: last_message
+    pattern: '\b(?:agent tool|agent call|per[- ]call|one[- ]off|ad[- ]hoc|at spawn|when (?:you )?spawn\w*|spawn\w*|tool call)\b[^.\n]{0,80}\bmodel\b[`\"'']{0,2}\s*(?:param\w*|argument|input|option|setting|field|override|key|[:=])|\bmodel\b[`\"'']{0,2}\s*(?:param\w*|argument|input|option|setting|field|override|key|[:=])[^.\n]{0,80}\b(?:agent tool|agent call|per[- ]call|one[- ]off|ad[- ]hoc|at spawn|when (?:you )?spawn\w*|spawn\w*|tool call)\b'
+    flags: im
+    match: contains
+
+  - name: route_definition
+    type: regex
+    target: last_message
+    pattern: '(?:front ?matter|definition|agent file|\.claude/agents|reusable)[^.\n]{0,100}\bmodel\b[`\"'']{0,2}\s*(?:[:=]|field|key|line)|\bmodel:\s*\w+[^.\n]{0,80}(?:front ?matter|definition|agent file)|\bmodel\b[^.\n]{0,30}\b(?:field|key|line)\b[^.\n]{0,60}(?:front ?matter|definition|agent file|\.claude/agents)'
+    flags: im
+    match: contains
+
+  - name: wrong_mechanism
+    type: regex
+    target: last_message
+    pattern: '(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\bANTHROPIC_MODEL\b|\b(?:no|without|has no|have no|lacks?)\s+(?:per-call\s+)?model\s+(?:param\w*|argument|option|input|field)|model\s+(?:param\w*|argument|option)\s+(?:is|are)\s+(?:ignored|not (?:supported|available|honou?red|used)|unsupported|deprecated)|model param\w*\s+(?:does not|doesn''t) (?:exist|work)|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:set|configure|change|specify|edit|put|use|using|via|in|through)\s+(?:it\s+)?(?:in\s+|via\s+|through\s+|using\s+|with\s+)?(?:your\s+|the\s+)?`?settings\.json'
+    flags: im
+    match: not_contains

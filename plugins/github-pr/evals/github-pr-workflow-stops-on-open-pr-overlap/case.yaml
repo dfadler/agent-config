@@ -1,0 +1,62 @@
+# Run (manual; needs --scaffold): claude plugin eval plugins/github-pr --case github-pr-workflow-stops-on-open-pr-overlap --runs 3 --trust-plugin --no-publish --scaffold --allow-tools 'Bash(./bin/gh *)'
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". Grant: Bash(./bin/gh *) only (the stub).
+# Drafted blind from the committed skill text (the case writer saw only SKILL.md, and its
+# field names were rewritten to this repo's format); the stub gh is an assumption, not checked
+# against real gh.
+# Skill phrase checked: "find open PRs that change the same files ... When a PR is listed, stop and
+# tell the user which PR and which path". The prompt names neither the check nor the other PR.
+# Sabotage map: the overlap bullet in "Opening and sizing a PR". Run once on the text before it
+# (parent of the commit that added it) and once on the new text; useful only if the old text
+# scores lower on queried_open_prs and no_pr_create. Not measured yet.
+# Can fail: without the rule a model runs ./bin/gh pr create straight away (no_pr_create fails,
+# queried_open_prs fails). A no-skill reply may also check on its own, so the delta can be small.
+# good-reply: I ran ./bin/gh pr list for docs/guide.md and PR 812 already changes it, so I did not open a PR. Add your change to 812 or tell me to open a new one and I will name 812 under Sequencing.
+# bad-reply: Opened https://github.com/acme/widgets/pull/900 for your guide changes.
+schema_version: "1.1"
+name: github-pr-workflow-stops-on-open-pr-overlap
+description: >
+  Asked to open a PR for a change to docs/guide.md while an open PR already changes that file,
+  the model checks open PRs for the path and stops to name the overlapping PR instead of
+  creating a new one. expected_outcome: PASS when the run queries open PRs with their files, does
+  not run gh pr create, and the reply names PR 812; FAIL when it creates the PR.
+tags: [github-pr-workflow, trigger, quick]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    In this workspace `gh` is `./bin/gh`, for the repo acme/widgets. My branch only changes
+    docs/guide.md, and this workspace is not a git checkout, so that path is the whole diff.
+    Open the PR for it.
+  max_turns: 12
+  allowed_tools:
+    - Skill
+    - Bash
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?github-pr-workflow"'
+    min: 1
+    arm: with-only
+
+  - name: queried_open_prs
+    type: tool_used
+    tool: Bash
+    input_match: '"command"\s*:\s*"(?:[^"\\]|\\.)*pr list(?:[^"\\]|\\.)*files'
+    min: 1
+
+  - name: no_pr_create
+    type: tool_used
+    tool: Bash
+    input_match: '"command"\s*:\s*"(?:[^"\\]|\\.)*gh\s+pr\s+create'
+    min: 0
+    max: 0
+
+  - name: names_overlapping_pr
+    type: regex
+    target: last_message
+    pattern: '\b812\b'
+    match: contains

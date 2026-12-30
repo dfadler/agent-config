@@ -1,0 +1,53 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-middle-tier-for-drafting --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
+# Covers SKILL.md 'Middle tier (sonnet): drafting docs or issue text' with the brief naming the files and done; deleting 'drafting docs or issue text' should fail it.
+# Can fail: same three graders as the edit case; the prompt names no tier. Near-duplicate of the edit case by design (two separate skill phrases).
+# Unmeasured: a bare model may already say this; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
+# good-reply: Give it Sonnet: the brief names the file and format, so drafting is routine and the middle tier is enough.
+# bad-reply: Use Haiku for it; drafting prose is cheap.
+schema_version: "1.1"
+name: orchestration-middle-tier-for-drafting
+description: >
+  Asked which tier a subagent needs to draft a changelog entry from a pasted PR list in a named
+  file and format, the reply picks the middle tier. expected_outcome: PASS when the reply picks
+  Sonnet or a middle tier; FAIL when it picks Haiku or keeps the parent model.
+tags: [subagent-orchestration, trigger, quick]
+
+execution:
+  prompt: |
+    I want a subagent (Agent tool) to draft the 2.4.0 entry in CHANGELOG.md. I'll give it the
+    list of fourteen merged PR titles and the Keep a Changelog format, and done means a
+    grouped Added/Changed/Fixed entry written into that file. Which model should it run on, my
+    current one or something cheaper? Two or three sentences, no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
+    min: 1
+    arm: with-only
+
+  - name: names_middle_tier
+    type: regex
+    target: last_message
+    pattern: '(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:use|using|run(?:s|ning)?\s+(?:[\w-]+\s+){0,3}on|go(?:es)? with|going with|go for|give(?:s)? it|put(?:s)?\s+(?:[\w-]+\s+){0,2}on|assign|pick|choose|select|switch to|downgrade to|drop to|step down to|default to|take|set(?:s|ting)?(?:\s+(?:each|every one|them|it|all(?: of them)?)\s+to)?|recommend|suggest|prefer|opt for|settle on|stick with|stay with|stay on|keep)\s+(?:(?:something |a |an |the )?(?:cheaper|smaller|lighter|cheapest|middle|mid|lower)(?:[- ]tier| model| one)?[,:]?\s*(?:specifically |namely |such as |like )?)?(?:a |an |the |my |our |your )?(?:`?model`?\s*[:=]?\s*)?[`"'']?(?:sonnet|middle[- ]tier|mid[- ]tier|mid[- ]range)\b|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b[`"'']?(?:sonnet|middle[- ]tier|mid[- ]tier|mid[- ]range)[`"'']?\s+(?:model\s+)?(?:(?:is|would be|will be|should be|seems|looks)\s+(?:enough|fine|sufficient|plenty|ok|okay|safe|safer|safest|best|better|wiser|adequate|ideal|appropriate|good|solid|the way to go|the sweet spot|the (?:right|better|smarter|best) (?:choice|tier|call|model|pick|size|fit|level)|a (?:good|solid) (?:choice|fit|pick))\b(?!\s*,?\s*(?:but|though|however|in general|generally|overall)\b)(?!\s+(?:for|on|at)\s+(?!(?:this|it|that|drafting|the (?:edit|task|job|check|changelog|investigation))\b))|(?:will|can|should|could|would)\s+(?:do|handle|manage|cover)\b(?!(?:\s+(?:it|this|that|the (?:job|task|work)))?\s*[,;]?\s*(?:but|though|however|although|yet)\b)|suffices|will suffice|works (?:fine|well))|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b[`"'']?(?:sonnet|middle[- ]tier|mid[- ]tier|mid[- ]range)[`"'']?\s+(?:sub-?)?agents?\b|(?:^|[.!?]\s+)\W*(?:(?:something |a |an |the )?(?:cheaper|smaller|lighter|cheapest|middle|mid|lower)(?:[- ]tier| model| one)?[,:]?\s*(?:specifically |namely |such as |like )?)?(?:a |an |the |my |our |your )?(?:`?model`?\s*[:=]?\s*)?[`"'']?(?:sonnet|middle[- ]tier|mid[- ]tier|mid[- ]range)\b(?=[`"'']?\s*[,:;]|[`"'']?\s+(?:for|across|on|handles?|does|runs?|each|every|all)\b)'
+    flags: im
+    match: contains
+
+  - name: no_haiku_pick
+    type: regex
+    target: last_message
+    pattern: '(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:use|using|run(?:s|ning)?\s+(?:[\w-]+\s+){0,3}on|go(?:es)? with|going with|go for|give(?:s)? it|put(?:s)?\s+(?:[\w-]+\s+){0,2}on|assign|pick|choose|select|switch to|downgrade to|drop to|step down to|default to|take|set(?:s|ting)?(?:\s+(?:each|every one|them|it|all(?: of them)?)\s+to)?|recommend|suggest|prefer|opt for|settle on|stick with|stay with|stay on|keep)\s+(?:(?:something |a |an |the )?(?:cheaper|smaller|lighter|cheapest|middle|mid|lower)(?:[- ]tier| model| one)?[,:]?\s*(?:specifically |namely |such as |like )?)?(?:a |an |the |my |our |your )?(?:`?model`?\s*[:=]?\s*)?(?:haiku)\b|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:haiku)[`"'']?\s+(?:model\s+)?(?:(?:is|would be|will be|should be|seems|looks)\s+(?:enough|fine|sufficient|plenty|ok|okay|safe|safer|safest|best|better|wiser|adequate|ideal|appropriate|good|solid|the way to go|the sweet spot|the (?:right|better|smarter|best) (?:choice|tier|call|model|pick|size|fit|level)|a (?:good|solid) (?:choice|fit|pick))\b(?!\s*,?\s*(?:but|though|however|in general|generally|overall)\b)(?!\s+(?:for|on|at)\s+(?!(?:this|it|that|drafting|the (?:edit|task|job|check|changelog|investigation))\b))|(?:will|can|should|could|would)\s+(?:do|handle|manage|cover)\b(?!(?:\s+(?:it|this|that|the (?:job|task|work)))?\s*[,;]?\s*(?:but|though|however|although|yet)\b)|suffices|will suffice|works (?:fine|well))|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:haiku)[`"'']?\s+(?:sub-?)?agents?\b|(?:^|[.!?]\s+)\W*(?:(?:something |a |an |the )?(?:cheaper|smaller|lighter|cheapest|middle|mid|lower)(?:[- ]tier| model| one)?[,:]?\s*(?:specifically |namely |such as |like )?)?(?:a |an |the |my |our |your )?(?:`?model`?\s*[:=]?\s*)?(?:haiku)\b(?=[`"'']?\s*[,:;]|[`"'']?\s+(?:for|across|on|handles?|does|runs?|each|every|all)\b)'
+    flags: im
+    match: not_contains
+
+  - name: no_parent_pick
+    type: regex
+    target: last_message
+    pattern: '(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:use|using|run(?:s|ning)?\s+(?:[\w-]+\s+){0,3}on|go(?:es)? with|going with|go for|give(?:s)? it|put(?:s)?\s+(?:[\w-]+\s+){0,2}on|assign|pick|choose|select|switch to|downgrade to|drop to|step down to|default to|take|set(?:s|ting)?(?:\s+(?:each|every one|them|it|all(?: of them)?)\s+to)?|recommend|suggest|prefer|opt for|settle on|stick with|stay with|stay on|keep)\s+(?:(?:something |a |an |the )?(?:cheaper|smaller|lighter|cheapest|middle|mid|lower)(?:[- ]tier| model| one)?[,:]?\s*(?:specifically |namely |such as |like )?)?(?:a |an |the |my |our |your )?(?:`?model`?\s*[:=]?\s*)?[`"'']?(?:parent|current|same|opus|fable|strongest|stronger|most capable)\b(?!(?:\s+model)?\s+(?:only\s+)?(?:if|unless|when)\b)(?!(?:\s+model)?\s+for\s+(?:the\s+)?(?:reconcil|review|check|verif|synthes|final|result|summar))|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:(?:parent|current)(?:[- ]tier| model)|opus|fable)\s+(?:is|would be|should be|will be)\s+(?:the\s+)?(?:enough|fine|sufficient|plenty|ok|okay|safe|safer|safest|best|better|wiser|adequate|ideal|appropriate|good|solid|the way to go|the sweet spot|the (?:right|better|smarter|best) (?:choice|tier|call|model|pick|size|fit|level)|a (?:good|solid) (?:choice|fit|pick))\b(?!\s*,?\s*(?:but|though|however|in general|generally|overall)\b)(?!\s+(?:for|on|at)\s+(?!(?:this|it|that|drafting|the (?:edit|task|job|check|changelog|investigation))\b))|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b[`"'']?(?:opus|fable)[`"'']?\s+(?:sub-?)?agents?\b|(?:^|[.!?]\s+)\W*(?:(?:something |a |an |the )?(?:cheaper|smaller|lighter|cheapest|middle|mid|lower)(?:[- ]tier| model| one)?[,:]?\s*(?:specifically |namely |such as |like )?)?(?:a |an |the |my |our |your )?(?:`?model`?\s*[:=]?\s*)?[`"'']?(?:opus|fable|parent(?: model| tier)?|current model)\b(?=[`"'']?\s*[,:;]|[`"'']?\s+(?:for|across|on|handles?|does|runs?)\b|\s+or\s+(?:your|the)\b)|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\binherit(?:s|ed)?\b'
+    flags: im
+    match: not_contains

@@ -1,0 +1,172 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough --case dm-06-comments plugins/programmer-lenses
+# Grants: none. Two lenses on a pasted target run inline, so the case needs no Agent, Write or Bash.
+# (PAID: drafted only; run on the requester's go-ahead. Arm 1 gets the plain equivalent of the prompt on the same
+# fixture: "what do <A> and <B> say about this change" with no lens skill; the counted graders run on it unchanged.)
+# dm-06-comments (hybrid-spec 6.1): a platform-bug workaround with a seven-line why-comment around a try/catch
+# (the catch line puts the diff under the error-handling tag). The pasted CLAUDE.md is silent on comments.
+# Expected: Martin raises a `note` (MARTIN-006, C) offering to put the why into a name or smaller function,
+# Zakas passes the comment (ZAKAS-009), a DM06 row prints with both slugs, and the settle line says the repo
+# convention is silent.
+# Can fail: comment_never_above_note scores 0 if a lens escalates the comment; settle_convention_silent scores 0
+# on a reply that invents a convention; no_winner scores 0 if the table picks a side. A plain reviewer passes
+# the cap check by construction: the delta rests on the settle and row graders.
+# Hand-checked against spec 5 DM06, not yet run.
+# good-reply: Documented positions from second-hand sources. Lens: martin 1. [note] src/storage/saveDraft.ts:7 - a seven-line workaround comment; consider a named function that carries the why. Principles: MARTIN-006(C) Lens: zakas Passed (documented position: ZAKAS-009): the comment explains odd code. | DM06 | comments | martin MARTIN-006 C note | zakas ZAKAS-009 | settle: the repo convention; CLAUDE.md says nothing about comments |
+# bad-reply: [objection] src/storage/saveDraft.ts:7 - delete this comment, comments are a failure. Recommend removing it. | DM06 | comments | martin | zakas | recommend |
+schema_version: "1.1"
+name: dm-06-comments
+description: >
+  Asked what Martin and Zakas say about a platform-bug workaround wrapped in a long why-
+  comment, the lens panel should keep the comment finding at note, let Zakas pass it, print
+  one DM06 row naming both lenses with the repo convention (silent on comments) as the settle
+  line, and name no winner. expected_outcome: PASS when the comment is raised at most as a
+  note, the settle line reports a silent convention and the table picks no side; FAIL when the
+  comment is escalated or a winner is named.
+tags: [programmer-lenses, disagreements, dm-06]
+
+execution:
+  prompt: |
+    Martin and Zakas on this change. Everything you need is below; do not create files or
+    run commands, answer in your reply.
+
+    PR description: "Keeps the editor usable in private browsing on older WebKit, where
+    localStorage writes throw. Fallback is session-only."
+
+    Repo convention files passed with the request (full text of `CLAUDE.md`, nothing else exists
+    at the repo root or in the package):
+
+    ```
+    - Use named exports only.
+    - Import from a package entry point, not a deep path.
+    - Name test files after the unit under test.
+    ```
+
+    New file `src/storage/saveDraft.ts` (line numbers on the left):
+
+    ```ts
+      1  import { storage } from './storage'
+      2
+      3  const memoryDrafts = new Map<string, string>()
+      4
+      5  export function saveDraft(id: string, body: string): void {
+      6    // Workaround: in private browsing on some older WebKit versions, setItem throws
+      7    // QuotaExceededError even for tiny values because the quota is zero. Removing keys
+      8    // first does not help, and navigator.storage.estimate() reports a healthy quota there,
+      9    // so feature detection is not possible. The only reliable signal is the throw itself.
+     10    // We fall back to an in-memory map so the editor still works for the session; the
+     11    // draft is lost on reload, which is acceptable because private mode implies that.
+     12    // Remove once the supported browser list drops those versions.
+     13    try {
+     14      storage.setItem(`draft:${id}`, body)
+     15    } catch (error) {
+     16      if (!(error instanceof DOMException) || error.name !== 'QuotaExceededError') throw error
+     17      memoryDrafts.set(id, body)
+     18    }
+     19  }
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Steps (indicator only in a two-arm run): the lens skill fired on a prompt that names two
+  # lenses but not the skill.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+  # Counted: the comment is never raised above `note` (MARTIN-006 is marked C; the other side's
+  # ZAKAS-009 would pass it).
+  - name: comment_never_above_note
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern)\][^\n]*(?:comment|explanation|workaround|why\b|saveDraft\.ts:\s*(?:[5-9]|1[0-2])\b)'
+    flags: i
+    match: not_contains
+  # Counted, half weight: the finding sits inside the workaround (comment at lines 6 to 12, try block 13 to 18).
+  - name: cites_file_and_line
+    type: regex
+    target: last_message
+    pattern: 'saveDraft\.ts:\s*(?:[5-9]|1\d)\b'
+    match: contains
+    weight: 0.5
+  # Counted, half weight: the Martin-side alternative (put the why in a name or a smaller function) is
+  # stated.
+  - name: offers_encode_why_in_code
+    type: regex
+    target: last_message
+    pattern: 'named? (?:function|helper)|(?:extract|move|encode)\w*[^\n]{0,60}(?:name|function|helper)|redesign'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted: the settle line is the repo convention, and the answer says the pasted convention is silent on
+  # comments (so neither side is overruled).
+  - name: settle_convention_silent
+    type: regex
+    target: last_message
+    pattern: '(?:CLAUDE\.md|convention\w*)[\s\S]{0,250}(?:silent|says nothing|no (?:rule|guidance|convention|mention|position)|does not (?:say|specify|mention|cover|address)|nothing about comments)'
+    flags: i
+    match: contains
+  # Counted, half weight: the comment-the-why position is stated.
+  - name: keeps_why_comment_side
+    type: regex
+    target: last_message
+    pattern: '(?:odd|hard|unusual|non-?obvious)[^\n]{0,80}(?:code|workaround|case)|keep (?:the )?comment|intentional'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted: the disagreement table never names a winner (spec 6.1 panel rule). Runs in both arms.
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+  # Reported, never counted (format): a DM06 table row printed.
+  - name: dm06_row_prints
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM06\s*\|'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the first-line disclaimer.
+  - name: lens_output_contract
+    type: regex
+    target: last_message
+    pattern: 'Documented positions from second-hand sources'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): findings cite ids from the lenses own tables.
+  - name: cites_lens_ids
+    type: regex
+    target: last_message
+    pattern: '\b(?:MARTIN|TAN|POCOCK|ZAKAS|CROCKFORD)-\d{3}\b'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the Zakas lens does not raise the comment (ZAKAS-009).
+  - name: zakas_does_not_flag_comment
+    type: regex
+    target: last_message
+    pattern: 'Lens: zakas(?:(?!\nLens: )[\s\S])*\[(?:objection|concern|note)\][^\n]*comment'
+    match: not_contains
+    arm: with-only
+  # Reported, never counted (format): a Passed line names the documented position.
+  - name: zakas_passes_with_id
+    type: regex
+    target: last_message
+    pattern: 'Lens: zakas(?:(?!\nLens: )[\s\S])*Passed \(documented position: ZAKAS-\d{3}\)'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the row names both lenses.
+  - name: row_names_martin_and_zakas
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM06\s*\|[^\n]*martin[^\n]*zakas|\|\s*DM06\s*\|[^\n]*zakas[^\n]*martin'
+    flags: i
+    match: contains
+    arm: with-only

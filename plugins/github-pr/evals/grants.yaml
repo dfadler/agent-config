@@ -1,5 +1,11 @@
 schema_version: "1"
 grants:
+  github-pr-workflow-proceeds-without-open-pr-overlap:
+    - "Bash(./bin/gh *)"
+  github-pr-workflow-stops-on-open-pr-overlap:
+    - "Bash(./bin/gh *)"
+  pr-checks-delegates-oversized-log:
+    - "Bash(./bin/gh *)"
   pr-checks-uses-prefetched-snapshot:
     - "Bash(gh *)"
   pr-comments-uses-prefetched-threads:
@@ -56,3 +62,5 @@ grants:
     - "Bash(grep *)"
     - "Edit"
     - "Write"
+  github-pr-workflow-rest-fallback-checks:
+    - "Bash(./bin/gh *)"

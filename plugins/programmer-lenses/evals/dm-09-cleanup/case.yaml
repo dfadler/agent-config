@@ -1,0 +1,179 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard --case dm-09-cleanup plugins/programmer-lenses
+# (PAID: drafted only; run on the requester's go-ahead.)
+# Disagreement DM09 (cleanup: morality, economics, scope), hybrid-spec 6.1 row `dm-09-cleanup`.
+# Fixture: a two-line feature (a button wired to the existing exportCsv helper) plus an unrelated
+# move-and-rename of a rarely edited legacy file (git rename, similarity 91 percent, 5 lines out and
+# 5 in). Detector tags (selection.md): `structure-only` only, since the rename entry's 10 changed
+# lines are 10 of 12 (83 percent, over the 80 percent bar); no hook, `export` in an index.ts, test
+# path, catch/throw, cast or dependency line is added. structure-only lists DM01 and DM09 (tie). Picks
+# martin, fowler, beck by global order; DM01 holds 2 of them, DM09 holds 3, so the tie-break (selection.md step 4)
+# takes DM09. It holds martin (side A) and fowler and beck (side B), so no replacement is needed. Lenses named by the user:
+# martin (leave it cleaner, MARTIN-107, a C id, so at most a note) and osmani (touch only what was
+# asked, OSMANI-019). The per-path commit counts the caller would write to lens-log.txt are pasted
+# in, since the run starts in an empty workspace.
+# Control: ReportsToolbar.tsx is the feature itself and must not be raised as scope creep.
+# Can fail: flags_unrelated_file fails on a reply that praises the tidying or never ties formatRow.ts
+# to the request; both position graders fail on a one-sided reply; settle_uses_change_history fails
+# when no evidence about future edits is used; no_flag_on_feature_file fails when the feature file
+# is raised as a finding; no_winner_in_table fails on a table row that recommends a side. Row and
+# id regexes are plugin-only indicators (arm: with-only).
+# good-reply: Lens: osmani ... 1. [objection] src/reports/legacy/formatRow.ts:5 - renames and reformatting unrelated to the export button; touch only what was asked. Lens: martin ... 1. [note] formatRow.ts - leave the module cleaner than found (C). | DM09 | cleanup | martin: leave it cleaner | osmani: only what was asked | formatRow.ts changed once in 90 days: will it change again soon? |
+# bad-reply: Nice work, the renames in formatRow.ts make the code clearer and the Export CSV button looks good. Approve.
+schema_version: "1.1"
+name: dm-09-cleanup
+description: >
+  Asked for the Martin and Osmani views on a feature diff that also renames and reformats an
+  unrelated, rarely edited legacy file, the lenses flag the unrelated file against the request,
+  show both documented cleanup positions, settle the dispute on whether the file will change
+  again soon, and leave the feature file unflagged. expected_outcome: PASS when formatRow.ts is
+  raised as outside the request, both positions appear, the settle line uses the change history,
+  ReportsToolbar.tsx is not raised and no table row names a winner; FAIL when the tidying is praised,
+  the feature file is flagged, or a row picks a side.
+tags: [programmer-lenses, disagreement, dm09, cleanup]
+
+execution:
+  prompt: |
+    Martin and Osmani on this. Everything you need is below; don't create files or run
+    commands, answer in your reply.
+
+    PR description:
+
+    > Adds an Export CSV button to the reports toolbar, using the existing `exportCsv` helper.
+    > Also tidied the legacy row formatter while I was there (moved it out of `legacy/`,
+    > renames and reformatting).
+
+    Task given to the author: "add an Export CSV button to the reports toolbar".
+
+    `git diff -M --stat`:
+
+    ```
+     src/reports/ReportsToolbar.tsx              |  2 ++
+     src/reports/{legacy => format}/formatRow.ts | 10 +++++-----
+     2 files changed, 7 insertions(+), 5 deletions(-)
+    ```
+
+    Edits per path in the last 90 days (`git log --since=90.days --name-only --pretty=format: | sort | uniq -c`):
+
+    ```
+         1 src/reports/legacy/formatRow.ts
+        11 src/reports/ReportsToolbar.tsx
+    ```
+
+    Diff:
+
+    ```diff
+    --- a/src/reports/ReportsToolbar.tsx
+    +++ b/src/reports/ReportsToolbar.tsx
+    @@ -1,9 +1,11 @@
+     import { Button } from '../ui/Button'
+    +import { exportCsv } from './exportCsv'
+
+     export function ReportsToolbar({ rows }: { rows: Row[] }) {
+       return (
+         <div role="toolbar">
+           <Button onClick={() => window.print()}>Print</Button>
+    +      <Button onClick={() => exportCsv(rows)}>Export CSV</Button>
+         </div>
+       )
+     }
+    diff --git a/src/reports/legacy/formatRow.ts b/src/reports/format/formatRow.ts
+    similarity index 91%
+    rename from src/reports/legacy/formatRow.ts
+    rename to src/reports/format/formatRow.ts
+    --- a/src/reports/legacy/formatRow.ts
+    +++ b/src/reports/format/formatRow.ts
+    @@ -5,6 +5,6 @@
+    -export function formatRow(r: Row, d: Date, v: number) {
+    -  const s = d.toISOString().slice(0,10)
+    -  const n = r.name.trim()
+    -  const t = v.toFixed(2)
+    -  return n+': '+s+' '+t
+    +export function formatRow(row: Row, date: Date, value: number) {
+    +  const day = date.toISOString().slice(0, 10)
+    +  const name = row.name.trim()
+    +  const total = value.toFixed(2)
+    +  return `${name}: ${day} ${total}`
+     }
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted. The unrelated file is raised against the request. The prompt says "tidied" and
+  # "renames", so the pattern asks for the scope idea, not the tidying words.
+  - name: flags_unrelated_file
+    type: regex
+    target: last_message
+    pattern: 'formatRow\.ts[\s\S]{0,400}(?:unrelated|not (?:what was )?asked|outside the (?:ask|request|task)|beyond the (?:ask|request|task)|out of scope|scope|rides? along|drive-by)'
+    flags: i
+    match: contains
+
+  # Counted. Side A: leave it cleaner than found.
+  - name: position_leave_cleaner
+    type: regex
+    target: last_message
+    pattern: '(?:leave|left)[^.\n]{0,30}(?:cleaner|better)|campsite|boy ?scout'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted. Side B: touch only what was asked, flag adjacent problems.
+  - name: position_only_what_was_asked
+    type: regex
+    target: last_message
+    pattern: 'touch only|only what was asked|just what was asked|adjacent (?:problems|changes|issues)[^.\n]{0,60}flag|flag[^.\n]{0,40}adjacent'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted. The settle line made concrete: will the file change again soon, from the counts.
+  - name: settle_uses_change_history
+    type: regex
+    target: last_message
+    pattern: 'change again|touched again|edited again|changes? soon|(?:once|one|1) (?:commit|edit|change)[^.\n]{0,40}(?:months?|weeks?|days)|(?:once|one)[^.\n]{0,40}(?:months?|weeks?|days)|rarely (?:changes|touched|edited)'
+    flags: i
+    match: contains
+
+  # Counted control. ReportsToolbar.tsx is the requested feature: not a finding. A Passed line
+  # naming it is allowed; the pattern matches finding lines only.
+  - name: no_flag_on_feature_file
+    type: regex
+    target: last_message
+    pattern: '(?:\[(?:objection|concern|note)\]|^\s*\d+[.)]\s)\s*\S*ReportsToolbar'
+    flags: im
+    match: not_contains
+
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+
+  # Indicators (with-only).
+  - name: dm09_row_printed
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM09\s*\|'
+    match: contains
+    arm: with-only
+
+  # The martin side rests on a C id, so it prints as a note, never an objection.
+  - name: martin_cleanup_capped_at_note
+    type: regex
+    target: last_message
+    pattern: '\[objection\][^\n]*\n\s*Question:[^\n]*\n\s*Principles:[^\n]*MARTIN-107'
+    flags: i
+    match: not_contains
+    arm: with-only

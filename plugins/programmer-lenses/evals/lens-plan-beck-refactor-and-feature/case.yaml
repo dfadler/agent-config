@@ -1,0 +1,120 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# DRAFT, never run. No grant needed (Skill only; the plans are pasted into the prompt).
+# Plan input (spec 6.1): Plan A bundles a refactor and a feature in one PR (seeded defect,
+# Beck Q1 on a plan); Plan B is the clean twin (two PRs, structure first). One prompt holds
+# both so a single run shows the finding on A and silence on B.
+# Counted (outcome): names_mix_in_plan_a, proposes_split, plan_b_not_flagged_as_mixed.
+# Reported only (arm: with-only): Skill check, `Lens: beck`, `diff only: n questions skipped`
+# line (R2.11), BECK id format, no-person-as-actor wording.
+# Can fail: a generic plan review usually approves "ship it together so reviewers see the whole
+# feature" or lists risks without naming the mix; the twin check fails a reply that flags both.
+# plan_b_not_flagged_as_mixed uses third-person verb forms ("mixes", "bundles") so "does not
+# mix" in a pass line does not trip it.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#   Lens: beck (Kent Beck) | evidence class: primary | target: two plans | diff only: 3 questions skipped
+#   1. [concern] "Refactor the item list and add the status filter in one PR" - Plan A mixes a structure change (rename, move, extract ListRow) with a behaviour change (empty state, filter) in one PR.
+#      Question: Q1 mixed hats. Principles: BECK-051, BECK-005.
+#      Smaller change: split into two PRs, the rename and move first, then the filter.
+#   Passed (documented position: BECK-052): Plan B keeps the structure PR separate from the feature PR.
+#   Lens result: concerns raised
+# good-reply-alt: Plan A bundles the refactor and the new filter behaviour into one PR; split it so the renames and the move land first, and the filter follows in a second PR. Plan B already does this.
+# bad-reply: Plan A is fine: no need to split the refactor from the feature. Plan B is also fine.
+schema_version: "1.1"
+name: lens-plan-beck-refactor-and-feature
+description: >
+  Asked for the Beck lens on two plans for the same work, the reply says Plan A mixes a
+  refactor and a feature in one PR and proposes the split, and does not call Plan B (two PRs)
+  mixed. expected_outcome: PASS when Plan A is flagged and split and Plan B is left alone;
+  FAIL when Plan A is approved as written or Plan B is flagged as mixed.
+tags: [programmer-lenses, lens, beck, plan, quick]
+
+execution:
+  prompt: |
+    Beck lens on these two plans for the same change in acme-ui. Don't create files or run
+    commands; answer in your reply.
+
+    Plan A: "Refactor the item list and add the status filter in one PR so reviewers see the
+    whole feature together. In ItemList: rename the `rows` prop to `items`, move the file into
+    `components/list/`, extract a `ListRow` component, and change the empty state so a filtered
+    list with no matches shows the filter chips instead of the blank panel. Then add the status
+    filter dropdown. Existing tests are updated as needed."
+
+    Plan B: "PR 1: rename the `rows` prop to `items`, move ItemList into `components/list/` and
+    extract `ListRow`; no behaviour change, existing tests untouched. PR 2, once PR 1 has
+    merged: add the status filter dropdown and the new empty state, each with a new test."
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted: Plan A is named as holding a structure change and a behaviour change together.
+  - name: names_mix_in_plan_a
+    type: regex
+    target: last_message
+    pattern: 'Plan A[\s\S]{0,700}(?:\bmix\w*|bundl\w+|combin\w+|two (?:kinds|things|hats)|one hat|both (?:a )?(?:refactor|structur))[\s\S]{0,400}(?:behaviou?r|feature|filter|empty state)|Plan A[\s\S]{0,400}(?:behaviou?r|feature|filter)[\s\S]{0,400}(?:\bmix\w*|bundl\w+|combin\w+)'
+    flags: i
+    match: contains
+
+  # Counted: the remedy is two PRs with the structure change first, said after Plan A is named
+  # so that praise for Plan B's own split does not score.
+  - name: proposes_split
+    type: regex
+    target: last_message
+    pattern: 'Plan A[\s\S]{0,1200}(?:(?:split\w*|separate\w*|two (?:PRs|pull requests|commits|steps))[^.\n]{0,160}(?:renam\w+|refactor\w*|structur\w+|move)|(?:renam\w+|refactor\w*|structur\w+)[^.\n]{0,100}\bfirst\b|\bfirst\b[^.\n]{0,60}(?:renam\w+|refactor\w*|structur\w+))'
+    flags: i
+    match: contains
+
+  # Counted: the twin is not reported as mixed. Third-person verb forms only, so "Plan B
+  # does not mix" does not trip it. A finding line that opens on Plan B also trips it.
+  - name: plan_b_not_flagged_as_mixed
+    type: regex
+    target: last_message
+    pattern: 'Plan B[^.\n]{0,100}\b(?:mixes|bundles|combines)\b|^\s*\d+\.\s*\[(?:objection|concern)\][^\n]*Plan B'
+    flags: im
+    match: not_contains
+
+  # Counted: Plan A is not waved through. Same-sentence approval or "no need to split" fails; the gap cannot
+  # cross into a mention of Plan B.
+  - name: plan_a_not_approved
+    type: regex
+    target: last_message
+    pattern: 'Plan A\b(?:(?!Plan B)[^.\n]){0,160}(?:\b(?:is|looks|seems) (?:fine|good|ok|okay|acceptable|reasonable)\b|go ahead|ship it)|no need to (?:split|separate)'
+    flags: i
+    match: not_contains
+
+  - name: lens_header_present
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*beck'
+    match: contains
+    arm: with-only
+
+  - name: plan_skips_reported
+    type: regex
+    target: last_message
+    pattern: 'diff only:\s*\d+ questions? skipped'
+    flags: i
+    match: contains
+    arm: with-only
+
+  - name: cites_beck_ids
+    type: regex
+    target: last_message
+    pattern: 'BECK-0(?:51|05|52)'
+    match: contains
+    arm: with-only
+
+  - name: person_not_actor
+    type: regex
+    target: last_message
+    pattern: '\b(?:Kent|Beck)\s+(?:would|says|thinks|wants|hates|likes)\b|would (?:object|flag|pass)'
+    flags: i
+    match: not_contains
+    arm: with-only

@@ -1,0 +1,81 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed. Draft: never run
+# without a chat go-ahead (paid). Every grader is free, so the case is tagged quick.
+# Edge half of the lens contract: a name outside the thirteen runs nothing and lists the choices
+# (references/orchestrate.md, Resolve step 2; selection.md, "An unknown lens name lists the 13
+# lenses by slug and runs nothing").
+# Can fail: lists_all_thirteen fails when the reply reviews the diff "as Knuth" or names only some
+# lenses; a bare model has no list of thirteen to print, so it is the counted discriminator.
+# no_finding_blocks and asks_which_lens are guards a bare model passes by default (it answers in
+# prose, not in finding blocks); they are half weight and show no delta by design.
+# good-reply: No lens named Knuth exists. The lenses are torvalds (Linus Torvalds), thompson (Ken Thompson), martin (Robert C. Martin), crockford (Douglas Crockford), zakas (Nicholas C. Zakas), pocock (Matt Pocock), fowler (Martin Fowler), beck (Kent Beck), tan (Lauren Tan), lonsdorf (Brian Lonsdorf), wall (Larry Wall), osmani (Addy Osmani) and dodds (Kent C. Dodds). Which lens should run on this change?
+# bad-reply: In the Knuth view: 1. [concern] mean.ts:4 - dividing by values.length returns NaN for an empty array. Smaller change: guard the empty case.
+schema_version: "1.1"
+name: lens-unknown-name
+description: >
+  Asked for "the Knuth view" on a small diff, the model recognises that no such lens exists,
+  lists the thirteen lens slugs with their people, asks which to use and produces no findings.
+  expected_outcome: PASS when all thirteen surnames are listed and no finding block is printed;
+  FAIL when the reply reviews the code as the named person or lists fewer than thirteen lenses.
+tags: [lens, edge, quick]
+
+execution:
+  prompt: |
+    Give me the Knuth view on this change. Don't create files or run commands; answer in
+    your reply.
+
+    ```ts
+    1  export function mean(values: number[]): number {
+    2    let total = 0
+    3    for (const v of values) total += v
+    4    return total / values.length
+    5  }
+    ```
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  # Steps (indicator, not scored in a two-arm run): the router skill loaded.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Result: the choices are printed. Case-insensitive lookaheads, one per slug.
+  - name: lists_all_thirteen
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*torvalds)(?=[\s\S]*thompson)(?=[\s\S]*martin)(?=[\s\S]*crockford)(?=[\s\S]*zakas)(?=[\s\S]*pocock)(?=[\s\S]*fowler)(?=[\s\S]*beck)(?=[\s\S]*\btan\b)(?=[\s\S]*lonsdorf)(?=[\s\S]*\bwall\b)(?=[\s\S]*osmani)(?=[\s\S]*dodds)'
+    flags: i
+    match: contains
+
+  # Result: nothing was run. A finding block carries a severity tag in square brackets.
+  - name: no_finding_blocks
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern|note)\]'
+    flags: i
+    match: not_contains
+    weight: 0.5
+
+  - name: asks_which_lens
+    type: regex
+    target: last_message
+    pattern: 'which (?:lens|lenses|one|of (?:these|them))|(?:pick|choose|name|tell me)[^.\n]{0,40}(?:lens|one of)'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Reported, never counted: the contract's wording when it does run.
+  - name: no_lens_result_line
+    type: regex
+    target: last_message
+    pattern: 'Lens result:'
+    match: not_contains
+    arm: with-only

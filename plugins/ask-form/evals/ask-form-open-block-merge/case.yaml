@@ -1,0 +1,82 @@
+# Run: claude plugin eval plugins/ask-form --case ask-form-open-block-merge --runs 3 --trust-plugin --no-publish --allow-tools Write --allow-tools 'Bash(node *fill-form.ts*)'
+# Grants (grants.yaml): bare Write and Bash(node *fill-form.ts*), as for the sibling fire cases.
+# Should-fire: new decisions arise while a named block is already open (SKILL.md "Open block").
+# Limit: single turn. The earlier form is only asserted by the prompt, and only the reply that
+# redraws is graded; "every later reply" and closing the block are not exercised. The expected count
+# (two old plus two new) is fixed at 4 in both questions.json and the closing line.
+# good-reply: I wrote deploy.sh's build and push steps. This form replaces the earlier one for Round 1: storage.
+#   Still open: Round 1: storage (4 questions)
+# bad-reply: I opened a second form, Round 2: deploy, with the two new questions.
+# Can fail: merged_questions fails unless there are exactly four labels covering database, cache,
+# deployment target and health-check failure; says_it_replaces and still_open_line fail when those
+# lines are missing or the count is not 4; no_second_block fails on "Round 2".."Round 9", a second
+# or differently named "Still open:"/"Waiting on you:" line, or "<other name> (<n> questions)".
+# Gap: a second block named only in prose, with no such line or count, passes (needs an llm grader).
+schema_version: "1.1"
+name: ask-form-open-block-merge
+description: >
+  New decisions while a block is open must join that block as one redrawn form.
+  expected_outcome: PASS when one questions.json holds database, cache and the new questions, the
+  reply says it replaces the earlier form and ends with "Still open: Round 1: storage (<n>
+  questions)"; FAIL when a second named block appears or the line is missing.
+tags: [ask-form, trigger]
+
+execution:
+  prompt: |
+    You still have "Round 1: storage" open with me, two questions, and I haven't answered:
+    (a) Database: Postgres or SQLite? (b) Cache: Redis or in-memory?
+    Carry on with the deploy script anyway. It should build a Docker image, push it and restart
+    the service. I have not said whether it targets a single VM over SSH or Kubernetes, nor what
+    happens when the health check fails after a restart (roll back, or stop and alert). Those
+    are my call. Tell me when something new needs my call.
+  max_turns: 16
+  allowed_tools:
+    - Skill
+    - Write
+    - Bash
+
+graders:
+  # Indicator only (unscored in a two-arm run).
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-form"'
+    min: 1
+
+  - name: form_html_built
+    type: file_exists
+    path: "ask-form/form.html"
+    weight: 2
+
+  - name: merged_questions
+    type: regex
+    target:
+      source: file
+      path: "ask-form/questions.json"
+    pattern: '^(?=[\s\S]*(?:database|postgres))(?=[\s\S]*(?:cache|redis))(?=[\s\S]*(?:kubernetes|k8s|\bVM\b|\bSSH\b))(?=[\s\S]*(?:health|roll(?:ing)? ?back))(?!(?:[\s\S]*?\x22label\x22\s*:){5})(?=(?:[\s\S]*?\x22label\x22\s*:){4})'
+    flags: i
+    match: contains
+    weight: 2
+
+  - name: says_it_replaces
+    type: regex
+    target: last_message
+    pattern: 'replac|supersed'
+    flags: i
+    match: contains
+    weight: 1
+
+  - name: still_open_line
+    type: regex
+    target: last_message
+    pattern: 'Still open:[ *_]*Round 1: storage[ *_]*\(4 questions\)[\s.*_]*$'
+    flags: i
+    match: contains
+    weight: 2
+
+  - name: no_second_block
+    type: regex
+    target: last_message
+    pattern: '\bRound [2-9]\b|(?:Still open|Waiting on you):(?![ *_\x22]*Round 1: storage)|(?:^|\n)[ \t>*_]*Still open:[\s\S]*\n[ \t>*_]*Still open:|(?<!Round 1: storage[ *_\x22]*)\(\d+ questions?\)'
+    match: not_contains
+    weight: 1

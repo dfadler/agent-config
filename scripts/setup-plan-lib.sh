@@ -24,6 +24,8 @@
 #   personal-create   <personal>             create the empty personal file
 #   save-conventions  <file> <comma-list>    rewrite the opt-in conventions file
 #                                            (empty list removes it)
+#   save-plugins      <file> <comma-list>    rewrite the opt-in plugins file
+#                                            (empty list removes it)
 #   strip-personal-conventions <file> <comma-list>   one-time: remove hand-written
 #                                            convention includes from CLAUDE.personal.md
 #   include           <ref>                  one @-include of the managed section
@@ -64,11 +66,18 @@ is_skipped() {
 # Wording for a feature this run leaves out: "--skip" when the user named it,
 # "not in --include" when --include's complement excluded it.
 exclude_reason() {
+  local f
   if [[ "${INCLUDE_SET:-0}" == 1 ]]; then
     printf 'not in --include'
-  else
-    printf -- '--skip'
+    return
   fi
+  for f in ${JSON_SKIPPED[@]+"${JSON_SKIPPED[@]}"}; do
+    if [[ "$f" == "${1:-}" ]]; then
+      printf 'agent-config.json'
+      return
+    fi
+  done
+  printf -- '--skip'
 }
 
 # Print the reference (path after the "@") of each include in the managed
@@ -103,7 +112,8 @@ plan_include_refs() {
 
 # Per-machine file listing the opt-in conventions this machine enabled, in the
 # DEFAULT_ENABLED format (filenames, # comments). Written by setup.sh.
-OPT_IN_FILE="$HOME/.claude/agent-config.conventions"
+CLAUDE_DIR="${CLAUDE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}"
+OPT_IN_FILE="$CLAUDE_DIR/agent-config.conventions"
 
 # Names (no .md, sorted, unique) of the opt-in conventions that should be on:
 # the saved file plus this run's --include, minus this run's --skip. Names whose
@@ -158,7 +168,7 @@ PERSONAL_CONV_RE='^@/.*/claude/conventions/([^/]+)\.md[[:space:]]*$'
 
 # Names (no .md) of this repo's conventions that CLAUDE.personal.md includes.
 plan_personal_conventions() {
-  local personal="$HOME/.claude/CLAUDE.personal.md" line
+  local personal="$CLAUDE_DIR/CLAUDE.personal.md" line
   [[ -f "$personal" ]] || return 0
   while IFS= read -r line || [[ -n "$line" ]]; do
     if [[ "$line" =~ $PERSONAL_CONV_RE ]] &&
@@ -175,7 +185,7 @@ plan_strip_personal_conventions() {
   local names
   names="$(plan_personal_conventions | sort -u | paste -sd, -)"
   [[ -n "$names" ]] || return 0
-  printf 'strip-personal-conventions\t%s\t%s\n' "$HOME/.claude/CLAUDE.personal.md" "$names"
+  printf 'strip-personal-conventions\t%s\t%s\n' "$CLAUDE_DIR/CLAUDE.personal.md" "$names"
 }
 
 # save-conventions <file> <comma-list>: rewrite the saved file when the wanted
@@ -196,6 +206,55 @@ plan_save_conventions() {
   fi
   [[ "$wanted" == "$current" ]] && return 0
   printf 'save-conventions\t%s\t%s\n' "$OPT_IN_FILE" "$wanted"
+}
+
+# Per-machine file listing the opt-in plugins (OPT_IN_PLUGINS in setup.sh) this
+# machine enabled, one name per line, # comments. Written by setup.sh.
+OPT_IN_PLUGINS_FILE="$CLAUDE_DIR/agent-config.plugins"
+
+# Names (sorted, unique) of the opt-in plugins that should be on: the saved file
+# plus this run's --include, minus this run's --skip. PLUG_INCLUDE / PLUG_SKIP
+# come from setup.sh; names that are not opt-in plugins are ignored.
+plan_opt_in_plugins() {
+  local line name s skipped
+  {
+    if [[ -f "$OPT_IN_PLUGINS_FILE" ]]; then
+      while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%%#*}"
+        line="${line## }"
+        line="${line%% }"
+        [[ -n "$line" ]] && printf '%s\n' "$line"
+      done <"$OPT_IN_PLUGINS_FILE"
+    fi
+    printf '%s\n' ${PLUG_INCLUDE[@]+"${PLUG_INCLUDE[@]}"}
+  } | sort -u | while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    in_list "$name" "${OPT_IN_PLUGINS[@]}" || continue
+    skipped=0
+    for s in ${PLUG_SKIP[@]+"${PLUG_SKIP[@]}"}; do
+      [[ "$s" == "$name" ]] && skipped=1
+    done
+    [[ "$skipped" == 1 ]] || printf '%s\n' "$name"
+  done
+}
+
+# save-plugins <file> <comma-list>: rewrite the saved file when the wanted list
+# differs from what it holds (empty list removes the file).
+plan_save_plugins() {
+  local wanted current="" line
+  wanted="$(plan_opt_in_plugins | paste -sd, -)"
+  if [[ -f "$OPT_IN_PLUGINS_FILE" ]]; then
+    current="$(
+      while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%%#*}"
+        line="${line## }"
+        line="${line%% }"
+        [[ -n "$line" ]] && printf '%s\n' "$line"
+      done <"$OPT_IN_PLUGINS_FILE" | sort -u | paste -sd, -
+    )"
+  fi
+  [[ "$wanted" == "$current" ]] && return 0
+  printf 'save-plugins\t%s\t%s\n' "$OPT_IN_PLUGINS_FILE" "$wanted"
 }
 
 # The managed-section body: one "@<ref>" line per include ref.
@@ -221,8 +280,8 @@ plan_skipped_plugins() {
   local plugin_dir name
   while IFS= read -r plugin_dir; do
     name="$(basename "$plugin_dir")"
-    if is_skipped "$name"; then
-      printf 'skip-plugin\t%s\t%s\n' "$name" "$(exclude_reason)"
+    if is_skipped "$name" && ! { in_list "$name" "${OPT_IN_PLUGINS[@]}" && ! in_list "$name" ${PLUG_SKIP[@]+"${PLUG_SKIP[@]}"}; }; then
+      printf 'skip-plugin\t%s\t%s\n' "$name" "$(exclude_reason "$name")"
     fi
   done < <(plan_plugin_dirs)
 }
@@ -231,8 +290,8 @@ plan_skipped_plugins() {
 # the personal action (if any), then the include lines and one claude-md line
 # (if the generated file needs writing).
 plan_claude_md() {
-  local personal="$HOME/.claude/CLAUDE.personal.md"
-  local current="$HOME/.claude/CLAUDE.md"
+  local personal="$CLAUDE_DIR/CLAUDE.personal.md"
+  local current="$CLAUDE_DIR/CLAUDE.md"
   local current_moved=0
 
   if [[ ! -e "$personal" ]]; then
@@ -317,7 +376,7 @@ plan_dir_contents() {
     # commands/, whose names are built the same way in setup.sh).
     feature="${name%.md}"
     if is_skipped "$feature"; then
-      printf 'skip-command\t%s\t%s\t%s\n' "$dest_dir/$name" "$(exclude_reason)" "$feature"
+      printf 'skip-command\t%s\t%s\t%s\n' "$dest_dir/$name" "$(exclude_reason "$feature")" "$feature"
       continue
     fi
     plan_link "$entry" "$dest_dir/$name"
@@ -354,7 +413,7 @@ plan_plugin_link_is_stale() {
   [[ "$resolved" == "$REPO_ROOT/plugins/"* ]] || return 1
   while IFS= read -r plugin_dir; do
     is_skipped "$(basename "$plugin_dir")" && continue
-    if [[ "$entry" == "$HOME/.claude/skills/$(basename "$plugin_dir")" && "$resolved" == "$plugin_dir" ]]; then
+    if [[ "$entry" == "$CLAUDE_DIR/skills/$(basename "$plugin_dir")" && "$resolved" == "$plugin_dir" ]]; then
       return 1
     fi
   done < <(plan_plugin_dirs)
@@ -380,10 +439,10 @@ plan_plugin_links() {
   while IFS= read -r plugin_dir; do
     name="$(basename "$plugin_dir")"
     is_skipped "$name" && continue
-    dest="$HOME/.claude/skills/$name"
+    dest="$CLAUDE_DIR/skills/$name"
     assume_absent=0
     # The stale-link prune above removes this dest first when it is stale.
-    if plan_plugin_link_is_stale "$dest" "$HOME/.claude/skills"; then
+    if plan_plugin_link_is_stale "$dest" "$CLAUDE_DIR/skills"; then
       assume_absent=1
     fi
     plan_link "$plugin_dir" "$dest" "$assume_absent"
@@ -396,7 +455,7 @@ plan_plugin_links() {
 # is registered in exec form (command + args); earlier shell-form entries are
 # migrated in place, and retired .sh registrations are dropped.
 plan_hooks() {
-  local settings="$HOME/.claude/settings.json" i rc_exec rc_shell rc
+  local settings="$CLAUDE_DIR/settings.json" i rc_exec rc_shell rc
   for i in "${!PLUGIN_HOOK_EVENTS[@]}"; do
     rc=0
     hook_registration_state "${PLUGIN_HOOK_EVENTS[$i]}" "${PLUGIN_HOOK_LEGACY_CMDS[$i]}" "$settings" || rc=$?
@@ -438,9 +497,13 @@ plan_hooks() {
 # user chose (including false) survives re-runs. Gated on the owning plugin so
 # --skip=worktree-core leaves its setting alone too.
 plan_settings() {
-  local settings="$HOME/.claude/settings.json"
+  local settings="$CLAUDE_DIR/settings.json"
   if ! is_skipped worktree-core && ! setting_is_set "$settings" worktree.autoPrune; then
     printf 'default-setting\t%s\t%s\t%s\n' "$settings" worktree.autoPrune true
+  fi
+  # Default model for new sessions. The value is JSON, hence the inner quotes.
+  if ! setting_is_set "$settings" model; then
+    printf 'default-setting\t%s\t%s\t%s\n' "$settings" model '"sonnet"'
   fi
 }
 
@@ -467,11 +530,11 @@ plan_git_hooks_path() {
 # (BROWSER_CHOICE) or the one saved by an earlier run. With none, nothing is
 # planned (Playwright advice only, no deny rules). With one, the browsers not
 # chosen get a permissions.deny rule and the chosen one's rule is removed.
-BROWSER_FILE="$HOME/.claude/agent-config.browser"
+BROWSER_FILE="$CLAUDE_DIR/agent-config.browser"
 BROWSER_BUILTIN_RULE='mcp__Claude_Browser__*'
 BROWSER_CHROME_RULE='mcp__claude-in-chrome__*'
 plan_browser() {
-  local choice="${BROWSER_CHOICE:-}" saved="" settings="$HOME/.claude/settings.json"
+  local choice="${BROWSER_CHOICE:-}" saved="" settings="$CLAUDE_DIR/settings.json"
   [[ -f "$BROWSER_FILE" ]] && saved="$(head -n1 "$BROWSER_FILE")"
   [[ -n "$choice" ]] || choice="$saved"
   case "$choice" in playwright | builtin | chrome) ;; *) return 0 ;; esac
@@ -491,21 +554,38 @@ plan_browser() {
   if [[ -n "${BROWSER_CHOICE:-}" && "$choice" != builtin ]]; then printf 'warn-browser-preview\n'; fi
 }
 
+# The claude-eval wrapper on PATH: the opt-in "gateway" feature. Linked when
+# selected; removed only on an explicit --skip=gateway. The link is one per
+# machine but the choice is saved per config dir, so "not selected here" says
+# nothing about whether another config dir wants it.
+plan_gateway() {
+  local src="$REPO_ROOT/bin/claude-eval" dest="$HOME/.local/bin/claude-eval"
+  if ! is_skipped gateway; then
+    plan_mkdir "$HOME/.local/bin"
+    plan_link "$src" "$dest"
+  elif in_list gateway ${PLUG_SKIP[@]+"${PLUG_SKIP[@]}"} &&
+    [[ -L "$dest" && "$(readlink "$dest")" == "$src" ]]; then
+    printf 'unlink\topted-out\t%s\t%s\n' "$dest" "$src"
+  fi
+}
+
 # The whole install plan, in the order it must be applied.
 plan_install() {
   plan_skipped_plugins
-  plan_mkdir "$HOME/.claude"
+  plan_mkdir "$CLAUDE_DIR"
   plan_save_conventions
+  plan_save_plugins
   plan_strip_personal_conventions
   plan_claude_md
-  plan_dir_contents "$REPO_ROOT/claude/commands" "$HOME/.claude/commands"
-  plan_prune_opted_out "$HOME/.claude/commands" "$REPO_ROOT/claude/commands"
-  plan_prune_stale_plugin_links "$HOME/.claude/skills"
-  plan_prune_stale_plugin_links "$HOME/.claude/agents"
-  plan_mkdir "$HOME/.claude/skills"
+  plan_dir_contents "$REPO_ROOT/claude/commands" "$CLAUDE_DIR/commands"
+  plan_prune_opted_out "$CLAUDE_DIR/commands" "$REPO_ROOT/claude/commands"
+  plan_prune_stale_plugin_links "$CLAUDE_DIR/skills"
+  plan_prune_stale_plugin_links "$CLAUDE_DIR/agents"
+  plan_mkdir "$CLAUDE_DIR/skills"
   plan_plugin_links
   plan_hooks
   plan_git_hooks_path
   plan_settings
   plan_browser
+  plan_gateway
 }

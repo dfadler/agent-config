@@ -167,6 +167,10 @@ export const DEFAULT_TIER: TierName = "standard";
 /** Own keys only: `in` would accept inherited names such as `constructor` and `toString`. */
 export const isTierName = (s: string): s is TierName => Object.hasOwn(TIERS, s);
 
-/** Pinned so scores do not drift with a CLI default. Override with `--model` / `--judge-model`. */
-export const DEFAULT_MODEL = "claude-sonnet-5-5";
-export const DEFAULT_JUDGE_MODEL = "claude-sonnet-5-5";
+/**
+ * Aliases: the latest model the installed CLI maps them to. The wrapper resolves each once per run
+ * (model-id.ts) and uses, records and cache-keys the resulting id, so a run is never scored under
+ * "sonnet". Pass a full id to `--model` / `--judge-model` to pin one, as an A/B does.
+ */
+export const DEFAULT_MODEL = "sonnet";
+export const DEFAULT_JUDGE_MODEL = "sonnet";

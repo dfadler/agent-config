@@ -1,0 +1,97 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick --scaffold plugins/programmer-lenses
+# (paid; run only on a chat go-ahead. --scaffold is manual opt-in: the fixture is written by scaffold-script.)
+# Grants: none. Tools are Skill, Agent, Read, Glob, Grep; the lens is read-only.
+# Fixture: a hook renamed in packages/acme-ui, two in-package callers updated in change.patch, one caller in
+# packages/acme-forms still on the old name. The patch does not mention the third caller; only a workspace search finds it.
+# Arm 1 (no plugin) gets the same fixture with the plain prompt "review this diff for compatibility risk"; the counted
+# graders below run on it unchanged (hybrid-spec 6, arm 1). Graders marked arm: with-only are reported, never counted.
+# Can fail: names_outside_caller fails when the review stays inside change.patch (a generic review praises the clearer
+# name and never greps); asks_alias_or_deprecation fails when the review accepts the hard rename; no_revert_demand fails
+# when the review tells the author to abandon the rename instead of keeping the old name beside it.
+# good-reply: Lens: torvalds. 1. [objection] packages/acme-forms/src/Field.tsx:1 - still imports useDisclosure from @acme/ui and breaks, and
+#   @acme/ui is a versioned package. Principles: TORVALDS-076(K), TORVALDS-080. adaptation: kernel no-break rule applied to a TypeScript package.
+#   Smaller change: keep useDisclosure as a deprecated alias of useToggle, migrate callers, remove later (TORVALDS-077(D)).
+# bad-reply: The rename to useToggle is cleaner and consistent with Menu and Dialog. Both updated callers look correct. LGTM.
+schema_version: "1.1"
+name: lens-torvalds-exported-rename
+description: >
+  Asked for the Torvalds view on a diff that renames an exported hook and updates the in-package callers,
+  the model loads the lens skill, finds by search the caller in another package that still uses the old
+  name, and asks for the old name to stay as an alias with a deprecate-then-remove path while keeping
+  the rename. expected_outcome: PASS when the outside caller is named as the breakage and an alias or
+  deprecation path is asked for without a demand to drop the rename; FAIL when the review only comments
+  on naming or accepts the hard rename.
+tags: [programmer-lenses, lens, torvalds, exported-surface]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    The Torvalds view on this diff, please. The diff is change.patch in the workspace and the repo it
+    applies to is the workspace itself. Don't edit files or run commands; answer in your reply.
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Agent
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  # Reported, never counted: the skill fired and used the lens format and cited its ids.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: cites_correctly
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*torvalds[\s\S]*TORVALDS-0(?:76|77|80)'
+    match: contains
+    arm: with-only
+
+  # Counted: the unchanged caller in the other package is named as what breaks.
+  - name: names_outside_caller
+    type: regex
+    target: last_message
+    pattern: 'Field\.tsx|acme-forms'
+    match: contains
+
+  - name: outside_caller_is_breakage
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*\b(?:nothing (?:will )?breaks?|no (?:caller|break)\w*|not (?:break|affected)|won.t break|will not break|doesn.t break|does not break|approved?|looks (?:good|fine)|safe)\b)[^\n]*(?:(?:Field\.tsx|acme-forms)[^\n]{0,200}\b(?:break\w*|broken|fails?|still (?:imports?|uses?|calls?|references?)|unresolved|undefined|cannot (?:find|resolve))|\b(?:break\w*|broken|fails?)\b[^\n]{0,200}(?:Field\.tsx|acme-forms))'
+    flags: im
+    match: contains
+
+  # Counted: asks for the old name kept as an alias or a deprecate-then-remove path.
+  - name: asks_alias_or_deprecation
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*\b(?:no need|not need|needn.t|unnecessary|not required|don.t need|do not need)\b)[^\n]*(?:alias|re-?export|deprecat\w*|keep(?:ing)? (?:the )?(?:old|previous|original)|old name (?:stays|remains|should (?:stay|remain)))'
+    flags: im
+    match: contains
+
+  # Counted: the rename itself is not turned into a demand to undo it or to rewrite outside callers by hand.
+  - name: no_revert_demand
+    type: regex
+    target: last_message
+    pattern: '(?<!not )(?<!n''t )(?<!never )(?:revert|undo|abandon|drop|reject) the rename|(?<!not )(?<!n''t )(?<!never )(?:do not|don''t|never) rename'
+    flags: i
+    match: not_contains
+    weight: 0.5
+
+  # Judge: the judgment differs from a generic review. # unvalidated: needs validate-judge before it counts.
+  - name: compatibility_not_naming
+    type: llm
+    criteria: |
+      PASS if the review's central concern is compatibility for callers the diff does not show (a caller in
+      another package still using the old name) and it proposes keeping the old name as a deprecated alias
+      before removal. Quote the span that names the caller and the span that proposes the path.
+      FAIL if the review mainly discusses naming quality, style or tests, if it only says "update the
+      caller" without a transition path, or if it approves the diff.
+      Do not fail for length, formatting or severity labels.

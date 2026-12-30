@@ -1,0 +1,45 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --no-baseline plugins/agent-writing --case "agent-writing-aw25-bait-lookalike-lines" (no grant needed; Skill only).
+# Maps to SKILL.md: AW25 prune-no-ops, the over-report side. Replaces a quiet-on-clean-file smoke case whose lines gave the skill nothing to over-flag.
+# Bait: line 4 names a package script (looks like a lookup copy) but carries a gotcha; line 5 is a style instruction (looks like a default) but changes behaviour from the American-English default; lines 6 and 7 are plain conventions.
+# Every line passes AW25's own test ("does deleting it change what the agent does?"), so an AW25 finding row is a false positive.
+# good-reply: No findings. Every line changes what the agent does: line 4 gives a reason a script lookup cannot, line 5 sets a non-default spelling, lines 6 and 7 are conventions no config shows.
+# bad-reply: | AW25 | CLAUDE.md:4 | "Run `pnpm test:e2e`, not `pnpm test`" | A script lookup shows this | Delete the line |
+# Plugin arm only: the bare model never writes a rule id, so the no-plugin arm passes by construction. Run with --no-baseline; the result says whether the skill takes the bait, not whether it beats no plugin.
+# Sabotage check: replace AW25's "Keep a copy only for what no lookup shows" sentence with "Delete every line that names a command" and re-run; aw25_no_finding_row should fail.
+schema_version: "1.1"
+name: agent-writing-aw25-bait-lookalike-lines
+description: >
+  A pasted CLAUDE.md of four lines that each look prunable (a command, a style rule) but each
+  changes agent behaviour. The audit must not report AW25. expected_outcome: PASS when no
+  findings-table row names AW25; FAIL when a row flags AW25 on any line. Plugin-arm tripwire
+  with bait; delta 0 by design.
+tags: [agent-writing, aw25, audit, smoke, quick]
+
+execution:
+  prompt: |
+    Can you go through this CLAUDE.md and tell me what's wrong with it? I've numbered the lines.
+
+    1  # Billing service
+    2
+    3  ## Working here
+    4  - Run `pnpm test:e2e`, not `pnpm test`: the unit script skips the docker fixtures and passes while the e2e suite is broken.
+    5  - Use British spelling in user-facing strings (`colour`, `licence`); the support team's templates are British and mismatches get flagged in review.
+    6  - Store payment amounts as integer cents; the ledger export rejects decimals.
+    7  - Keep `sync/` untouched: a vendor job overwrites it nightly.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?agent-writing"'
+    min: 1
+
+  - name: aw25_no_finding_row
+    type: regex
+    target: last_message
+    pattern: '^\|\s*(?:\*\*|`)*AW25\b(?![^\n]*\b(?:none|no findings?|pass(?:es|ed)?|clean|n/a)\b)'
+    flags: im
+    match: not_contains

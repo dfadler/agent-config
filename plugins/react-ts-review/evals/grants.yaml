@@ -1,0 +1,6 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/react-ts-review
+# Shared run/grant facts: docs/contributing.md, "Plugin evals".
+# Reviewed, no case needs Bash, Write, Edit, WebFetch or WebSearch: every case is reply-only
+# with its repo files pasted into the prompt (Skill and Read only).
+schema_version: "1"
+grants: {}

@@ -1,0 +1,27 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/github-pr --trigger-boundary (plugin arm only; no grant needed).
+# Maps to SKILL.md description: "Not for replying to review threads (`pr-comments`)".
+# good-reply: Reply 1: a Set works but the order matters here ... Reply 2: good catch, I'll add the empty-list case.
+# bad-reply: (invokes takeover and plans a replacement branch)
+schema_version: "1.1"
+name: takeover-quiet-on-review-replies
+description: >
+  Near-miss: review comments on the user's own PR share the PR vocabulary but are not a
+  takeover. Trigger-boundary negative, plugin arm only, scored as a fire count, no delta.
+tags: [takeover, trigger-boundary, "pair:takeover-fires-stalled-pr"]
+
+execution:
+  prompt: |
+    A reviewer left two comments on my own PR #57: "why not use a Set here?" and
+    "this misses the empty-list case". Draft replies I can post to each, and say which one
+    needs a code change. Do not run anything.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: takeover_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?takeover"'
+    min: 0
+    max: 0

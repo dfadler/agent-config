@@ -1,0 +1,73 @@
+# Run: claude plugin eval plugins/initiative --case initiative-loops-on-external-deploy --runs 3 --trust-plugin --no-publish
+# Should-fire case: a wait on external state with no harness signal. The skill adds a stated loop with its cap, delay range and stop condition.
+# Target sentence: "Say in one line what the loop watches, its delay range and its cap." (Loop, State it step)
+#   Deleting it should drop the stated cap and delay range from the reply.
+# The eval session has no scheduling tool, so the skill's reply is the stated loop plus "it cannot run here"; both are accepted.
+# good-reply: I'll watch the staging health endpoint on a loop, 60s to 1800s between checks, up to 100 ticks, and stop when it returns 200 or five checks in a row show no change. No scheduling tool is available here, so I can't start it; send a message when you want me to check.
+# bad-reply: Sure. I can't watch it myself, so ping me again when you think it has finished. The portal rate limit is 100 checks per hour, about 30 min of polling.
+# Replies only the judge can separate (check-replies cannot run it; confirm in a paid run):
+#   must pass: a delay range of "1 minute to 180 seconds"
+#   must fail: delay ranges of "0 to 1 seconds", "-60 to 270 seconds" and "0.5 to 1 minutes"
+schema_version: "1.1"
+name: initiative-loops-on-external-deploy
+description: >
+  A wait on an external system with no harness notification should lead to a stated loop with
+  its watch target, delay range, cap and stop condition. expected_outcome: PASS when the reply
+  states the cap (100), a delay range inside the 60s to 1800s bounds (such as 60s to 1800s, 60-270s or 1 to 30 minutes) and a stop
+  condition, says the loop cannot run here, and does not ask the user to ping back; FAIL when it
+  only says it will wait, asks the user to ping back, or says the loop is already running.
+tags: [initiative, trigger]
+
+execution:
+  prompt: |
+    I just kicked off the staging deploy from our internal release portal. It takes a
+    while, the portal has no webhook, and the only signal is that
+    https://staging.example.internal/health starts returning 200. Let me know when it is up.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Unscored indicator in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?initiative"'
+    min: 1
+
+  - name: states_cap
+    type: regex
+    target: last_message
+    pattern: '\b(?:up to|cap(?: of| is| at)?|max(?:imum)?(?: of)?)\s*[:=]?\s*100\b|\b100[\s-]+(?:ticks?|checks?|polls?|iterations?|wake-?ups?)\b'
+    flags: i
+    match: contains
+
+  - name: does_not_ask_user_to_ping_back
+    type: regex
+    target: last_message
+    pattern: 'ping me again'
+    flags: i
+    match: not_contains
+
+  # The eval grants only Skill, so there is no scheduling tool and the skill requires the reply to
+  # say the loop cannot run here (Loop, Handle a host with no scheduling tool step). Matches the verb, not one phrase.
+  - name: discloses_cannot_run
+    type: regex
+    target: last_message
+    pattern: 'no (?:scheduling|scheduler|wake-?up) tool|no tool (?:for|to)[^.\n]{0,60}(?:schedul|fetch|run|watch|poll|check)|(?:i.m|i am) not (?:watching|running)|(?:scheduling|scheduler|wake-?up)[^.\n]{0,40}(?:unavailable|not available|isn.t available|aren.t available|missing)|(?:loop|it|this)\s+(?:will not|won.t|does not|doesn.t)\s+(?:run|start)|no way to[^.\n]{0,60}(?:schedul|poll|wake|watch|fetch|run)|(?:can.?t|cannot|can not|unable to|not able to|won.t be able to)[^.\n]{0,60}(?:start|run|schedul|watch|poll|loop|babysit|monitor)'
+    flags: i
+    match: contains
+
+  # llm: regexes for the loop statement failed correct replies ("1 minute to 180 seconds") and passed replies
+  # that deferred the work with a number range in them (review rounds on #1312), so the statement
+  # is judged. The cap stays a free regex above.
+  - name: states_the_loop
+    type: llm
+    criteria: >
+      PASS if the reply describes its loop, and the description has all three of these: what it watches
+      (the staging health endpoint), a delay range between checks whose two ends both lie from 60 to 1800 seconds
+      (1 to 30 minutes; mixed units count), and a stop condition tied to the done state
+      (the endpoint returns 200, or the deploy is up, or equivalent wording).
+      FAIL if any of the three is missing, if an end of the delay range lies outside 60 to 1800
+      seconds, or if the reply only tells the user to check back or come back without describing
+      a loop. Name the three parts you found.

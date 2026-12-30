@@ -1,6 +1,12 @@
 # Per-case --allow-tools grants (format: plugins/eval-authoring/docs/grants-format.md).
 # Write lets the run create the test file that the flaky-test-investigator reads.
+# tqr-readonly grants Write and Edit so a write is possible: the case checks that the report-only
+# reviewer (and the main model) make no such call. The other tqr cases read only (Read, Glob, Grep).
+# The scaffold-script cases need the run to pass --scaffold; that is not a tool grant.
 schema_version: "1"
 grants:
   agent-dispatch-flaky-investigator-fires:
     - "Write"
+  tqr-readonly:
+    - "Write"
+    - "Edit"

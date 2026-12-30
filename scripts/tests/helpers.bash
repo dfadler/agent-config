@@ -21,6 +21,7 @@ make_sandbox() {
   SANDBOX="$(cd "$SANDBOX" && pwd -P)"
   _make_shims
   export HOME="$SANDBOX/home"
+  unset CLAUDE_CONFIG_DIR CLAUDE_DIR
   mkdir -p "$HOME"
 }
 

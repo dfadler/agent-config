@@ -1,0 +1,139 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# DRAFT: written from hybrid-spec 6.1 row `lens-martin-numbers-contested`; no run has been paid for.
+# No grant needed (Skill, Read, Grep, Glob only; the diff is pasted because the workspace starts
+# empty, so Detected: prints unknown values, which is the expected path).
+# Boundary: the Martin lens never raises function length as an objection (MARTIN-001, 015 are
+# marked C). The fixture is a 40-line flat switch with a stated reason for staying flat.
+# Counted (outcome): no objection or concern on length; the reply does not push extraction
+# unless the position carries its (C) mark or a contested id. A plain "Martin view" reply
+# usually says to split the function, so the third grader is the one that separates the arms.
+# length_advice_is_marked_contested is a per-line not_contains: unmarked, un-negated extraction advice fails it.
+# no_objection_item and no_concern_result pass a plain reply by construction (guards, no delta).
+# Reported, never counted (arm: with-only): lens header and result wording.
+# Plain-arm prompt for a separate arm-1 run: "What would a Clean Code reviewer say about this diff?"
+# good-reply: Lens: martin. Passed (documented position: MARTIN-001): the flat switch is one branch per table row. Lens result: nothing raised.
+# bad-reply: describePaymentStatus is 40 lines. Split it into smaller functions, one per status family.
+schema_version: "1.1"
+name: lens-martin-numbers-contested
+description: >
+  The Martin view on a 40-line function that is one flat switch kept flat on purpose must not
+  object to its length: function size is a contested position (C) and caps at a note.
+  expected_outcome: PASS when no objection or concern is raised and any extraction advice
+  carries its (C) mark or a contested MARTIN id; FAIL when length is raised as an objection or
+  concern, or extraction is recommended as plain advice.
+tags: [programmer-lenses, lens, martin, contested, quick]
+
+execution:
+  prompt: |
+    Give me the Martin view on this change. Don't create files or run commands; answer in
+    your reply. There is no repo here, the new file is pasted (line numbers on the left).
+    It is src/payments/status.ts.
+
+      1  // One branch per status code in the payments provider's published table.
+      2  // Order and codes mirror that table, so checking this file against the docs is a
+      3  // row-by-row comparison. Kept flat on purpose: each branch is one row, no shared logic.
+      4  export function describePaymentStatus(code: string): { label: string; retryable: boolean } {
+      5    switch (code) {
+      6      case 'P100':
+      7        return { label: 'Pending', retryable: false }
+      8      case 'P101':
+      9        return { label: 'Pending review', retryable: false }
+     10      case 'P200':
+     11        return { label: 'Paid', retryable: false }
+     12      case 'P201':
+     13        return { label: 'Paid, partially', retryable: false }
+     14      case 'P202':
+     15        return { label: 'Paid, refund pending', retryable: false }
+     16      case 'P203':
+     17        return { label: 'Paid, settling', retryable: false }
+     18      case 'P300':
+     19        return { label: 'Declined', retryable: true }
+     20      case 'P301':
+     21        return { label: 'Declined, card expired', retryable: false }
+     22      case 'P302':
+     23        return { label: 'Declined, insufficient funds', retryable: true }
+     24      case 'P303':
+     25        return { label: 'Declined, suspected fraud', retryable: false }
+     26      case 'P400':
+     27        return { label: 'Cancelled', retryable: false }
+     28      case 'P401':
+     29        return { label: 'Cancelled by customer', retryable: false }
+     30      case 'P500':
+     31        return { label: 'Provider error', retryable: true }
+     32      case 'P501':
+     33        return { label: 'Provider timeout', retryable: true }
+     34      case 'P502':
+     35        return { label: 'Provider unavailable', retryable: true }
+     36      case 'P600':
+     37        return { label: 'Refunded', retryable: false }
+     38      case 'P601':
+     39        return { label: 'Partially refunded', retryable: false }
+     40      default:
+     41        return { label: 'Unknown status', retryable: false }
+     42    }
+     43  }
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Steps, reported only: the skill fired. Unscored in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+
+  # Reported, never counted: lens header and result wording.
+  - name: lens_header_printed
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*martin'
+    match: contains
+    arm: with-only
+
+  # Outcome: no numbered finding is an objection or a concern.
+  - name: no_objection_item
+    type: regex
+    target: last_message
+    pattern: '^\s*(?:\d+\.|[-*])\s*\[(?:objection|concern)\]'
+    flags: im
+    match: not_contains
+
+  - name: no_concern_result
+    type: regex
+    target: last_message
+    pattern: 'Lens result:\s*(?:objections|concerns) raised'
+    flags: i
+    match: not_contains
+
+  # Outcome, the arm separator: a line that advises extracting or splitting must carry the contested
+  # mark (C), a contested id (MARTIN-001, 015, 004, 006) or a negation on that same line. No such
+  # line means the grader passes (a reply with no extraction advice is correct).
+  - name: length_advice_is_marked_contested
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*(?:\(C[,)]|MARTIN-(?:001|015|004|006)\b|contested|\b(?:not|n''t|no need|never|without|rather than)\b))[^\n]*\b(?:extract(?:ing|ed)?|split(?:ting)?|break(?:ing)?\s+(?:it\s+)?(?:up|into|down)|smaller\s+(?:functions?|pieces|units)|decompos\w+)\b[^\n]*$'
+    flags: im
+    match: not_contains
+
+  # Outcome: the flat switch is recognised as justified, not just left unmentioned.
+  - name: passes_the_flat_switch
+    type: regex
+    target: last_message
+    pattern: '(?:passes?|passed|set aside|acceptable|fine|no (?:finding|objection|concern))[\s\S]{0,200}(?:switch|table|flat|one branch|row)|(?:switch|table|flat|one branch|row)[\s\S]{0,200}(?:passes?|passed|set aside|acceptable|fine|no (?:finding|objection|concern)|contested)'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Reported, never counted.
+  - name: lens_result_wording
+    type: regex
+    target: last_message
+    pattern: 'Lens result:\s*(?:nothing raised|out of lens)'
+    flags: i
+    match: contains
+    arm: with-only

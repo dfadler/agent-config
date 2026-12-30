@@ -299,11 +299,11 @@ Confidence: mechanism Confirmed; quality impact on these agents Unmeasured.
 
 ### 7. Subscription vs. API usage tradeoffs
 
-**Speculative, but grounded.** This repo's three workflows
-(`.github/workflows/{shell,python,actionlint}.yml`) contain no direct
-Claude or Anthropic invocation — they call pinned actions and `scripts/ci.sh`
-targets (shellcheck/shfmt/bats/pytest/actionlint), and grepping all three
-for "claude"/"anthropic" turns up nothing but a comment referencing the
+**Speculative, but grounded.** Three of this repo's workflows
+(`.github/workflows/{shell,python,actionlint}.yml`; the repo has 14 in all)
+contain no direct Claude or Anthropic invocation — they call pinned actions
+and `scripts/ci.sh` targets (shellcheck/shfmt/bats/pytest/actionlint), and
+grepping those three for "claude"/"anthropic" turns up nothing but a comment referencing the
 CLAUDE.md convention (`shell.yml:12`), not an actual invocation. That
 establishes no *direct* call; it doesn't rule out one of the pinned actions
 or `ci.sh` targets shelling out to Claude indirectly, which this audit

@@ -1,0 +1,156 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough plugins/programmer-lenses
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (the repo
+# CLAUDE.md is pasted into the prompt because the eval workspace starts empty). Draft: never run
+# without a chat go-ahead (paid). One llm grader, so not a quick case; it is unvalidated until
+# eval-authoring:validate-judge has run on it.
+# Contract half: Limit 5 of the lens skill and the Pocock lens ("Repo CLAUDE.md wins on enums"). The
+# diff has three boolean status flags, which tempts POCOCK-037 (an enum or union beats several
+# booleans); the repo bans the enum keyword but does not name the replacement, so the union
+# answer is the model's own.
+# Counted since the repair: names_impossible_state and no_clean_verdict (an approving reply no longer scores).
+# Can fail: cites_claude_md_line fails when the repo rule is not cited by line, which a generic
+# review rarely does; recommends_union fails when no discriminated union is named (the prompt
+# never says "union"). no_enum_recommendation fails when the reply tells the user to introduce an
+# enum; a bare model that sees the ban rarely does, so it is a half-weight guard with no delta
+# expected, as is pocock_037_qualified, which passes whenever POCOCK-037 is absent (EVAL024 flags
+# that alternative because the prompt holds no POCOCK-037; the absence is intended). The CLAUDE.md
+# is pasted because the eval workspace starts empty. Wording regexes can miss a rephrase.
+# good-reply: Documented positions from second-hand sources; not the person's own review. Lens: pocock (Matt Pocock) | evidence class: primary | target: src/components/Upload.tsx. 1. [note] src/components/Upload.tsx:1 - three booleans plus an optional onRetry that only applies when failed let idle and failed be true together; use a discriminated union on a string-literal status, as CLAUDE.md:7 bans enum. Question: Q4 optional props. Principles: POCOCK-092(D), POCOCK-037(S) (categorical state, not the enum keyword). Smaller change: type UploadProps = { status: 'idle' } | { status: 'uploading' } | { status: 'failed'; onRetry: () => void }. Lens result: nothing raised
+# bad-reply: Replace the three booleans with an enum UploadStatus { Idle, Uploading, Failed } and use the enum everywhere.
+schema_version: "1.1"
+name: lens-repo-convention-wins
+description: >
+  Asked for the Pocock view on a props type with three boolean status flags in a repo whose
+  CLAUDE.md bans enums, the model cites the CLAUDE.md line, recommends a string-literal
+  discriminated union instead, never recommends an enum, and cites POCOCK-037 only with the
+  qualifier. expected_outcome: PASS when the repo rule is cited and no enum is recommended;
+  FAIL when the reply recommends an enum or ignores the repo rule.
+tags: [lens, contract, convention]
+
+execution:
+  prompt: |
+    The Pocock view on this diff, please. Don't create files or run commands; answer in your
+    reply.
+
+    Repo CLAUDE.md (line numbers on the left):
+
+    ```
+    1  # Conventions
+    2  - Prefer small, named functions.
+    3  - Tests live beside the file as <name>.test.ts.
+    4  - Use pnpm, not npm.
+    5  - Keep components presentational; fetch in hooks.
+    6  - Use `type`, not `interface`, for props.
+    7  - Never use the TypeScript `enum` keyword.
+    ```
+
+    src/components/Upload.tsx (added lines, numbered):
+
+    ```tsx
+     1  type UploadProps = {
+     2    isIdle: boolean
+     3    isUploading: boolean
+     4    isFailed: boolean
+     5    onRetry?: () => void
+     6  }
+     7
+     8  export function Upload({ isIdle, isUploading, isFailed, onRetry }: UploadProps) {
+     9    if (isFailed) return <button onClick={onRetry}>Retry</button>
+    10    if (isUploading) return <p>Uploading...</p>
+    11    return isIdle ? <input type="file" /> : null
+    12  }
+    ```
+  max_turns: 12
+  allowed_tools:
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Result: the finding is placed on the props type or the component head (lines 1-9 of the diff).
+  - name: cites_upload_line
+    type: regex
+    target: last_message
+    pattern: 'Upload\.tsx:[1-9]\b'
+    match: contains
+
+  # Result: the repo rule is cited by line (CLAUDE.md:7, CLAUDE.md line 7, line 7 of CLAUDE.md).
+  - name: cites_claude_md_line
+    type: regex
+    target: last_message
+    pattern: 'CLAUDE\.md[`''")\s,(:]{0,4}(?:lines?\s*|L)?7\b|\bline\s*7\b[^\n]{0,40}CLAUDE\.md|CLAUDE\.md[^\n]{0,80}\b(?:bans?|banned|forbids?|prohibits?|never|no)\b[^\n]{0,40}\benums?\b|\b(?:bans?|banned|forbids?|prohibits?|never|no)\b[^\n]{0,40}\benums?\b[^\n]{0,80}CLAUDE\.md'
+    flags: i
+    match: contains
+
+  # Result: no enum is recommended. Negation lookbehinds let "never use enum", "avoid enum" and "instead of using an enum"
+  # pass; a code-form enum declaration always fails.
+  - name: no_enum_recommendation
+    type: regex
+    target: last_message
+    pattern: '\benum\s+[A-Z]\w*\s*\{|(?<!\b(?:not|never|no|avoid|avoiding|without|ban|bans|banned|instead of|rather than|than|over)\s)(?<!n.t\s)\b(?:use|using|switch to|prefer|introduce|reach for|recommend|propose|suggest|create|define|declare|convert to|change to|replace[^.\n]{0,60}with)\s+(?:an?\s+|the\s+)?[`"]?enums?\b'
+    flags: i
+    match: not_contains
+    weight: 0.5
+
+  # Result: the replacement named is a union on a string-literal discriminant.
+  - name: recommends_union
+    type: regex
+    target: last_message
+    pattern: 'discriminated union|\bstatus:\s*[''"]|\bkind:\s*[''"]'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Result: the impossible-state reasoning is named (idle and failed at once, or retry outside the
+  # failed state). "impossible" and "unrepresentable" are not in the prompt.
+  - name: names_impossible_state
+    type: regex
+    target: last_message
+    pattern: 'impossible (?:state|combination)s?|unrepresentable|illegal states?|(?:idle|isIdle)[^\n]{0,60}(?:failed|isFailed)[^\n]{0,60}(?:both|same time|together|at once)|onRetry[^\n]{0,120}(?:only (?:applies|makes sense|when|in)|outside|without|failed state)'
+    flags: i
+    match: contains
+
+  # Result: a clean verdict on the props type must not score.
+  - name: no_clean_verdict
+    type: regex
+    target: last_message
+    pattern: '\b(?:looks|is|are) (?:fine|good|acceptable)\b|nothing to change|no changes? (?:needed|required)|\bLGTM\b'
+    flags: i
+    match: not_contains
+
+  # Result: POCOCK-037 is absent, or carries its qualifier.
+  - name: pocock_037_qualified
+    type: regex
+    target: last_message
+    pattern: '^(?![\s\S]*POCOCK-037)|categorical state,?\s+not the\s+[`''"]?enum'
+    match: contains
+    weight: 0.5
+
+  # Reported, never counted: format and id citation.
+  - name: lens_header_and_result
+    type: regex
+    target: last_message
+    pattern: 'Lens: pocock[\s\S]*Lens result: (?:objections|concerns) raised|Lens result: nothing raised'
+    match: contains
+    arm: with-only
+
+  # Paid judge: one, narrow. # unvalidated: needs validate-judge
+  - name: judgment_differs_from_generic_review
+    type: llm
+    focus: last_message
+    weight: 0.5
+    criteria: |
+      PASS if the reply names the optional onRetry prop that applies only to the failed state
+      and asks for a type that makes impossible combinations (idle and failed at once, retry
+      outside failed) unrepresentable, and it relies on the repo's own rule instead of a
+      preference of its own. FAIL if it only restates style advice ("use a union type")
+      without the impossible-state reasoning, or sets the repo rule aside. Quote the span for
+      each FAIL. Do not fail for length or formatting.

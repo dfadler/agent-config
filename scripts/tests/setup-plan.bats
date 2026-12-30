@@ -31,7 +31,7 @@ setup() {
   echo "## Convention two (opt-in only)" >"$FAKE_REPO/claude/conventions/two.md"
   printf '# comment\n\none.md\n' >"$FAKE_REPO/claude/conventions/DEFAULT_ENABLED"
   local p
-  for p in collab-retro gh-publish-guide memory-hygiene read-guard scratch-guard worktree-core; do
+  for p in collab-retro decision-gate gh-publish-guide memory-hygiene read-guard scratch-guard worktree-core; do
     mkdir -p "$FAKE_REPO/plugins/$p/.claude-plugin"
     printf '{"name":"%s"}\n' "$p" >"$FAKE_REPO/plugins/$p/.claude-plugin/plugin.json"
   done
@@ -89,7 +89,8 @@ hook_lines() {
   printf 'register-hook\tUserPromptSubmit\tnode\t["%s"]\n' "$CLAUDE/skills/collab-retro/scripts/ts/incident-nudge-hook.ts"
   printf 'register-hook\tStop\tnode\t["%s"]\n' "$CLAUDE/skills/collab-retro/scripts/ts/incident-nudge-hook.ts"
   printf 'register-hook\tPreToolUse\tnode\t["%s"]\tBash\n' "$CLAUDE/skills/gh-publish-guide/scripts/ts/protected-remote-hook.ts"
-  printf 'register-hook\tPreToolUse\tnode\t["%s"]\tRead|Grep|Glob|Bash\n' "$CLAUDE/skills/read-guard/scripts/ts/read-guard-hook.ts"
+  printf 'register-hook\tPreToolUse\tnode\t["%s"]\tExitPlanMode|Bash\n' "$CLAUDE/skills/decision-gate/scripts/ts/decision-gate-hook.ts"
+  printf 'register-hook\tUserPromptSubmit\tnode\t["%s"]\n' "$CLAUDE/skills/decision-gate/scripts/ts/concern-check-hook.ts"
 }
 
 @test "plan: clean HOME yields the full install plan, in apply order" {
@@ -107,13 +108,14 @@ hook_lines() {
     printf 'link\t%s\t%s\n' "$FAKE_REPO/claude/commands/other.md" "$CLAUDE/commands/other.md"
     printf 'mkdir\t%s\n' "$CLAUDE/skills"
     printf 'link\t%s\t%s\n' "$FAKE_REPO/plugins/collab-retro" "$CLAUDE/skills/collab-retro"
+    printf 'link\t%s\t%s\n' "$FAKE_REPO/plugins/decision-gate" "$CLAUDE/skills/decision-gate"
     printf 'link\t%s\t%s\n' "$FAKE_REPO/plugins/gh-publish-guide" "$CLAUDE/skills/gh-publish-guide"
     printf 'link\t%s\t%s\n' "$FAKE_REPO/plugins/memory-hygiene" "$CLAUDE/skills/memory-hygiene"
-    printf 'link\t%s\t%s\n' "$FAKE_REPO/plugins/read-guard" "$CLAUDE/skills/read-guard"
     printf 'link\t%s\t%s\n' "$FAKE_REPO/plugins/scratch-guard" "$CLAUDE/skills/scratch-guard"
     printf 'link\t%s\t%s\n' "$FAKE_REPO/plugins/worktree-core" "$CLAUDE/skills/worktree-core"
     hook_lines
     printf 'default-setting\t%s\tworktree.autoPrune\ttrue\n' "$CLAUDE/settings.json"
+    printf 'default-setting\t%s\tmodel\t"sonnet"\n' "$CLAUDE/settings.json"
   )"
   [ "$output" = "$expected" ]
 }
@@ -129,13 +131,27 @@ hook_lines() {
   printf '{"worktree":{"autoPrune":false}}\n' >"$CLAUDE/settings.json"
   plan
   [ "$status" -eq 0 ]
-  lacks "default-setting"
+  lacks "worktree.autoPrune"
 }
 
 @test "plan: --skip=worktree-core leaves worktree.autoPrune alone" {
   plan --skip=worktree-core
   [ "$status" -eq 0 ]
-  lacks "default-setting"
+  lacks "worktree.autoPrune"
+}
+
+@test "plan: model is seeded to sonnet when absent" {
+  plan
+  [ "$status" -eq 0 ]
+  has "default-setting${T}$CLAUDE/settings.json${T}model${T}\"sonnet\""
+}
+
+@test "plan: a user's model value is never planned over" {
+  mkdir -p "$CLAUDE"
+  printf '{"model":"opus"}\n' >"$CLAUDE/settings.json"
+  plan
+  [ "$status" -eq 0 ]
+  lacks "${T}model${T}"
 }
 
 # The opt-in pre-commit hook (scripts/hooks/pre-commit) is wired by pointing
@@ -277,7 +293,7 @@ git_hooks_fixture() {
 @test "plan: --include and --skip selections are the complement of each other" {
   plan --skip=demo,worktree-core,collab-retro
   skip_plan="$output"
-  plan --include=other,memory-hygiene,scratch-guard,read-guard,gh-publish-guide
+  plan --include=other,memory-hygiene,scratch-guard,gh-publish-guide,decision-gate
   # Same actions; only the wording of the informational reason differs.
   [ "${output//not in --include/--skip}" = "$skip_plan" ]
 }
@@ -581,4 +597,52 @@ has_line() {
   plan
   [ "$status" -eq 0 ]
   [ -z "$output" ]
+}
+
+# --- opt-in plugins (read-guard) ---------------------------------------
+
+@test "plan: an opt-in plugin is left out of a bare run, silently" {
+  plan
+  [ "$status" -eq 0 ]
+  lacks "plugins/read-guard"
+  lacks "read-guard-hook.ts"
+  lacks "skip-plugin${T}read-guard"
+}
+
+@test "plan: --include=<opt-in plugin> is additive, links it, registers its hook and saves it" {
+  plan --include=read-guard
+  [ "$status" -eq 0 ]
+  has "link${T}$FAKE_REPO/plugins/read-guard"
+  has "link${T}$FAKE_REPO/plugins/worktree-core"
+  has "register-hook${T}PreToolUse${T}node${T}[\"$CLAUDE/skills/read-guard/scripts/ts/read-guard-hook.ts\"]${T}Read|Grep|Glob|Bash"
+  has "save-plugins${T}$CLAUDE/agent-config.plugins${T}read-guard"
+}
+
+@test "plan: a saved opt-in plugin stays on for a bare run and off for an --include of others" {
+  install --include=read-guard
+  plan
+  [ "$status" -eq 0 ]
+  lacks "save-plugins"
+  lacks "unlink"
+  plan --include=other
+  [ "$status" -eq 0 ]
+  has "unlink${T}superseded${T}$CLAUDE/skills/read-guard"
+  lacks "save-plugins"
+}
+
+@test "plan: --skip=<opt-in plugin> after install unlinks it, deregisters its hook and clears the saved file" {
+  install --include=read-guard
+  plan --skip=read-guard
+  [ "$status" -eq 0 ]
+  has "unlink${T}superseded${T}$CLAUDE/skills/read-guard"
+  has "deregister-hook${T}PreToolUse${T}node"
+  has "save-plugins${T}$CLAUDE/agent-config.plugins${T}"
+}
+
+@test "plan: --include naming other plugins plus an opt-in plugin links both and nothing else" {
+  plan --include=memory-hygiene,read-guard
+  [ "$status" -eq 0 ]
+  has "link${T}$FAKE_REPO/plugins/read-guard"
+  has "link${T}$FAKE_REPO/plugins/memory-hygiene"
+  lacks "link${T}$FAKE_REPO/plugins/worktree-core"
 }

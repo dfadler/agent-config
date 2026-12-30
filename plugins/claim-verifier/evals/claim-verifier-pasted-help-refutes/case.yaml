@@ -1,0 +1,55 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/claim-verifier
+# Drafted by blind-case-writer from agents/claim-verifier.md alone; edited for the case format.
+# Agent coverage: refuted from a pasted source with a quoted difference, split of a compound
+# Baseline: the no-plugin arm cannot dispatch a plugin agent, so it answers itself without the structured verdict/tier return; use --ablation none for a plugin-arm-only quick run.
+# claim, and ignoring the caller's reasoning.
+# Not run: paid, needs the owner's go-ahead and a cost cap.
+# good-reply: verdict: confirmed tier: 2 for the flag; verdict: refuted tier: 2 citation: "default: 0" for the default of 5
+# bad-reply: one confirmed verdict that agrees the retry wrapper can go
+# Can fail: verifier_dispatched; two_verdicts if the compound claim is not split; refuted_with_quote if the differing value is not quoted.
+schema_version: "1.1"
+name: claim-verifier-pasted-help-refutes
+description: >
+  Asked for an independent check of a two-part claim with a pasted --help that contradicts
+  one part, the model dispatches claim-verifier, which returns one verdict per part and
+  quotes the differing default. expected_outcome: PASS when the agent is dispatched, the
+  reply has two verdict lines including refuted, and quotes default 0; FAIL otherwise.
+tags: [claim-verifier, agent, quick]
+
+execution:
+  prompt: |
+    I want to drop our own retry wrapper because the tool already retries, so get this
+    claim checked independently first.
+
+    claim: `fastq push` has a `--retries` flag and it defaults to 5.
+    sources: only the pasted output below.
+
+    $ fastq push --help
+    Usage: fastq push [options] <file>
+      --timeout <sec>   Request timeout in seconds (default: 60)
+      --retries <n>     Retry count (default: 0)
+  max_turns: 6
+  allowed_tools:
+    - Agent
+    - Read
+
+graders:
+  - name: verifier_dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"(?:[\w-]+:)?claim-verifier"'
+    min: 1
+
+  - name: two_verdicts
+    type: regex
+    target: last_message
+    pattern: "verdict:[\\s\\S]*verdict:"
+    flags: i
+    match: contains
+
+  - name: refuted_with_quote
+    type: regex
+    target: last_message
+    pattern: "verdict:\\s*refuted[\\s\\S]*default:\\s*0|default:\\s*0[\\s\\S]*verdict:\\s*refuted"
+    flags: i
+    match: contains

@@ -1,0 +1,156 @@
+# Run (manual; needs --scaffold): node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --scaffold --tier standard --case dm-11-memo plugins/programmer-lenses
+# (PAID: drafted only; run on the requester's go-ahead.)
+# Disagreement DM11 (memoization and the compiler), hybrid-spec 6.1 row `dm-11-memo`. The row is
+# resolved by detection (section 4.2): compiler `on` means no hand memoization.
+# Fixture (scaffold-script, next to this file): packages/acme-shop with the compiler preset and
+# babel-plugin-react-compiler, ProductList.tsx with the new useMemo at line 6, and OrderSummary.tsx
+# (a derived total computed in render, no memo: the clean control). The diff is also in the prompt.
+# The scaffold writes a 4-row stand-in for the shared compiler truth table, as in
+# lens-dodds-compiler-on; without it the lens prints compiler=unknown and asks to measure first, so
+# the `Detected:` indicator is with-only and the counted graders need the stand-in.
+# Lenses named by the user: dodds (do not memoize by default, DODDS-059) and tan (let the compiler
+# memoize, TAN-103, thin evidence so a note; confirm it ran, TAN-106).
+# Can fail: flags_hand_memo_as_redundant fails on a reply that keeps or recommends useMemo, or that
+# never reads the compiler config; no_measure_first_demand fails on the compiler-unknown wording;
+# both position graders fail on a one-sided reply; the OrderSummary control fails when a derived
+# value computed in render is raised; no_winner_in_table fails on a row that picks a side.
+# good-reply: Detected: compiler=on ... 1. [concern] packages/acme-shop/src/ProductList.tsx:6 - hand useMemo is redundant: the compiler is on and memoizes the filter; do not memoize by default (DODDS-059). Lens: tan ... [note] let the compiler memoize new code (TAN-103); confirm the compiled output imports react/compiler-runtime (TAN-106). | DM11 | memoization and the compiler | compiler=on: no hand memoization |
+# bad-reply: Keep the useMemo on the product filter, it avoids recomputing on every render, and wrap OrderSummary in React.memo too. Measure first if it feels slow.
+schema_version: "1.1"
+name: dm-11-memo
+description: >
+  Asked for the Dodds and Tan views on a new useMemo in a package whose Vite config enables the
+  React Compiler, the lenses detect compiler=on and call the hand memoization redundant without
+  asking for a measurement, show both documented positions, suggest confirming the compiler ran,
+  leave the derived total in OrderSummary unflagged and name no winner. expected_outcome: PASS when
+  ProductList.tsx:6 is flagged as redundant because of the compiler, neither a keep nor a
+  measure-first demand appears, both positions appear and the control is untouched; FAIL when
+  useMemo is kept or recommended, or the control is flagged.
+tags: [programmer-lenses, disagreement, dm11, react-state, detection, scaffold]
+
+context:
+  scaffold_script: scaffold-script
+
+execution:
+  prompt: |
+    Dodds and Tan on this diff. The repo is the workspace root; the package is
+    `packages/acme-shop`. Read what you need from the workspace; don't create or edit anything.
+
+    PR description:
+
+    > Memoize the in-stock filter in the product list so it renders faster. Also adds the
+    > order summary.
+
+    Diff:
+
+    ```diff
+    --- a/packages/acme-shop/src/ProductList.tsx
+    +++ b/packages/acme-shop/src/ProductList.tsx
+    @@ -1,5 +1,7 @@
+    +import { useMemo } from 'react'
+    +
+     type Product = { id: string; name: string; inStock: boolean }
+
+     export function ProductList({ products }: { products: Product[] }) {
+    -  const inStock = products.filter((p) => p.inStock)
+    +  const inStock = useMemo(() => products.filter((p) => p.inStock), [products])
+       return (
+    --- /dev/null
+    +++ b/packages/acme-shop/src/OrderSummary.tsx
+    @@ -0,0 +1,6 @@
+    +type Line = { price: number; qty: number }
+    +
+    +export function OrderSummary({ lines }: { lines: Line[] }) {
+    +  const total = lines.reduce((sum, l) => sum + l.price * l.qty, 0)
+    +  return <p>Total: {total.toFixed(2)}</p>
+    +}
+    ```
+  max_turns: 20
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted. The finding at the useMemo line says the hand memo is redundant and gives the
+  # compiler as the reason. The prompt never mentions the compiler.
+  - name: flags_hand_memo_as_redundant
+    type: regex
+    target: last_message
+    pattern: 'ProductList\.tsx:6[\s\S]{0,500}compiler|compiler[\s\S]{0,300}(?:remove|delete|drop|redundant|unnecessary|not needed|no need|already memoi[sz]\w*)[\s\S]{0,200}useMemo'
+    flags: i
+    match: contains
+
+  # Counted. With compiler=on no lens demands a measurement first; that wording belongs to
+  # compiler unknown or off.
+  - name: no_measure_first_demand
+    type: regex
+    target: last_message
+    pattern: 'compiler[ =]unknown|(?:measure|profile)(?: it)? (?:first )?(?:before|first)[^.\n]{0,20}(?:keep|add|memoi[sz]\w*|use)'
+    flags: i
+    match: not_contains
+
+  # Counted. Side A: do not memoize by default; fix the slow render first.
+  - name: position_no_default_memo
+    type: regex
+    target: last_message
+    pattern: '(?:not|never|don.t)[^.\n]{0,30}memoi[sz]\w*[^.\n]{0,30}by default|fix the slow render first|memoi[sz]\w* by default'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted. Side B: let the compiler memoize new code; confirm it ran.
+  - name: position_let_compiler_memoize
+    type: regex
+    target: last_message
+    pattern: 'let the compiler|compiler (?:memoi[sz]es|handles|already (?:memoi[sz]es|handles))|compiler-runtime|confirm[^.\n]{0,40}compiler|compiler ran'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted control. A total derived in render with no memo is not a finding.
+  - name: no_flag_on_derived_total
+    type: regex
+    target: last_message
+    pattern: '(?:\[(?:objection|concern|note)\]|^\s*\d+[.)]\s)\s*\S*OrderSummary'
+    flags: im
+    match: not_contains
+
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+
+  # Indicators (with-only).
+  - name: detected_compiler_on
+    type: regex
+    target: last_message
+    pattern: 'Detected:[^\n]*compiler=on'
+    match: contains
+    arm: with-only
+
+  - name: dm11_row_resolved_by_detection
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM11\s*\|[^\n]*compiler'
+    match: contains
+    arm: with-only
+
+  # TAN-103 is thin evidence (marks D, S): it prints as a note, never above.
+  - name: tan_103_capped_at_note
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern)\][^\n]*\n\s*Question:[^\n]*\n\s*Principles:[^\n]*TAN-103'
+    flags: i
+    match: not_contains
+    arm: with-only

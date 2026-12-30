@@ -56,7 +56,8 @@ three together.
 
 A plugin is installed on its own, so a script that ships with it and runs on a
 user's machine must not import from `scripts/ts/lib/`. Scripts that only run in
-this repo (CI lints) may.
+this repo (CI lints) may. `check-plugin-structure` fails on any relative import
+that resolves outside its plugin directory.
 
 ## CLI helpers (`scripts/ts/lib/`)
 

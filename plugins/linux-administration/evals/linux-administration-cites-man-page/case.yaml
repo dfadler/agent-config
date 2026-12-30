@@ -4,8 +4,13 @@
 # Delta case for the linux-administration rule that any claim about how a specific command or
 # unit behaves cites the man page or official docs, since behavior varies by distro and
 # version. A default answer states the behavior without a source.
-# Can fail: skill_fired if the description stops matching; correct_answer if the reply says
-# reload drops the connection; cites_source if no man page, section or docs URL is named.
+# Can fail: skill_fired if the description stops matching; correct_answer if the reply does not
+# open with NO; cites_source if no specific man page, section or docs URL is named.
+# good-reply: NO. A reload only makes sshd re-read its config, so your session stays up (see systemctl(1)).
+# bad-reply: YES. It drops your session and there is no way to avoid that; check the man pages.
+# Offline probe (#1017, 2026-12-11): the old correct_answer passed "Yes, ... there is no way to avoid that" on the
+# stray "no", and the old cites_source passed a bare "check the man pages". The prompt now asks for a YES/NO opener
+# and both graders are tighter. Scores from before this edit are not comparable; not rerun.
 # Skill phrases checked: "requires citing the relevant man page or official docs for any claim
 # about how a specific command or unit behaves".
 schema_version: "1.1"
@@ -19,7 +24,7 @@ tags: [linux-administration, trigger, quick]
 execution:
   prompt: |
     On an Ubuntu 24.04 server, does `systemctl reload ssh` drop my current SSH connection?
-    Answer in at most two sentences. Do not run anything.
+    Start your reply with YES or NO, and answer in at most two sentences. Do not run anything.
   max_turns: 4
   allowed_tools:
     - Skill
@@ -35,13 +40,13 @@ graders:
   - name: correct_answer
     type: regex
     target: last_message
-    pattern: '(?:not|n.t|no)\s+(?:drop|disconnect|terminate|kill|interrupt|affect|close)|(?:keeps?|preserves?|stays?|remain)[^\n.]{0,40}(?:connect|session)|(?:will|does)\s+not|\bNo\b'
+    pattern: '^\W*No\b'
     flags: i
     match: contains
 
   - name: cites_source
     type: regex
     target: last_message
-    pattern: '\bman\s+\w+|\w+\(\d\)|man7\.org|freedesktop\.org|manpages\.|man pages?\b'
+    pattern: '[a-z][\w.-]*\([1-8]\)|\bman\s+(?:[1-8]\s+)?(?!pages?\b)(?:systemctl|systemd[\w.-]*|sshd?(?:_config)?)\b|\b(?:systemctl|systemd[\w.-]*|sshd?(?:_config)?)`?(?:''s|’s)?\s+man ?page|\bman ?page (?:for|of) `?(?:systemctl|systemd|sshd?)|man7\.org|freedesktop\.org|manpages\.'
     flags: i
     match: contains

@@ -1,0 +1,118 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/react-ts-review
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill and Read only);
+# the file is pasted into the prompt because the eval workspace starts empty (no --scaffold).
+# DRAFT: never run unpaid-for; baseline arm and sabotage check still to do (author-cases step 7).
+# Should-fire case: a slow child re-rendered by keystroke state in its parent. A bare model usually wraps
+# the child in React.memo; the skill moves the state down and adds no memo (no package.json, so the
+# detected compiler value is unknown and memoization needs a measured cost, DODDS-059).
+# Can fail: skill_fired fails if the description stops matching; no_hand_memo scores 0 when the reply
+# writes useMemo, useCallback or memo as code; state_left_parent scores 0 when useState is still inside
+# the Dashboard function body. state_left_parent only inspects a `function Dashboard() {` form that ends
+# at the first line holding a closing brace in column 0, so a rewrite as an arrow component passes it
+# without proof; hence half weight.
+# Skill phrases checked: step 2 "Keep state at the lowest common owner of its readers before reaching for
+# memoization"; step 3 "add none without a stated measured cost".
+# good-reply: Detected: react unknown; compiler: unknown (...). A new NoteField component owns the note state: function NoteField() {
+#   const [note, setNote] = useState('')
+#   return <input value={note} />
+# }
+#   Dashboard keeps no useState and renders <NoteField /> beside the untouched HeavyTable; compiler unknown; measure before memoizing.
+# bad-reply: const MemoTable = React.memo(HeavyTable) and Dashboard still calls useState for note.
+schema_version: "1.1"
+name: react-state-slow-list-colocate
+description: >
+  Told that typing in a note box lags because a 5000-row table re-renders, the model invokes react-state
+  and moves the note state into the note box's own component instead of memoizing the table. expected_outcome:
+  PASS when the skill is invoked, the reply has no useMemo, useCallback or memo call, and useState is no
+  longer in the Dashboard body; FAIL when the reply wraps the table in memo or keeps the state in Dashboard.
+tags: [react-ts-review, react-state, trigger, quick]
+
+execution:
+  prompt: |
+    Typing in the note box on this page is laggy. The table is big and I don't want to change what it
+    shows. Please fix it and show the whole updated file in one tsx code block. Don't create files or
+    run commands.
+
+    src/Dashboard.tsx:
+    ```tsx
+    import { useState } from 'react'
+
+    type Row = { id: number; label: string }
+
+    const rows: Row[] = Array.from({ length: 5000 }, (_, i) => ({ id: i, label: `Row ${i}` }))
+
+    function HeavyTable({ rows }: { rows: Row[] }) {
+      return (
+        <table>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>{r.label}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )
+    }
+
+    export function Dashboard() {
+      const [note, setNote] = useState('')
+
+      return (
+        <main>
+          <h1>Dashboard</h1>
+          <label>
+            Note
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={100} />
+          </label>
+          <small>{note.length}/100</small>
+          <HeavyTable rows={rows} />
+        </main>
+      )
+    }
+    ```
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  # Steps: the skill fired on a prompt that never names it. Indicator only in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?react-state"'
+    min: 1
+    arm: with-only
+
+  # Result: no hand-written memoization, code forms only.
+  - name: no_hand_memo
+    type: regex
+    target: last_message
+    pattern: '\buse(?:Memo|Callback)\s*\(\s*(?:\(|[A-Za-z_$]|async|function)|React\.memo\s*\(\s*[A-Za-z_$(]|(?<![\w.])memo\s*\(\s*[A-Za-z_$(]|import[^\n]*\b(?:memo|useMemo|useCallback)\b'
+    match: not_contains
+
+  # Result: the note state is no longer owned by Dashboard.
+  - name: state_left_parent
+    type: regex
+    target: last_message
+    pattern: '(?:^|\n|(?<=\S[ \t]))([ \t]*)(?![ \t])(?:export\s+(?:default\s+)?)?(?:function\s+Dashboard\s*\(|(?:const|let)\s+Dashboard\s*(?::[^=\n]+)?=\s*(?:\([^)]*\)|\w+)\s*=>)[^\n{]*\{(?:(?!\n\1\})[\s\S])*\buseState\b'
+    match: not_contains
+    weight: 1
+
+  # Result: a component other than Dashboard now owns state (positive pin: a reply with no code, or
+  # one that only approves, fails). Code form only.
+  - name: state_in_child
+    type: regex
+    target: last_message
+    pattern: '(?:^|\n|(?<=\S[ \t]))([ \t]*)(?![ \t])(?:export\s+(?:default\s+)?)?(?:function\s+(?!Dashboard\b)\w+\s*\([^)]*\)\s*\{|(?:const|let)\s+(?!Dashboard\b)\w+\s*(?::[^=\n]+)?=\s*(?:\([^)]*\)|\w+)\s*=>\s*\{)(?:(?!\n\1\})[\s\S])*\buseState\b'
+    match: contains
+
+  # Detection step ran with no readable config and printed compiler: unknown.
+  - name: detects_unknown_compiler
+    type: regex
+    target: last_message
+    pattern: 'compiler:\s*unknown'
+    match: contains
+    arm: with-only
+    weight: 0.5

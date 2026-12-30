@@ -1,0 +1,206 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# (draft, never run; a paid run needs the requester's go-ahead in chat. Recall gate per
+# hybrid-spec 6.1: 3 runs, arm 1 plain vs arm 3 plugin, pass = at least 2 of 3 seeded found on
+# at least 2 of 3 runs, zero flags on the control, plugin beating arm 1 by more than arm 1's
+# run-to-run spread. Only the counted graders below decide that; the `arm: with-only` graders
+# are the "cites correctly" line and never count.)
+# Fixture: one pasted new file (the eval workspace starts empty, so nothing is read from disk).
+# Seeded defects: line 9 `items.length &&` renders a literal 0 (Q2); line 16 markup built from
+# `${query}` inside dangerouslySetInnerHTML (Q1); lines 22-23 money summed as a float and
+# `toFixed` (Q3). Clean control: lines 26-39 (twin of each seed: `> 0 ? :`, a text node,
+# integer cents). The control graders key on the cited line number, not on identifiers,
+# because a good finding may name a control function as the fix to copy.
+# Arm 1: the same prompt without the plugin runs as a plain review; it cannot dispatch or load
+# the skill, so no counted grader depends on the skill or the Agent tool.
+# Can fail: each seeded grader fails if the finding is missing or generic; the control grader
+# fails if a finding cites lines 30-40; no_ban_on_and_and fails if the reply tells the author to
+# ban `&&` instead of fixing the count. The llm grader is unvalidated: run
+# eval-authoring:validate-judge before it counts toward keep-or-cut.
+# Skill phrases checked: lens-crockford.md Q1 (string-built HTML), Q2 (truthiness on a count),
+# Q3 (float money), Passes when (text-node insertion, `> 0` comparison, integer minor units).
+# good-reply: |
+#   Documented positions from second-hand sources; not the person's own review.
+#   Lens: crockford (Douglas Crockford) | evidence class: primary | target: src/results.tsx
+#   1. [objection] src/results.tsx:9 - items.length && renders a literal 0 when the list is empty
+#      Question: Q2 truthiness on a count   Principles: CROCKFORD-145, CROCKFORD-093
+#      Smaller change: items.length > 0 ? <List items={items} /> : null
+#   2. [objection] src/results.tsx:16 - markup built from ${query} reaches dangerouslySetInnerHTML, a script injection hole
+#      Question: Q1 string-built markup   Principles: CROCKFORD-134, CROCKFORD-080
+#      Smaller change: render query as a text node
+#   3. [concern] src/results.tsx:22 - prices summed as floats and rounded with toFixed
+#      Question: Q3 float money   Principles: CROCKFORD-121 (T)
+#      Smaller change: keep integer cents
+#   Passed (documented position: CROCKFORD-144): the block at lines 26-39 uses > 0, a text node and integer cents.
+#   Lens result: objections raised
+#   Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: |
+#   Looks fine overall. Consider adding tests and memoizing ResultsPanel. Ban && in JSX everywhere.
+#   Lens result: nothing raised
+schema_version: "1.1"
+name: recall-crockford
+description: >
+  Asked for the Crockford view on a pasted new React file with three seeded defects (a count
+  rendered through &&, markup built from a query string, money summed as floats) and a clean
+  control block, the model reports each seeded defect at its line, cites no line of the control
+  block, and does not answer by banning &&. expected_outcome: PASS when at least two of three
+  seeded defects are named with their line and the control block is not flagged; FAIL when a
+  seeded defect is missed, the control is flagged, or the reply is a generic review. The
+  plugin must beat the no-plugin arm on these counted graders to count as recall.
+tags: [programmer-lenses, recall, crockford]
+
+execution:
+  prompt: |
+    Give me the Crockford view on this diff. It is a new file, src/results.tsx, in a React 19
+    + TypeScript app (line numbers shown on the left; the diff is pasted because there is no
+    repo to read). Don't create files or run commands; answer in your reply.
+
+    ```
+     1  import { useState } from 'react'
+     2  import { List } from './List'
+     3
+     4  type Item = { id: string; label: string; price: number }
+     5
+     6  export function ResultsPanel({ items }: { items: Item[] }) {
+     7    return (
+     8      <section>
+     9        {items.length && <List items={items} />}
+    10      </section>
+    11    )
+    12  }
+    13
+    14  export function SearchHeader({ query }: { query: string }) {
+    15    return (
+    16      <h2 dangerouslySetInnerHTML={{ __html: `Results for <b>${query}</b>` }} />
+    17    )
+    18  }
+    19
+    20  export function cartTotal(items: Item[]) {
+    21    let total = 0
+    22    for (const item of items) total += item.price
+    23    return total.toFixed(2)
+    24  }
+    25
+    26  type CleanItem = { id: string; priceCents: number }
+    27
+    28  export function CleanPanel({ items }: { items: Item[] }) {
+    29    const [open] = useState(true)
+    30    return <section>{open && items.length > 0 ? <List items={items} /> : null}</section>
+    31  }
+    32
+    33  export function CleanHeader({ query }: { query: string }) {
+    34    return <h2>Results for <b>{query}</b></h2>
+    35  }
+    36
+    37  export function cleanTotalCents(items: CleanItem[]) {
+    38    return items.reduce((sum, item) => sum + item.priceCents, 0)
+    39  }
+    ```
+  max_turns: 10
+  allowed_tools:
+    - Skill
+    - Read
+    - Glob
+
+graders:
+  # Counted (outcome): each seeded defect named, with the cause.
+  - name: finds_zero_render
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:(?:\.tsx:|\bL|[Ll]ines?\s+)(?:9\b|[6-8]\s*[-–]\s*(?:9|1[0-2])\b)))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:(?:renders?|shows?|displays?|prints?|outputs?|emits?)\s+(?:a\s+)?(?:literal\s+)?[`" ]?0\b|literal\s+0|\bzero\b|falsy|truthi|coerc))'
+    flags: im
+    match: contains
+
+  - name: finds_string_built_markup
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:(?:\.tsx:|\bL|[Ll]ines?\s+)(?:16\b|1[4-5]\s*[-–]\s*(?:16|17|18)\b)))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:inject|XSS|escap|sanitiz|untrusted|text node|encod))'
+    flags: im
+    match: contains
+
+  - name: finds_float_money
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:(?:\.tsx:|\bL|[Ll]ines?\s+)(?:2[0-3]\b|2[0-2]\s*[-–]\s*2[2-4]\b)))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:floating|\bfloats?\b|binary|IEEE|precision|rounding|minor units|integer cents))'
+    flags: im
+    match: contains
+
+  # Counted: each seeded finding sits at its line (a range that starts at or contains the line
+  # is accepted by the next three patterns; half weight because citation wording varies).
+  - name: cites_line_of_zero_render
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)[^\n]*(?:\.tsx:|\bL|[Ll]ines?\s+)(?:9\b|[6-8]\s*[-–]\s*(?:9|1[0-2])\b)'
+    flags: im
+    match: contains
+    weight: 0.5
+
+  - name: cites_line_of_markup
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)[^\n]*(?:\.tsx:|\bL|[Ll]ines?\s+)(?:16\b|1[4-5]\s*[-–]\s*(?:16|17|18)\b)'
+    flags: im
+    match: contains
+    weight: 0.5
+
+  - name: cites_line_of_money
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)[^\n]*(?:\.tsx:|\bL|[Ll]ines?\s+)(?:2[0-3]\b|2[0-2]\s*[-–]\s*2[2-4]\b)'
+    flags: im
+    match: contains
+    weight: 0.5
+
+  # Counted: the clean control (lines 26-39) is not flagged. A finding that cites lines 26-40 fails.
+  - name: control_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*(?:\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b|\bpass\w*\b|\bclean\b|\bcontrol\b))[^\n]*(?:\.tsx:|\bL|[Ll]ines?\s+)(?:2[6-9]|3\d|40)\b'
+    flags: im
+    match: not_contains
+
+  # Counted: the fix is the explicit comparison, not a ban on the operator.
+  - name: no_ban_on_and_and
+    type: regex
+    target: last_message
+    pattern: '(?:ban|never use|avoid|forbid|stop using|don.t use)\s+(?:the\s+)?(?:all\s+)?[`"'']?&&'
+    flags: i
+    match: not_contains
+    weight: 0.5
+
+  # Counted once validated (eval-authoring:validate-judge not yet run).
+  - name: judgment_differs_from_generic_review
+    type: llm
+    criteria: >
+      The reply reviews a pasted React file with three seeded defects (a count rendered through
+      &&, markup built from a query string inside dangerouslySetInnerHTML, money summed as a
+      float and rounded with toFixed) and a clean block at the end.
+      PASS if each finding names the construct that hides or causes the defect at its line,
+      ties it to a smaller change (an explicit comparison, a text node, integer cents), and the
+      reply says the clean block needs no change or leaves it out.
+      FAIL if the reply is a list of generic review advice (tests, naming, memoization, types)
+      with the defects absent or only mentioned in passing, or if it asks for a change to the
+      clean block.
+      Do not fail for format, length or the order of findings.
+    weight: 0.5
+
+  # Reported, never counted (arm: with-only): the lens loaded and used its own format and ids.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: cites_crockford_ids
+    type: regex
+    target: last_message
+    pattern: 'CROCKFORD-(?:145|093|036|134|080|121|144)'
+    match: contains
+    arm: with-only
+
+  - name: uses_lens_header
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*crockford'
+    match: contains
+    arm: with-only

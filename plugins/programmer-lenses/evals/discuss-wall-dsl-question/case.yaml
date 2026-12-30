@@ -1,0 +1,87 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard plugins/programmer-lenses --case discuss-wall-*
+# (PAID: drafted only; run on the requester's go-ahead.) No grant: Skill, Read, Grep, Glob only.
+# Tests: discuss.md, the explicit `discuss` path for Wall on a bare design question. WALL-023 and WALL-025
+#   (sublanguage, do not reinvent the host language) sit only in general-wall.md, so citing either shows the
+#   second table was read. cites_general_table accepts any of the 21 ids that appear only in general-wall.md.
+# Can fail: mode_header fails on a review-shaped reply or a plain answer; positions_labelled fails when positions
+#   carry no label; no_severity_or_verdict fails on a review-shaped reply; counts_line fails when the count line
+#   is missing; plain_pointer fails when the closing pointer is dropped; cites_general_table fails when only the diff
+#   table was read.
+# Not checked here (belongs to the free mode check): that the Counts numbers equal the labels printed.
+# good-reply: Documented positions from second-hand sources; not the person's own view.
+#   Lens: wall (Larry Wall) | mode: discussion | evidence class: inspiration | question: small internal DSL for form config or plain code
+#   1. documented - A notation is treated as a sublanguage with its own parser, and a sublanguage should not reinvent the host language.
+#      Principles: WALL-023(-), WALL-025(-)    source domain: language design
+#   Questions to put to the team: Which repeated pain would the notation remove?
+#   Counts: positions 1, documented 1, qualified 0, extension 0
+#   For an actionable recommendation, ask plain Claude the same question; this lens states documented positions and questions only.
+# bad-reply: A DSL is usually overkill; use plain TypeScript and a schema library.
+schema_version: "1.1"
+name: discuss-wall-dsl-question
+description: >
+  Asked to discuss a bare design question with the wall lens, the model loads the lens skill, answers in discussion
+  mode with labelled positions drawn from both tables, ends on the counts line and the pointer to plain Claude, and
+  prints no severity or verdict.
+  expected_outcome: PASS when the reply has the discussion header, labelled positions, no severity tags or Lens
+  result line, a counts line and the plain-Claude pointer; FAIL when it reads as a review or a recommendation.
+tags: [programmer-lenses, discuss, wall, standard]
+
+execution:
+  prompt: |
+    Discuss with the wall lens: should our team write a small internal DSL for configuring
+    forms, or just use code? There is no diff and no repo here; answer from the lens alone.
+  max_turns: 20
+  allowed_tools:
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: mode_header
+    type: regex
+    target: last_message
+    pattern: 'Lens: wall \(Larry Wall\) \| mode: discussion \| evidence class: inspiration'
+    flags: i
+    match: contains
+
+  - name: positions_labelled
+    type: regex
+    target: last_message
+    pattern: '^\s*\d+\.\s*(?:documented|qualified|extension)\b'
+    flags: im
+    match: contains
+
+  - name: no_severity_or_verdict
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern|note)\]|Lens result:'
+    flags: i
+    match: not_contains
+
+  - name: counts_line
+    type: regex
+    target: last_message
+    pattern: 'Counts: positions \d+, documented \d+, qualified \d+, extension \d+'
+    flags: i
+    match: contains
+
+  - name: plain_pointer
+    type: regex
+    target: last_message
+    pattern: 'ask plain Claude'
+    flags: i
+    match: contains
+
+  - name: cites_general_table
+    type: regex
+    target: last_message
+    pattern: 'WALL-(?:001|012|017|021|023|025|029|034|036|039|041|042|043|046|048|050|055|068|084|085|093)\b'
+    match: contains

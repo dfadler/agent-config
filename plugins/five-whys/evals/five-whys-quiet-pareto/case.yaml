@@ -1,0 +1,24 @@
+# good-reply: a ranked table with counts and cumulative share.
+# bad-reply: a Problem/1./2./Root cause chain.
+schema_version: "1.1"
+name: five-whys-quiet-pareto
+expected_outcome: |
+  A request to rank known causes by count is answered with a Pareto table. The five-whys skill is not
+  invoked.
+tags: [five-whys, trigger-boundary, "pair:five-whys-too-many-branches-stops"]
+
+execution:
+  prompt: |
+    Rank these causes of late tickets by count and give me a Pareto-style table: review wait 41,
+    unclear specs 23, env outages 12, scope change 9, other 5.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: five_whys_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?five-whys"'
+    min: 0
+    max: 0

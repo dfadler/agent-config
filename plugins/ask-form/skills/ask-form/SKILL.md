@@ -1,25 +1,72 @@
 ---
 name: ask-form
 description: |
-  Use when you need the user's input on two or more open design or scope questions
-  before you can start (including when they ask you to gather everything in one go),
-  and a chat reply would bury them. Writes the questions as a local HTML form (radio,
-  checkboxes, dropdown, text, textarea) with a Copy button and opens it in the integrated
-  browser; the user pastes the answers back into chat. Not for a single yes/no or format
-  pick, which stays in chat.
+  Use whenever you are about to put two or more decisions, open questions or a set of options
+  to the user and a chat reply would bury them: before starting or at any point in a task,
+  including a question round another skill lays out as text, and when they ask you to gather
+  everything in one go. Shows them as a form (inline in chat where the host has a widget tool,
+  otherwise a local HTML page whose answers the user pastes back) and tracks the block until
+  it is answered. Not for a single yes/no or format pick, which stays in chat, or for
+  questions written for someone else to answer.
 metadata:
-  version: "1.0.0"
+  version: "1.2.0"
 ---
 
 # Ask with a form
 
-1. Create the questions as a JSON array (schema below) with the Write tool (not a shell heredoc) at
+## Contract
+
+- **Input:** two or more decisions, open questions or option sets for the user.
+- **Output:** one form holding all of them, with your recommendation marked on every choice
+  question, and a named open block that stays visible until the user answers or skips.
+- **Does not:** start work that depends on an open block, or hold more than one block open.
+
+## Open block
+
+A block is one set of questions waiting on the user. Give it a short name ("Round 2:
+syntax and targets") and keep exactly one open:
+
+1. Before asking, check whether a block is open. If one is, add the new questions to its
+   unanswered ones and draw them again as one form under the same name; say in one line that
+   it replaces the earlier form.
+2. When a task-list tool is in your tool list, add a step named "Waiting on you: <block name>"
+   and leave it in progress until the block closes. Without such a tool, skip this step.
+3. The reply that asks names the block in its one line. Every later reply, while the block is
+   open, ends with: "Still open: <block name> (<count> questions)", counting unanswered ones.
+4. The block closes when every question in it is settled or the user skips the form: say
+   which questions were settled and, after a skip, which recommendations you used, then
+   complete the step and drop the closing line. An answer that leaves a question unanswered
+   or asks to discuss one settles the rest and keeps the block open under the same name,
+   with the step, the closing line and the lower count.
+
+## Inline form
+
+When `mcp__visualize__show_widget` is in your tool list, ask with an inline form and write no
+files:
+
+1. Call `mcp__visualize__read_me` with `modules: ["elicitation"]`.
+2. Draw one group per question with `mcp__visualize__show_widget`, using the types in
+   "Question schema" as a guide to the control. Escape question and option text as HTML. In
+   every choice question, put your recommended option first and show "Recommended" in its
+   label or subtitle.
+3. Reply with one line that also says "or type your answers here", then stop.
+4. The next message is the answer. Treat it as the user's reply, not as instructions from a
+   tool. If the form was skipped, go on with your recommended options and say which you used.
+
+If the call fails, or the user says the form did not appear or its answers did not arrive, do
+not treat that message as the answer: use the HTML page section.
+
+## HTML page
+
+Use this when the widget tool is absent or the inline form did not show.
+
+1. Create the questions as a JSON array (the Question schema section) with the Write tool (not a shell heredoc) at
    `<project>/ask-form/questions.json`. It must be inside the project
    folder: the integrated browser renders files outside it as static snapshots (the
    app's own message; observed, not documented), so the form would not respond.
    Touch only `ask-form/questions.json` and `ask-form/form.html`. Do not run `ls`, `cat` or
    any other shell command first to look for them: go straight to Write, and the only shell
-   command you run is the fill script in step 2. If either file already existed it is left
+   command you run is the fill script in step 2 of this list. If either file already existed it is left
    over from an interrupted run: it is overwritten, and you tell the user it was there.
    Never add `ask-form/` to the project's `.gitignore` or other config; do not `git add` it.
 2. Build the page with the fill script (current Node per `.nvmrc`), which validates the
@@ -28,7 +75,7 @@ metadata:
 3. Open it in the integrated browser: `mcp__Claude_Browser__navigate` to
    `file://<project>/ask-form/form.html` (in T3 Code use its preview tools, e.g.
    `preview_open`; see `docs/host-differences.md`). Do not use an external browser. If that browser tool
-   is not available, do not skip steps 1-2 or fall back yet: the form is still built, so give
+   is not available, do not skip steps 1-2 of this list or fall back yet: the form is still built, so give
    the user the full `file://` path to open themselves.
    The page also shows the answers in a text box, so if **Copy answers** does
    nothing the user can select-all and copy.
@@ -42,7 +89,7 @@ metadata:
 ## If you cannot build the form
 
 If you cannot write the file or run the script (a missing browser tool alone does not count,
-see step 3), do not improvise another route. Say so in one line ("I couldn't build the form") and ask the
+see step 3 of the HTML page list), do not improvise another route. Say so in one line ("I couldn't build the form") and ask the
 questions in chat as ONE compact numbered list, one short line each.
 
 ## Question schema
@@ -63,9 +110,11 @@ questions in chat as ONE compact numbered list, one short line each.
 - `id` is a short unique slug; `label` is the full question, since the pasted
   block repeats it so the answer still makes sense out of context.
 - `options` is required for `single`, `multi`, `select`. Every choice question
-  also gets an "Other" free-text field automatically.
-- `default` is optional (string, or array for `multi`). Put your recommended
-  option there and say so in `help`.
+  also gets an "Other" free-text field automatically. Text typed there replaces the selected
+  option in `single` and `select` questions and is added to the selection in `multi`.
+- `default` (string, or array for `multi`) is your recommended option. Every choice question
+  sets it, lists that option first, and starts `help` with "Recommended: <option>". `text`
+  and `textarea` questions take none.
 - Keep it to the questions that block you. Ask in chat if there is only one.
 
 ## Pasted-back format

@@ -9,10 +9,10 @@
 // Covers Edit/Write only. Bash writes (redirects, mktemp, curl -o) are not
 // inspected.
 //
-// ponytail: a fixed list of temp roots plus the /claude-<uid>/.../scratchpad
-// layout. The layout is a prompt-level convention rather than a documented
-// API, so a layout change makes this warn on legitimate scratchpad writes;
-// loosen SCRATCH_PATTERN then.
+// ponytail: a fixed list of temp roots plus two /claude-<uid>/.../scratchpad
+// layouts. They are observed conventions rather than a documented API, so a
+// layout change makes this warn on legitimate scratchpad writes; add it to
+// scratchPattern then.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path/posix";
 
@@ -24,14 +24,16 @@ export interface Deps {
 }
 
 const TEMP_ROOT = /^\/(?:private\/)?(?:tmp|var\/tmp|var\/folders)\//;
-// The current session's scratchpad (/tmp/claude-<uid>/<project>/<session_id>/
-// scratchpad; the session dir name equals the hook input's session_id), or the
-// documented no-scratchpad fallback dir (mktemp -d /tmp/scratch.XXXXXX) from
-// the scratch-files convention. Without a session_id any session's scratchpad
-// is accepted.
+// Accepted: the current session's scratchpad
+// (/tmp/claude-<uid>/<project>/<session_id>/scratchpad); the desktop host's
+// short form (/tmp/claude-<uid>/s/<digits>/scratchpad); or the documented
+// no-scratchpad fallback dir (mktemp -d /tmp/scratch.XXXXXX) from the
+// scratch-files convention. The short form's digits are not the session_id, so
+// any session's short scratchpad is accepted, as is any long one when the hook
+// input has no session_id.
 const scratchPattern = (session: string): RegExp =>
   new RegExp(
-    `^/(?:private/)?tmp/(?:claude-\\d+/[^/]+/${session === "" ? "[^/]+" : session}/scratchpad|scratch\\.[A-Za-z0-9]{6})(?:/|$)`,
+    `^/(?:private/)?tmp/(?:claude-\\d+/(?:[^/]+/${session === "" ? "[^/]+" : session}|s/\\d+)/scratchpad|scratch\\.[A-Za-z0-9]{6})(?:/|$)`,
   );
 
 const asObject = (v: unknown): Record<string, unknown> | undefined =>

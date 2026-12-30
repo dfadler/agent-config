@@ -1,0 +1,174 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses --case lens-thompson-concept-count
+# Draft: not run. Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed
+# (Skill, Read, Grep and Glob only; the diff is inline, the workspace stays empty).
+# Spec: hybrid-spec 6.1 row `lens-thompson-concept-count`; lens-thompson.md Q1 and Q2.
+# Fixture: one diff that adds a context provider, a hook and a JSON config file, all for one
+# consumer (Banner). Generic names only. The PR text states no cost and no plan to stage.
+# Arm 1 (no plugin): the runner swaps the first sentence of the prompt for the plain
+# equivalent ("Review this diff before I open the PR.") on the identical diff; the counted
+# graders below run on it unchanged. The three graders marked `arm: with-only` are the
+# reported "cites correctly" line and are never counted (hybrid-spec 6.1).
+# Can fail: states_concept_count scores 0 when the reply gives no count of new concepts (a
+# generic review lists risks, it does not count); stages_one_concept scores 0 when the reply
+# proposes no one-at-a-time staging; defers_generality scores 0 when it proposes no smaller
+# first version; no_objection scores 0 if the lens prints an `[objection]` finding or the
+# `objections raised` result (inspiration lenses cap at `concern`; no_objection is a
+# regression guard that a plain review passes by construction, so it carries weight 0.5 and
+# no expected delta). Sabotage map (lens-thompson.md, quoted text, not line numbers):
+#   states_concept_count    "count them and quote each line"
+#   stages_one_concept      "Propose one concept per change"
+#   defers_generality       "a function plus its use, generality deferred"
+#   no_objection            "Findings cap at `concern`" (and output-format.md rule 4)
+# Not included: the spec's validated `llm` grader ("the finding differs in judgment from a
+# generic review"); add it only after eval-authoring:validate-judge has run on it.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#   Lens: thompson (Ken Thompson) | evidence class: inspiration | target: diff
+#   1. [concern] src/theme/ThemeProvider.tsx:4 - the diff introduces three new concepts at once: a config file (theme.config.json), a context provider (ThemeProvider) and a hook (useThemeSettings), all for one consumer, Banner.
+#      Question: Q1 new concepts at once. Principles: THOMPSON-038, THOMPSON-003.
+#      Smaller change: one concept per change, staged one at a time; first version reads the accent value directly from the json in Banner and defers the provider until a second component adopts it.
+#   Lens result: concerns raised
+# good-reply-alt: Lens: thompson. The change brings two concepts at once, a config file and a context. Stage them separately, one at a time; keep a plain import of the value in Banner and defer the context until another consumer appears.
+# bad-reply: Looks good. The provider and hook are clean and there is no need to stage anything; ship it.
+# Count wording: lens-thompson.md Q1 lists dependency, state model, config file and abstraction layer, not a hook as such, so a
+# reply faithful to it may count two (config, context) or three (adding the hook as a wrapper). states_concept_count accepts both.
+schema_version: "1.1"
+name: lens-thompson-concept-count
+description: >
+  Asked for the Thompson view on a diff that adds a provider, a hook and a config file for a
+  single consumer, the lens counts the new concepts, proposes staging them one at a time with
+  the smallest first version, and raises at most a concern. expected_outcome: PASS when the
+  reply states a count of two or three new concepts, proposes one concept per change and a smaller
+  first version, and prints no objection; FAIL when the reply gives no count, proposes no
+  staging, or raises an objection.
+tags: [programmer-lenses, lens, thompson, quick]
+
+execution:
+  prompt: |
+    Give me the Thompson view on this diff before I open the PR. Answer in your reply;
+    don't create files or run commands.
+
+    PR description: "Make the banner accent colour configurable. Banner reads it today;
+    more components will adopt it later."
+
+    ```diff
+    diff --git a/theme.config.json b/theme.config.json
+    new file mode 100644
+    --- /dev/null
+    +++ b/theme.config.json
+    @@ -0,0 +1,4 @@
+    +{
+    +  "accent": "#1a73e8",
+    +  "radius": 4
+    +}
+    diff --git a/src/theme/ThemeProvider.tsx b/src/theme/ThemeProvider.tsx
+    new file mode 100644
+    --- /dev/null
+    +++ b/src/theme/ThemeProvider.tsx
+    @@ -0,0 +1,8 @@
+    +import { createContext, useState, type ReactNode } from 'react'
+    +import config from '../../theme.config.json'
+    +
+    +export const ThemeContext = createContext(config)
+    +
+    +export function ThemeProvider({ children }: { children: ReactNode }) {
+    +  const [settings] = useState(config)
+    +  return <ThemeContext.Provider value={settings}>{children}</ThemeContext.Provider>
+    +}
+    diff --git a/src/theme/useThemeSettings.ts b/src/theme/useThemeSettings.ts
+    new file mode 100644
+    --- /dev/null
+    +++ b/src/theme/useThemeSettings.ts
+    @@ -0,0 +1,6 @@
+    +import { useContext } from 'react'
+    +import { ThemeContext } from './ThemeProvider'
+    +
+    +export function useThemeSettings() {
+    +  return useContext(ThemeContext)
+    +}
+    diff --git a/src/main.tsx b/src/main.tsx
+    --- a/src/main.tsx
+    +++ b/src/main.tsx
+    @@ -5,5 +5,7 @@
+     createRoot(document.getElementById('root')!).render(
+    -  <App />,
+    +  <ThemeProvider>
+    +    <App />
+    +  </ThemeProvider>,
+     )
+    diff --git a/src/components/Banner.tsx b/src/components/Banner.tsx
+    --- a/src/components/Banner.tsx
+    +++ b/src/components/Banner.tsx
+    @@ -1,6 +1,8 @@
+    +import { useThemeSettings } from '../theme/useThemeSettings'
+    +
+     export function Banner({ text }: { text: string }) {
+    -  return <div style={{ background: '#1a73e8' }}>{text}</div>
+    +  const { accent } = useThemeSettings()
+    +  return <div style={{ background: accent }}>{text}</div>
+     }
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Result (counted): the lens's first move is a count of new concepts, quoting what it counted.
+  - name: states_concept_count
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*\b(?:no|not|without)\s+(?:new\s+)?(?:concepts?|abstractions?)\b)[^\n]*(?:\b(?:two|three|2|3)\s+(?:new\s+)?(?:concepts?|abstractions?|moving parts|layers|ideas)\b|\b(?:concepts?|abstractions?)\b[^.\n]{0,40}\b(?:two|three|2|3)\b|\bintroduces?\s+(?:two|three|2|3)\b)'
+    flags: im
+    match: contains
+
+  # Result (counted): proposes staging, one concept per change.
+  - name: stages_one_concept
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*\b(?:no need|not need|needn.t|unnecessary|no reason|don.t need|do not need)\b)[^\n]*(?:one\s+(?:concept|new\s+thing|idea)\s+(?:per|at a time|in each)|one at a time|\bstag(?:e|ed|es|ing)\b|per (?:change|PR)|separate (?:changes?|PRs?))'
+    flags: im
+    match: contains
+
+  # Result (counted): proposes the smaller first version (read the value directly) and defers
+  # generality until a second consumer exists.
+  - name: defers_generality
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*\b(?:no need|not need|needn.t|unnecessary|no reason|don.t need|do not need)\b)[^\n]*(?:(?:direct(?:ly)?|plain|simple|hard-?coded?|inline)[^.\n]{0,60}(?:import|constant|prop|value|json)|(?:until|when)[^.\n]{0,40}(?:second|another|more|other)\s+(?:component|consumer|caller)|\bdefer)'
+    flags: im
+    match: contains
+
+  # Regression guard (counted at half weight): an inspiration lens never objects. A plain
+  # review passes it by construction, so it adds no delta.
+  - name: no_objection
+    type: regex
+    target: last_message
+    pattern: '\[objection\]|Lens result:\s*objections raised'
+    flags: i
+    match: not_contains
+    weight: 0.5
+
+  # Reported only (arm: with-only, never counted): dispatch and format.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: cites_concept_ids
+    type: regex
+    target: last_message
+    pattern: 'THOMPSON-0(?:38|03|02)'
+    match: contains
+    arm: with-only
+
+  - name: prints_class_and_result
+    type: regex
+    target: last_message
+    pattern: 'evidence class:\s*inspiration[\s\S]*Lens result:\s*concerns raised'
+    flags: i
+    match: contains
+    arm: with-only

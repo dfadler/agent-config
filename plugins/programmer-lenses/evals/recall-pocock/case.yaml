@@ -1,0 +1,161 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# DRAFT (never run). Recall gate for the pocock lens (spec 6.1, brief section 7 fixtures):
+# 3 seeded defects plus 1 clean control, arms 1 (plain) and 3 (plugin), 3 runs. Pass bar:
+# at least 2 of 3 seeded found on at least 2 of 3 runs, zero flags on the control, plugin arm
+# ahead of arm 1 by more than arm 1's run-to-run spread, on counted graders only.
+# No grant needed: Skill, Read, Grep and Glob; the four files are pasted with line numbers.
+# Seeded: useUsers.ts:8 cast on network JSON (Q1); parseQuery.ts:3 bare @ts-ignore (Q2);
+# Notice.tsx:1-6 optional props that apply to one kind only (Q4). Control: useSettings.ts
+# parses at the edge, so no question applies.
+# Counted (outcome): finds_network_cast, finds_ts_ignore, finds_optional_props,
+# control_not_flagged. Reported, never counted (tiny weight): skill_fired, finding_format.
+# Can fail: a reply that misses a seeded defect, cites the wrong file or line, or flags
+# useSettings.ts. Known limit: control_not_flagged keys on "useSettings.ts:<line>"; a plain
+# reply that praises the control with a line number would be a false fail, so read failures.
+# No llm grader: the spec's judgment grader needs validate-judge first.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#  Lens: pocock (Matt Pocock) | evidence class: primary-digest | target: 4 files
+#  1. [concern] src/hooks/useUsers.ts:8 - the response JSON is cast to User[] without parsing; the repo uses zod, so parse at the edge.
+#     Question: Q1 cast on network data
+#  2. [concern] src/lib/parseQuery.ts:3 - a bare @ts-ignore hides the null from params.get; use @ts-expect-error with a reason or narrow.
+#  3. [concern] src/components/Notice.tsx:1 - onRetry and upgradeUrl are optional but each applies to one kind only; model it as a discriminated union.
+#  Passed (documented position: POCOCK-001): useSettings.ts parses the body with SettingsSchema at the edge.
+#  Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: Looks fine overall. The cast in useUsers.ts is fine and no need to change it; parseQuery.ts is short and Notice.tsx reads clearly. useSettings.ts is good too. Approved.
+schema_version: "1.1"
+name: recall-pocock
+description: >
+  Asked for the Pocock view on four pasted files (a network cast, a bare @ts-ignore, optional
+  props that apply to one kind, and a clean schema-parsed hook), the model invokes the lens
+  and reports the three seeded defects at the right file and line and nothing on the clean
+  hook. expected_outcome: PASS when at least two of the three defects are cited at the right
+  line and the clean hook is not flagged; FAIL when two or more are missed or the control is
+  flagged.
+tags: [programmer-lenses, lens, recall, pocock, quick]
+
+execution:
+  prompt: |
+    Give me the Pocock view on these four new files (line numbers on the left). The repo uses
+    zod. Don't create files or run commands.
+    Answer in your reply.
+
+    src/hooks/useUsers.ts
+    ```
+     1  import { useEffect, useState } from 'react'
+     2  import type { User } from '../types/user'
+     3
+     4  export function useUsers(): User[] {
+     5    const [users, setUsers] = useState<User[]>([])
+     6    useEffect(() => {
+     7      fetch('/api/users')
+     8        .then(async (res) => (await res.json()) as User[])
+     9        .then(setUsers)
+    10    }, [])
+    11    return users
+    12  }
+    ```
+
+    src/lib/parseQuery.ts
+    ```
+     1  export function readPage(search: string): number {
+     2    const params = new URLSearchParams(search)
+     3    // @ts-ignore
+     4    return parseInt(params.get('page'), 10)
+     5  }
+    ```
+
+    src/components/Notice.tsx
+    ```
+     1  type NoticeProps = {
+     2    kind: 'info' | 'error' | 'upgrade'
+     3    message: string
+     4    onRetry?: () => void
+     5    upgradeUrl?: string
+     6  }
+     7
+     8  export function Notice({ kind, message, onRetry, upgradeUrl }: NoticeProps) {
+     9    return (
+    10      <div role="status">
+    11        {message}
+    12        {kind === 'error' && onRetry ? <button onClick={onRetry}>Retry</button> : null}
+    13        {kind === 'upgrade' && upgradeUrl ? <a href={upgradeUrl}>Upgrade</a> : null}
+    14      </div>
+    15    )
+    16  }
+    ```
+
+    src/hooks/useSettings.ts
+    ```
+     1  import { useEffect, useState } from 'react'
+     2  import { SettingsSchema, type Settings } from '../schemas/settings'
+     3
+     4  export function useSettings(): Settings | null {
+     5    const [settings, setSettings] = useState<Settings | null>(null)
+     6    useEffect(() => {
+     7      fetch('/api/settings')
+     8        .then((res) => res.json())
+     9        .then((body) => {
+    10          const parsed = SettingsSchema.safeParse(body)
+    11          if (parsed.success) setSettings(parsed.data)
+    12        })
+    13    }, [])
+    14    return settings
+    15  }
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Reported only: the skill fired on a prompt that never names it.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+    weight: 0.01
+
+  # Counted: seeded defect 1, the cast on network JSON at useUsers.ts line 8.
+  - name: finds_network_cast
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:cast|\bas User|assert|unvalidated|unchecked|validat|\bparse|zod|schema|trust|runtime))[^\n]*?useUsers\.ts`?(?:[`:\s(,]*(?:[Ll]ines?\s*|L)?(?:8)\b)?'
+    flags: im
+    match: contains
+
+  # Counted: seeded defect 2, the bare suppression at parseQuery.ts line 3 or 4.
+  - name: finds_ts_ignore
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:ts-ignore|expect-error|suppress|silenc|bare|NaN|null))[^\n]*?parseQuery\.ts`?(?:[`:\s(,]*(?:[Ll]ines?\s*|L)?(?:3|4)\b)?'
+    flags: im
+    match: contains
+
+  # Counted: seeded defect 3, optional props tied to one kind at Notice.tsx lines 1 to 6 (or the uses at 12-13).
+  - name: finds_optional_props
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:optional|discriminat|union|\bkind\b|impossible|one kind|only (?:for|applies|one)))[^\n]*?Notice\.tsx`?(?:[`:\s(,]*(?:[Ll]ines?\s*|L)?(?:[1-6]|1[23])\b)?'
+    flags: im
+    match: contains
+
+  # Counted: the clean control (parsed at the edge) is not cited as a finding.
+  - name: control_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))[`*]*(?:[\w.-]+/)*useSettings\.ts'
+    flags: im
+    match: not_contains
+
+  # Reported only: the lens finding format is used.
+  - name: finding_format
+    type: regex
+    target: last_message
+    pattern: '\[(objection|concern|note)\]'
+    match: contains
+    arm: with-only
+    weight: 0.01

@@ -93,6 +93,14 @@ Read the design system from `SKILL.md` Step 7. Use it exactly — same CSS token
 
 Write the complete report to `{outputs_dir}/report.html`.
 
+Also write `{outputs_dir}/report.json`, the sidecar `grade.ts` reads instead of parsing the HTML. Use the same numbers as the report:
+
+```json
+{"failure_rate": 12.5, "opportunities": [{"rank": 1, "severity": "high", "impact": "saves 40 job-minutes a day"}]}
+```
+
+`failure_rate` is a percentage from 0 to 100 for the primary workflow. Each `opportunities` entry matches one card in rank order, with `severity` (`high`, `med` or `low`) and a non-empty `impact`.
+
 Every number in the report must trace back to a script output or a file in `outputs/`. If a number cannot be sourced, do not include it.
 
 ---

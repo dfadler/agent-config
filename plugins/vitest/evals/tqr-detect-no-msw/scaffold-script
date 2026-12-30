@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Plants a fetching component with a hand-mocked fetch test. package.json has no msw and no lint
+# plugin. Seeded defect (lines 5-13 of the test): the only assertion is on the stub the test installed,
+# so the test passes even when the component never renders the users.
+set -euo pipefail
+mkdir -p src
+cat > package.json <<'F'
+{
+  "name": "acme-ui",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@testing-library/react": "^16.0.0",
+    "jsdom": "^25.0.0",
+    "vitest": "^3.0.0"
+  }
+}
+F
+cat > src/user-list.tsx <<'F'
+import { useEffect, useState } from "react";
+
+export function UserList() {
+  const [users, setUsers] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    fetch("/api/users")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((body: { names: string[] }) => setUsers(body.names))
+      .catch(() => setFailed(true));
+  }, []);
+  if (failed) return <p role="alert">Could not load users</p>;
+  return <ul>{users.map((n) => <li key={n}>{n}</li>)}</ul>;
+}
+F
+cat > src/user-list.test.tsx <<'F'
+import { expect, it, vi } from "vitest";
+import { render } from "@testing-library/react";
+import { UserList } from "./user-list";
+
+it("loads the users", async () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ names: ["Ada", "Grace"] }),
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<UserList />);
+  expect(fetchMock).toHaveBeenCalledWith("/api/users");
+});
+F

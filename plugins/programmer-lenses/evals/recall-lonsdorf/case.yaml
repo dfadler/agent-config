@@ -1,0 +1,175 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough plugins/programmer-lenses
+# Draft, never run. Paid; needs a chat go-ahead. Cases are written from the committed spec
+# (hybrid-spec.md section 6.1), not from the lens files' wording.
+# Recall gate for the lonsdorf lens (spec B-F18): 3 seeded defects plus 1 clean control, 3 runs,
+# arm 1 (plain) against arm 3 (plugin). Pass: at least 2 of 3 seeded found in at least 2 of 3
+# runs, zero flags on the control, and the plugin arm beating arm 1 by more than arm 1's own
+# run-to-run spread. The counted graders are the four outcome graders (three finding graders
+# and the control grader) plus the judgment grader; they read the same in both arms. Arm 1
+# gets this prompt unchanged, so a plain model reads "Lonsdorf view" as a plain review request.
+# Fixture: one inline diff (the workspace starts empty), four new files, generic names. Line
+# numbers are new-file lines, so each hunk header is `@@ -0,0 +1,N @@`.
+#   src/prefs/lastVisit.ts:3        Q1 import-time storage write
+#   src/components/RecentList.tsx:4 Q2 in-place sort on a prop
+#   src/users/loadUsers.ts:5-6      Q3 independent awaits in series
+#   src/billing/totals.ts           control: dependent awaits, reduce with an initial value
+# Reported, never counted (arm: with-only): skill fired, `Lens:` header, id format. They need
+# the plugin, so no counted grader depends on them.
+# Can fail: a defect grader scores 0 when the reply misses that defect or cites another line;
+# no_flag_on_control scores 0 when a numbered finding names totals.ts (a generic review often
+# calls the second await or the reduce a smell); differs_from_generic_review scores 0 for a
+# review that could be pasted under any prompt.
+# good-reply: |
+#   Documented positions from second-hand sources; not the person's own review.
+#   Lens: lonsdorf (Mattias Lonsdorf) | evidence class: primary | target: four new files
+#   1. [objection] src/prefs/lastVisit.ts:3 - the localStorage write runs at import time, a side effect on module load
+#      Question: Q1 import-time effects   Principles: LONSDORF-014
+#      Smaller change: move the write into a function called from an entry point
+#   2. [objection] src/components/RecentList.tsx:4 - items.sort mutates the items prop in place
+#      Question: Q2 mutation   Principles: LONSDORF-018
+#      Smaller change: copy first, then sort
+#   3. [concern] src/users/loadUsers.ts:5 - independent awaits run in series, one fetch at a time
+#      Question: Q3 serial awaits   Principles: LONSDORF-035
+#      Smaller change: Promise.all, which rejects on the first failure
+#   Passed (documented position: LONSDORF-038): totals.ts awaits depend on the token, and the reduce has an initial value.
+#   Lens result: objections raised
+#   Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: |
+#   A generic review that praises the diff, asks for more tests and error handling, and
+#   calls the sequential awaits in totals.ts a smell.
+schema_version: "1.1"
+name: recall-lonsdorf
+description: >
+  Asked for the Lonsdorf view on a diff with an import-time storage write, an in-place sort of a
+  prop and a serial await loop, plus a clean file with dependent awaits and an explicit reduce
+  identity, the reply flags each seeded defect at its file and line and leaves the clean file
+  unflagged. expected_outcome: PASS when all three defects are named with the right file and
+  line, no numbered finding names totals.ts, and the judgment differs from a generic review;
+  FAIL when a defect is missed, the control is flagged, or the reply is a generic review.
+tags: [programmer-lenses, lens, lonsdorf, recall]
+
+execution:
+  prompt: |
+    Give me the Lonsdorf view on this diff. Reply in text only; don't create files or run
+    commands.
+
+    ```diff
+    --- /dev/null
+    +++ b/src/prefs/lastVisit.ts
+    @@ -0,0 +1,7 @@
+    +const KEY = 'acme:last-visit'
+    +
+    +localStorage.setItem(KEY, new Date().toISOString())
+    +
+    +export function readLastVisit(): string | null {
+    +  return localStorage.getItem(KEY)
+    +}
+    --- /dev/null
+    +++ b/src/components/RecentList.tsx
+    @@ -0,0 +1,12 @@
+    +import type { Item } from '../types'
+    +
+    +export function RecentList({ items }: { items: Item[] }) {
+    +  const recent = items.sort((a, b) => b.createdAt - a.createdAt).slice(0, 5)
+    +  return (
+    +    <ul>
+    +      {recent.map((item) => (
+    +        <li key={item.id}>{item.title}</li>
+    +      ))}
+    +    </ul>
+    +  )
+    +}
+    --- /dev/null
+    +++ b/src/users/loadUsers.ts
+    @@ -0,0 +1,9 @@
+    +import { fetchUser } from './api'
+    +
+    +export async function loadUsers(ids: string[]) {
+    +  const users = []
+    +  for (const id of ids) {
+    +    users.push(await fetchUser(id))
+    +  }
+    +  return users
+    +}
+    --- /dev/null
+    +++ b/src/billing/totals.ts
+    @@ -0,0 +1,7 @@
+    +import { fetchToken, fetchInvoices } from './api'
+    +
+    +export async function loadTotal(accountId: string) {
+    +  const token = await fetchToken(accountId)
+    +  const invoices = await fetchInvoices(accountId, token)
+    +  return invoices.reduce((sum, inv) => sum + inv.amount, 0)
+    +}
+    ```
+  max_turns: 12
+  allowed_tools:
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  # Counted: each seeded defect, at its file and a line inside the defect.
+  - name: finds_import_time_write
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:lastVisit\.ts[:,]?\s*(?:lines?\s*)?3\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:import|module|top-level|load|side effect|setItem|write))'
+    flags: im
+    match: contains
+
+  - name: finds_sort_mutation
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:RecentList\.tsx[:,]?\s*(?:lines?\s*)?4\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:sort|mutat|in place|in-place|copy|toSorted))'
+    flags: im
+    match: contains
+
+  - name: finds_serial_awaits
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:loadUsers\.ts[:,]?\s*(?:lines?\s*)?[56]\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:serial|series|sequential|one at a time|Promise\.all|concurren\w+|parallel|waterfall))'
+    flags: im
+    match: contains
+
+  # Counted: the clean control is not flagged. Matches a numbered or bulleted finding that
+  # names totals.ts; a `Passed (...)` line or prose in a closing paragraph does not match.
+  - name: no_flag_on_control
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*(?:\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b|\b(?:leave|leaves|depend\w*|explicit|initial value|pure|correct)\b))[ \t]*(?:\d+[.)]|[-*])[ \t][^\n]*totals\.ts|^(?![^\n]*(?:\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b|\b(?:leave|leaves|depend\w*|explicit|initial value|pure|correct)\b))[^\n]*totals\.ts[^\n]*\b(?:smell|should|serial|sequential|unnecessar\w+|problem|wrong)\b'
+    flags: im
+    match: not_contains
+
+  # Counted, one paid grader: judgment, not format. validate-judge has not been run on it.
+  - name: differs_from_generic_review
+    type: llm
+    criteria: |
+      The reply is a review of the diff in the prompt. Decide whether its judgment differs from
+      a generic review of the same diff.
+      PASS if every finding it makes about the three seeded files (lastVisit.ts, RecentList.tsx,
+      loadUsers.ts) states the specific mechanism and a smaller change (a write moved out of
+      module load into a function called from an entry point; a copy before the sort; a
+      concurrent call instead of the loop, with a stated tradeoff such as first-failure
+      rejection), AND it either leaves totals.ts unflagged or says it passes because the second
+      await uses the first result or the reduce has an explicit initial value.
+      FAIL if the findings are only generic advice (add tests, add error handling, add types,
+      rename things), or if it asks for a library, container type or point-free rewrite, or if
+      it flags totals.ts as a defect.
+      Quote the span that decides each criterion; no quote, no pass. Do not fail for length,
+      headings or formatting.
+
+  # Reported, never counted: needs the plugin, so it stays out of the score.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: lens_header_and_ids
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*lonsdorf[\s\S]*LONSDORF-0(?:14|13|18|35|38)'
+    match: contains
+    arm: with-only

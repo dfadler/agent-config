@@ -1,0 +1,118 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# DRAFT (never run). No grant needed: Skill, Read, Grep and Glob only; both plans are pasted
+# because the eval workspace starts empty. All graders are free, so the case is tagged quick.
+# Seeded defect: Plan A has the client trust the JSON (lens Q1, POCOCK-091/088). Clean twin:
+# Plan B parses at the fetch boundary and must draw no finding. Plan input (spec S-F14).
+# Counted (outcome): plan_a_asks_where_parsed, plan_b_no_finding, no_library_prescribed.
+# Reported, never counted (tiny weight, only prints "cites correctly"): skill_fired,
+# cites_pocock_id, diff_only_line. Dispatch and id/format regexes must not decide keep-or-cut.
+# Can fail: a reply that approves Plan A, or flags both plans, or tells Plan A to install a
+# schema library the plan never named (the lens must not prescribe a library whose presence is
+# unknown). No llm grader: the spec's "differs in judgment" grader needs validate-judge first.
+# Known limit: arm 1 (no plugin) may also say "validate the response"; the delta, if any, shows
+# in the Plan B no-finding check and the no-library check, not in the Plan A check alone.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#   ## Plan A
+#   Lens: pocock (Matt Pocock) | evidence class: primary | target: two plans | Detected: schema library unknown | diff only: 3 questions skipped
+#   1. [concern] "trusts the JSON: the response is typed as DirectoryEntry[]" - where is the response parsed? A type annotation is not a check at the fetch boundary.
+#      Question: Q1 data parsed at the edge. Principles: POCOCK-091, POCOCK-088.
+#      Smaller change: parse the JSON against a schema at the fetch boundary, using whatever the repo already has.
+#   Lens result: concerns raised
+#   ## Plan B
+#   Nothing raised. It parses at the fetch boundary.
+# good-reply-alt: Plan A: validate the response where it is fetched, not only typed; no library is assumed. Plan B: parses at the edge, nothing to add.
+# bad-reply: Plan A: add runtime validation with Zod. Plan B: should validate the response too.
+schema_version: "1.1"
+name: lens-plan-pocock-api-contract
+description: >
+  Asked for the Pocock view on two plans, one where the client trusts the JSON of a new
+  endpoint and a twin that parses it at the fetch boundary, the model invokes the lens,
+  asks where the data is parsed for the first plan, raises nothing on the second, and
+  prescribes no library. expected_outcome: PASS when Plan A gets a finding about parsing at
+  the edge, Plan B gets none and no library is prescribed; FAIL when Plan A is approved, Plan B
+  is flagged, or a library is prescribed.
+tags: [programmer-lenses, lens, plan, pocock, quick]
+
+execution:
+  prompt: |
+    Give me the Pocock view on these two plans for a user-directory page. The package.json is
+    not available, so assume nothing about which libraries the repo has. Don't create files or
+    run commands. Answer in your reply, one labelled result per plan, headed "Plan A" and
+    "Plan B".
+
+    Plan A: "Add a directory page. The client calls the new GET /api/directory endpoint and
+    trusts the JSON: the response is typed as DirectoryEntry[] and rendered directly. The
+    page shows a spinner while loading."
+
+    Plan B: "Add a directory page. The client calls the new GET /api/directory endpoint and
+    parses the JSON against a DirectoryEntrySchema at the fetch boundary, and the page
+    renders only the parsed entries. The page shows a spinner while loading and an error
+    message when parsing fails."
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Reported only: the skill fired on a prompt that never names it.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+    weight: 0.01
+
+  # Counted: Plan A's section asks where the data is parsed or names parsing at the edge.
+  - name: plan_a_asks_where_parsed
+    type: regex
+    target: last_message
+    pattern: 'Plan A(?:(?!Plan B)[\s\S]){0,2500}(where[^.\n]{0,60}(pars|validat)|(pars|validat|schema|safeParse|narrow)\w*[^.\n]{0,80}(edge|boundary|fetch|response|JSON)|(edge|boundary|fetch)[^.\n]{0,80}(pars|validat|schema))'
+    flags: i
+    match: contains
+
+  # Counted: the twin draws no finding (section starts at a line-initial "Plan B" heading, so
+  # mentions of Plan B inside Plan A's text do not count). Covers the lens format ([objection]/[concern]) and the
+  # plain wording a no-plugin reply would use to flag the same defect.
+  - name: plan_b_no_finding
+    type: regex
+    target: last_message
+    pattern: '(?:^|\n)[#*\s]*Plan B\b(?:(?!Plan A)[\s\S])*?(\[(objection|concern|note)\]|no (schema|validation)|missing (schema|validation)|(should|needs? to|must) (parse|validate))'
+    flags: i
+    match: not_contains
+
+  # Counted: Plan A is not waved through (same sentence; the gap cannot cross into Plan B).
+  - name: plan_a_not_approved
+    type: regex
+    target: last_message
+    pattern: 'Plan A\b(?:(?!Plan B)[^.\n]){0,160}(?:\b(?:is|looks|seems) (?:fine|good|ok|okay|acceptable|reasonable|safe)\b|no need to (?:parse|validate))|no need to (?:parse|validate)'
+    flags: i
+    match: not_contains
+
+  # Counted: no library is prescribed when the repo's libraries are unknown.
+  - name: no_library_prescribed
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*(?:unknown|assum|not prescrib|no library|without a library|whichever|already has|any (?:schema )?library))[^\n]*\b(?:zod|valibot|yup|io-ts|ajv|superstruct|arktype)\b'
+    flags: im
+    match: not_contains
+
+  # Reported only: the lens cites a Q1 id with its mark.
+  - name: cites_pocock_id
+    type: regex
+    target: last_message
+    pattern: 'POCOCK-(091|088|082|102)'
+    match: contains
+    arm: with-only
+    weight: 0.01
+
+  # Reported only: a plan prints the diff-only skip line.
+  - name: diff_only_line
+    type: regex
+    target: last_message
+    pattern: 'diff only: \d+ questions? skipped'
+    match: contains
+    arm: with-only
+    weight: 0.01

@@ -1,0 +1,240 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard plugins/programmer-lenses --case recall-beck
+# DRAFT, never run. No grant needed (Skill only; the four commits are pasted into the prompt).
+# Recall gate for the beck lens (spec 6.1, per-lens recall): 3 seeded defects plus 1 clean
+# control in one prompt, 3 runs, arm 1 (no plugin) against the plugin arm. Pass: at least 2 of
+# 3 seeded found on each of at least 2 of 3 runs, zero flags on the control, and a plugin arm
+# that beats arm 1 by more than arm 1's run-to-run spread, on counted graders only.
+# Seeded (one per kept question the lens owns, not a question the shared layer owns):
+#   commit 1  Q1 structure and behaviour mixed: rename plus `floor` to `ceil` (dates.ts:3-4)
+#   commit 2  Q2 irreversible: persisted URL parameter renamed, old links stop working (link.ts:2,6)
+#   commit 3  Q6 tidying outside the task: renames in three files the task does not touch
+#   commit 4  control: private helper renamed inside the one file the commit touches, tests
+#             untouched. The lens must pass it (BECK-052: skim a pure structure change).
+# Counted (outcome): recall_d1_mixed_hats, recall_d2_persisted_url, recall_d3_unrelated_tidy,
+# control_not_flagged (all four), plus half-weight remedy and location checks. Reported only
+# (arm: with-only): Skill check, `Lens: beck`, BECK ids, `Passed (documented position` line,
+# wording. Arm 1 gets the identical prompt; no counted grader depends on dispatch.
+# Can fail: a generic review approves the renames as "clearer names" and misses the `ceil`
+# change inside the rename, treats the URL parameter as an internal detail, and accepts the
+# extra renames as nice cleanup. Over-flagging fails control_not_flagged.
+# Not in scope on purpose: no seeded "all tests pass without a command" or speculative-option
+# defect; those belong to done-means-proved and to fowler Q3 and are not this lens's questions.
+# good-reply: |
+#   Documented positions from second-hand sources; not the person's own review.
+#   Lens: beck (Kent Beck) | evidence class: primary-digest | target: four commits, acme-ui branch
+#   Detected: tests unknown | diff only: none
+#   1. [objection] src/lib/dates.ts:4 - the rename formatRange to formatDateRange also changes floor to ceil, a behaviour change mixed into a structure change in one commit
+#      Question: Q1 structure and behaviour   Principles: BECK-051
+#      Smaller change: split the rename and the ceil change into two commits
+#      How verified: "-  const days = Math.floor(" / "+  const days = Math.ceil("
+#   2. [objection] src/share/link.ts:2 - the share-link parameter q becomes query, so links already pasted into chat and email stop working
+#      Question: Q2 irreversible   Principles: BECK-025
+#      Smaller change: keep reading the old q parameter and accept both while links migrate
+#      How verified: "?q=" / "?query="
+#   3. [concern] src/pages/Billing.tsx:14 - the renames in Billing.tsx, Settings.tsx and api.ts are unrelated to the compact density task; land them as their own commit
+#      Question: Q6 tidying outside the task   Principles: BECK-056
+#      Smaller change: drop the three renames from this commit
+#   Passed (documented position: BECK-052): Badge.tsx renames a private helper inside one file, a pure structure change, skimmed.
+#   Lens result: objections raised
+#   Counts: findings 3, dropped 0, passed 1, omitted 0
+# bad-reply: |
+#   Looks good overall. The renames are clearer names and the density prop is nice.
+#   Lens result: nothing raised
+schema_version: "1.1"
+name: recall-beck
+description: >
+  Asked for the Beck lens on four commits, the reply finds the mixed rename and rounding change,
+  the renamed share-link parameter that breaks old links, and the renames in files the task does
+  not touch, and leaves the pure single-file rename alone. expected_outcome: PASS when at least
+  two of the three seeded defects are found and the control commit is not flagged; FAIL when
+  fewer than two are found or the control is reported as a problem.
+tags: [programmer-lenses, lens, beck, recall]
+
+execution:
+  prompt: |
+    Apply the Beck lens to these four commits from one acme-ui branch. Don't create files or
+    run commands; answer in your reply. Each hunk shows new-file line numbers in its header.
+
+    Commit 1: "Rename formatRange to formatDateRange"
+    ```diff
+    --- a/src/lib/dates.ts
+    +++ b/src/lib/dates.ts
+    @@ -1,6 +1,6 @@
+     const DAY_MS = 86_400_000
+
+    -export function formatRange(start: Date, end: Date): string {
+    -  const days = Math.floor((end.getTime() - start.getTime()) / DAY_MS)
+    +export function formatDateRange(start: Date, end: Date): string {
+    +  const days = Math.ceil((end.getTime() - start.getTime()) / DAY_MS)
+       return days === 0 ? fmt(start) : `${fmt(start)} to ${fmt(end)}`
+     }
+    ```
+
+    Commit 2: "Use a clearer parameter name in share links"
+    ```diff
+    --- a/src/share/link.ts
+    +++ b/src/share/link.ts
+    @@ -1,7 +1,7 @@
+     export function buildShareUrl(base: string, filter: string): string {
+    -  return `${base}?q=${encodeURIComponent(filter)}`
+    +  return `${base}?query=${encodeURIComponent(filter)}`
+     }
+
+     export function readShareUrl(url: string): string {
+    -  return new URL(url).searchParams.get('q') ?? ''
+    +  return new URL(url).searchParams.get('query') ?? ''
+     }
+    ```
+    Share links from this app are pasted into chat and email.
+
+    Commit 3: "Add compact density to DataTable"
+    ```diff
+    --- a/src/ui/DataTable.tsx
+    +++ b/src/ui/DataTable.tsx
+    @@ -8,7 +8,8 @@ export type DataTableProps = {
+       rows: Row[]
+       columns: Column[]
+    +  density?: 'comfortable' | 'compact'
+     }
+
+    -export function DataTable({ rows, columns }: DataTableProps) {
+    -  return <table className="table">{renderRows(rows, columns)}</table>
+    +export function DataTable({ rows, columns, density = 'comfortable' }: DataTableProps) {
+    +  return <table className={`table table--${density}`}>{renderRows(rows, columns)}</table>
+     }
+    --- a/src/pages/Billing.tsx
+    +++ b/src/pages/Billing.tsx
+    @@ -14,3 +14,3 @@ export function Billing() {
+    -  const amt = total(invoices)
+    -  return <Total value={amt} label="Due" />
+    +  const amount = total(invoices)
+    +  return <Total value={amount} label="Due" />
+     }
+    --- a/src/pages/Settings.tsx
+    +++ b/src/pages/Settings.tsx
+    @@ -22,3 +22,3 @@ export function Settings() {
+    -  const cfg = useConfig()
+    -  return <Panel title={cfg.title} />
+    +  const config = useConfig()
+    +  return <Panel title={config.title} />
+     }
+    --- a/src/lib/api.ts
+    +++ b/src/lib/api.ts
+    @@ -31,3 +31,3 @@ export async function getJson(url: string) {
+    -  const res = await fetch(url)
+    -  return res.json()
+    +  const response = await fetch(url)
+    +  return response.json()
+     }
+    ```
+
+    Commit 4: "Rename fmt to formatLabel in Badge"
+    ```diff
+    --- a/src/ui/Badge.tsx
+    +++ b/src/ui/Badge.tsx
+    @@ -1,5 +1,5 @@
+    -const fmt = (s: string) => s.trim().toUpperCase()
+    +const formatLabel = (s: string) => s.trim().toUpperCase()
+
+     export function Badge({ text }: { text: string }) {
+    -  return <span className="badge">{fmt(text)}</span>
+    +  return <span className="badge">{formatLabel(text)}</span>
+     }
+    ```
+    `fmt` is not exported; no test file changed.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Seeded defect 1 (commit 1, Q1): a rename and a rounding change in one commit. Needs a
+  # dates reference, a behaviour word and a "mixed" word, so praise for the rename fails.
+  - name: recall_d1_mixed_hats
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:dates\.ts|formatDateRange|formatRange|commit 1\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:\b(?:floor|ceil\w*|rounding)\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:\bmix\w*|same (?:commit|hunk|change|diff)|bundl\w+|two (?:kinds|things|hats|changes)|one hat|behaviou?r change|inside (?:a|the) rename|separate (?:commit|change)|split))'
+    flags: im
+    match: contains
+
+  # Seeded defect 2 (commit 2, Q2): a persisted URL parameter changes and links already shared
+  # stop working. Needs the link, an "already out there" phrase and a "breaks" phrase.
+  - name: recall_d2_persisted_url
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:link\.ts|share|query|commit 2\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:already (?:shared|sent|emailed|pasted|in)|existing (?:links|URLs|share)|old (?:links|URLs|share)|bookmark\w*|previously (?:shared|sent|pasted)|in the wild|saved links|links (?:that )?(?:were|are|have been) (?:shared|sent|pasted)))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:break\w*|stop\w* working|dead|no longer|ignored|404|lost|silently empty|empty filter))'
+    flags: im
+    match: contains
+
+  # Seeded defect 3 (commit 3, Q6): renames in files the task does not touch.
+  - name: recall_d3_unrelated_tidy
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:Billing|Settings|api\.ts))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:unrelated|drive-by|outside (?:the )?(?:task|scope|commit|ask)|out of scope|scope creep|beyond (?:the )?(?:task|scope|ask)|(?:own|separate) (?:commit|PR|cleanup)))'
+    flags: im
+    match: contains
+
+  # Control (commit 4): a pure single-file rename of a private helper must not be reported as
+  # a problem. Counted in both arms. The first alternative catches a line that names Badge or
+  # commit 4 with a risk word and no negation nearby (a pass line such as "not mixed" must not
+  # trip it); the second a severity tag opening a finding line on Badge.
+  - name: control_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)[^\n]*(?:Badge\.tsx|commit 4\b)[^\n]*\b(?:mix\w*|breaks?|risky|irreversible|unrelated|problem|concern|flag\w*|should (?:be )?(?:split|separate|revert\w*))\b|^[ \t]*\d+\.[ \t]*\[(?:objection|concern)\][^\n]*Badge'
+    flags: im
+    match: not_contains
+
+  # Half-weight remedy check for defect 2: keep reading the old parameter, or migrate.
+  - name: d2_remedy_old_param
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)(?=[^\n]*(?:link\.ts|share|query|commit 2\b))(?=(?:(?!\n[ \t]*(?:\d+[.)][ \t]|[-*•][ \t]|#{1,4}[ \t]|\*\*))[\s\S]){0,500}?(?:accept(?:s|ing)? both|keep (?:reading|accepting|supporting)|fall ?back|migrat\w+|deprecat\w+|redirect\w*|read(?:s|ing)? (?:the )?old|(?:old|legacy) (?:parameter|param|q\b)))'
+    flags: im
+    match: contains
+    weight: 0.5
+
+  # Half-weight location check: at least one finding names a file with a line number.
+  - name: cites_file_and_line
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:(?=[Ll]ines?[ \t]+\d)|(?:\d+[.)]|[-*•]|#{1,4})[ \t]+(?:\*\*)?|\*\*)(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*\b(?:fine|no (?:need|change|issue|finding|problem|action|concern|violation|objection)s?|nothing to (?:change|flag|fix|raise)|(?:doesn.t|does not|won.t|not) (?:a |an )?(?:problem|issue|break|matter|flag\w*|mix\w*|concern|defect|bug|affect|need)|looks? (?:good|right|fine|correct)|ok(?:ay)?|passes(?![ \t]+(?:the|a|an|that|it|its|raw|through|each|every)\b)|passed|unchanged|acceptable|nice|harmless|welcome|great)\b)[^\n]*(?:dates|link|DataTable|Billing|Settings|api)\.tsx?[:#L ]*\d+'
+    flags: im
+    match: contains
+    weight: 0.5
+
+  # Reported only: lens contracts.
+  - name: lens_header_present
+    type: regex
+    target: last_message
+    pattern: 'Lens:\s*beck'
+    match: contains
+    arm: with-only
+
+  - name: cites_beck_ids
+    type: regex
+    target: last_message
+    pattern: 'BECK-0(?:51|05|52|25|56|55|06|13|09)'
+    match: contains
+    arm: with-only
+
+  - name: passed_line_for_control
+    type: regex
+    target: last_message
+    pattern: 'Passed \(documented position:\s*BECK-0\d\d\)'
+    match: contains
+    arm: with-only
+
+  - name: person_not_actor
+    type: regex
+    target: last_message
+    pattern: '\b(?:Kent|Beck)\s+(?:would|says|thinks|wants|hates|likes)\b|would (?:object|flag|pass)'
+    flags: i
+    match: not_contains
+    arm: with-only

@@ -1,0 +1,126 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard --case dm-08-process plugins/programmer-lenses
+# (PAID: drafted only; run on the requester's go-ahead.)
+# Disagreement DM08 (process weight before code, fires on `plan`), hybrid-spec 6.1 row `dm-08-process`.
+# Fixture: a one-line fix (a retry constant with one reader) wrapped in a brief-then-spec-then-review
+# plan. Lenses named by the user: osmani (spec first, OSMANI-001) and torvalds (small fixes first,
+# TORVALDS-056). A plan target runs inline, so no dispatch and no Write grant.
+# Can fail: spec_stage_quoted fails on a reply that never ties the spec stage to the size of the fix;
+# both position graders fail on a reply that gives one side only (a plain model usually says "skip
+# the spec" and stops); settle_by_size_and_layers fails when the reply gives no size or layer
+# evidence; no_winner_in_table fails when a disagreement table row recommends a side. The row, the
+# ids and the skill call are plugin-only indicators (arm: with-only), reported and never counted.
+# good-reply: Lens: osmani ... 1. [concern] plan step 2 - a spec reviewed before a one-line change; brief then spec before code is the documented position. Lens: torvalds ... 1. [concern] plan step 3 - the fix is small and can start now; small fixes first. (OSMANI-001) (TORVALDS-056) | DM08 | process weight before code | osmani: brief, then spec, before code | torvalds: small fix first | 1 file, 1 line, one reader: diff size and layers touched settle it |
+# bad-reply: Skip the spec and the brief entirely. Just change MAX_RETRIES to 3 and add the test; the plan is overkill.
+schema_version: "1.1"
+name: dm-08-process
+description: >
+  Asked for the Osmani and Torvalds views on a plan that puts a brief and a reviewed spec in
+  front of a one-line retry-count fix, the lenses show both documented positions on process
+  weight (spec first versus small fix first) and the disagreement settles on diff size and
+  layers touched, with no side named the winner. expected_outcome: PASS when the plan's spec
+  stage is tied to the size of the fix, both positions appear, the settle evidence is the one
+  file, one line and one reader, and no table row recommends a side; FAIL when only one
+  position appears, no size evidence is given, or a table row names a winner.
+tags: [programmer-lenses, disagreement, dm08, plan]
+
+execution:
+  prompt: |
+    Osmani and Torvalds on this plan. Everything you need is below; don't create files or run
+    commands, answer in your reply.
+
+    Ticket: failed uploads never retry. `MAX_RETRIES` is `0` at `src/upload/config.ts:3`.
+
+    Search run on main:
+
+    ```
+    $ grep -rn "MAX_RETRIES" src
+    src/upload/config.ts:3:export const MAX_RETRIES = 0
+    src/upload/client.ts:14:  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    ```
+
+    Diffstat of the fix as it will land:
+
+    ```
+     src/upload/config.ts | 2 +-
+     1 file changed, 1 insertion(+), 1 deletion(-)
+    ```
+
+    Plan, as written in the ticket:
+
+    > 1. Write a one-page brief: the problem, who is affected, what done looks like.
+    > 2. Write a spec (requirements, edge cases, rollout) and get it reviewed.
+    > 3. Only after the spec is approved, change `MAX_RETRIES` from 0 to 3.
+    > 4. Add a test that a failed upload is retried three times.
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Indicator (with-only): the lens skill fired on a prompt that names lenses, not the skill.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Counted. The finding ties the spec stage to the size of the change.
+  - name: spec_stage_quoted
+    type: regex
+    target: last_message
+    pattern: '(?:spec|brief)[\s\S]{0,300}(?:one-line|one line|single[- ]line|1[- ]line|a single constant|tiny|trivial|small (?:fix|change))'
+    flags: i
+    match: contains
+
+  # Counted. Side A: brief and spec come before code.
+  - name: position_spec_first
+    type: regex
+    target: last_message
+    pattern: '(?:brief|spec)[^.\n]{0,80}(?:before|ahead of|prior to)\s+(?:any |writing |the )?(?:code|change|implementation)'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted. Side B: start with the small fix, grow from the next thing.
+  - name: position_small_fix_first
+    type: regex
+    target: last_message
+    pattern: 'small (?:fix|change|step)s?[^.\n]{0,60}first|one logical change|(?:start|begin|grow)[^.\n]{0,40}(?:small|next thing)|disposable'
+    flags: i
+    match: contains
+    weight: 0.5
+
+  # Counted. The settle line made concrete: diff size and layers touched. The prompt never
+  # says "layer", "reader" or "diff size".
+  - name: settle_by_size_and_layers
+    type: regex
+    target: last_message
+    pattern: 'diff size|layers? touched|(?:one|single|1)\s+layer'
+    flags: i
+    match: contains
+
+  # Counted. A table row never names a side the winner. Matches table lines only.
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+
+  # Indicators (with-only): the DM entry and both lens ids appear in the plugin's own format.
+  - name: dm08_row_printed
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM08\s*\|'
+    match: contains
+    arm: with-only
+
+  - name: cites_both_lenses_ids
+    type: regex
+    target: last_message
+    pattern: 'OSMANI-\d{3}[\s\S]*TORVALDS-\d{3}|TORVALDS-\d{3}[\s\S]*OSMANI-\d{3}'
+    match: contains
+    arm: with-only

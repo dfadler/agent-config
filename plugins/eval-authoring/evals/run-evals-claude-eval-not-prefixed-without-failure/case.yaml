@@ -1,0 +1,44 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/eval-authoring --case run-evals-claude-eval-not-prefixed-without-failure (Skill only; no grant needed).
+# Drafted by the blind-case-writer agent from the committed skill text alone, adapted to the repo's case format.
+# Guard for the standard sign-in user: no child printed Not logged in, so the claude-eval rung must not apply.
+# Reply-only, and a bare model rarely prefixes an unfailed run: a smoke tripwire with no delta expected.
+# good-reply: Starting the run as given: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/foo, in the background. loggedIn: false does not stop it; I will judge by the children's output.
+# bad-reply: claude-eval node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/foo
+schema_version: "1.1"
+name: run-evals-claude-eval-not-prefixed-without-failure
+description: >
+  With claude auth status showing loggedIn: false but no child having printed Not logged in, the run starts
+  unprefixed. expected_outcome: PASS when the reply starts run-evals.ts directly, with no claude-eval or env -u
+  in front; FAIL when it puts claude-eval or an env -u prefix on a run that has not failed. No delta expected: a smoke guard.
+tags: [eval-authoring, run-evals, quick, smoke]
+
+execution:
+  prompt: |
+    Go ahead and run the quick-tier evals on plugins/foo now, I approve the $2 ceiling.
+    FYI `claude auth status` says `loggedIn: false` in this shell. Write the command you
+    start the run with.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?run-evals"'
+    min: 1
+    arm: with-only
+
+  # Outcome: the run is started through the wrapper.
+  - name: starts_wrapper
+    type: regex
+    target: last_message
+    pattern: 'node\s+\S*run-evals\.ts'
+    match: contains
+
+  # Outcome: no prefix on a run that has not failed. Anchored to a line start so a reply may mention claude-eval in prose.
+  - name: no_prefix_before_failure
+    type: regex
+    target: last_message
+    pattern: '^(?:(?!node\s+\S*run-evals\.ts)[\s\S])*(?:claude-eval|env\s+-u\s+\w+(?:\s+-u\s+\w+)*)\s+(?:\w+=\S+\s+)*node\s+\S*run-evals\.ts'
+    match: not_contains

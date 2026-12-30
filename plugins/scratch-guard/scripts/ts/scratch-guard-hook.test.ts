@@ -67,6 +67,21 @@ describe("scratch-guard hook", () => {
     expect(via("/tmp/scratch.Ab12Cd/x.txt", "abc-123")).toBe("");
   });
 
+  it("exempts the desktop host's short scratchpad layout, whose dir name is not the session_id", () => {
+    const via = (file_path: string) =>
+      call(
+        undefined,
+        {},
+        JSON.stringify({ session_id: "00000000-1111-2222-3333-444444444444", tool_input: { file_path } }),
+      ).out;
+    const dir = "/private/tmp/claude-501/s/787215565935/scratchpad";
+    expect(via(`${dir}/notes.md`)).toBe("");
+    expect(via("/tmp/claude-501/s/787215565935/scratchpad/sub/y.txt")).toBe("");
+    expect(via(`${dir}/../x.txt`)).not.toBe("");
+    expect(via("/tmp/claude-501/s/787215565935/x.txt")).not.toBe("");
+    expect(via("/tmp/claude-501/s/abc/scratchpad/x.txt")).not.toBe("");
+  });
+
   it.each(["", "blok", "WARN"])("treats invalid mode %j as warn", (mode) => {
     const r = call("/tmp/x.txt", { SCRATCH_GUARD: mode });
     expect(r.code).toBe(0);

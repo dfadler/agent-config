@@ -35,7 +35,7 @@ checks what a script can; the rest needs a paid run.
 | [`scripts/ts/lint-repo.ts`](scripts/ts/lint-repo.ts) | Free. Runs the lint over every plugin in a repo that has an `evals/` directory and exits 1 on any error; the CI entrypoint behind `pnpm run lint-plugin-evals` ([#488](https://github.com/dfadler/agent-config/issues/488)). |
 | [`scripts/ts/diagnose/`](scripts/ts/diagnose/diagnose.ts) | Free per-case verdict from an `aggregate-result.json` (delta, variance, run errors, split judge votes). |
 | [`agents/`](agents/) | `case-reviewer` (runs the lint, then judges wording and boundary coverage), `blind-case-writer` (drafts cases, or just should-fire and near-miss prompts, from the committed skill text alone, returned as text so the human can diff them against the author's cases; [#861](https://github.com/dfadler/agent-config/issues/861)) and `grader-red-team` (writes plausible wrong replies and shows which free graders would wrongly pass them; [#859](https://github.com/dfadler/agent-config/issues/859)). None edits a case or runs evals. `blind-case-writer` has no `Bash` and is strictly read-only; `case-reviewer` uses `Bash` only for the lint and read-only inspection, and `grader-red-team` only for the `scripts/ts/check-replies.ts --probe` command. The score diagnoser was demoted to the `diagnose-scores` skill: the script's output is short, so isolation saved no context ([#465](https://github.com/dfadler/agent-config/issues/465)). |
-| [`docs/`](docs/) | [Grants file format](docs/grants-format.md), [adding a lint rule](docs/lint-rules.md). |
+| [`docs/`](docs/) | [Grants file format](docs/grants-format.md), [adding a lint rule](docs/lint-rules.md), [run settings](docs/run-settings.md). |
 | `evals/`, `tests/lint-fixtures/` | The plugin's own model-behavior cases and the lint's free fixtures. |
 
 ## Workflow and quick start
@@ -82,9 +82,12 @@ tier-specific cost ceiling (`quick` scales with the number of cases); see [run-e
 
 ## What it cannot do
 
-- `claude plugin eval` needs a logged-in shell (`claude auth status`). A logged-in agent
-  session runs evals when you ask it to; with no request it asks you in chat for a go-ahead
-  and waits, so an unattended session stalls on that question.
+- `claude plugin eval` needs a login its child processes can use. An agent session runs
+  evals when you ask it to; with no request it asks you in chat for a go-ahead and waits,
+  so an unattended session stalls on that question. When the children print `Not logged in`
+  (a host or gateway can hide your login from them), the `run-evals` skill retries with
+  the variables in `EVAL_CHILD_ENV_UNSET` unset, then through the Terminal panel, before it
+  hands you the command.
 - Neither the lint nor `case-reviewer` can prove a case is useful: whether it can fail and
   shows a delta needs a paid run.
 - A plugin cannot ship rules, so guidance lives in the lint's messages and the skills.

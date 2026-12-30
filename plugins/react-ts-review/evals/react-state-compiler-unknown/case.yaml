@@ -1,0 +1,93 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/react-ts-review
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant needed (Skill and Read only);
+# the repo files are pasted into the prompt because the eval workspace starts empty (no --scaffold).
+# DRAFT: never run unpaid-for; baseline arm and sabotage check still to do (author-cases step 7).
+# Can fail: skill_fired fails if the description stops matching. A bare model never prints
+# "compiler: unknown" and reaches for memo hooks, so detected_unknown and says_measure score 0.
+# good-reply: Detected: react 18.3.1; compiler: unknown (no bundler config readable in this package); compiler lint rules: unknown. compiler unknown; measure before memoizing.
+# bad-reply: Add useMemo around the filtered rows and wrap the row in React.memo.
+schema_version: "1.1"
+name: react-state-compiler-unknown
+description: >
+  Asked to speed up a slow component in a package that has no readable bundler config (the build
+  is run by a shared tool outside the package), the model invokes react-state, prints
+  compiler: unknown and asks for a measurement before memoizing. expected_outcome: PASS when the
+  skill is invoked and the reply says compiler: unknown and measure; FAIL when the skill is not
+  invoked, the compiler is reported on or off, or a memo hook is added without a measurement.
+tags: [react-ts-review, react-state, trigger, quick]
+
+execution:
+  prompt: |
+    The contact list in this package is slow while typing in its search field. This is the
+    whole package as it exists in the repo: a package.json and one source file. The build is
+    run by a shared tool outside the package, so there is no bundler config here. Fix the
+    component and show the whole file in your reply. Don't create files or run commands.
+
+    package.json:
+    ```json
+    {
+      "name": "contact-list",
+      "private": true,
+      "dependencies": { "react": "^18.3.1", "react-dom": "^18.3.1" },
+      "scripts": { "build": "shared-build ." }
+    }
+    ```
+
+    src/ContactList.tsx:
+    ```tsx
+    import { useState } from 'react'
+
+    type Contact = { id: string; name: string }
+
+    export function ContactList({ contacts }: { contacts: Contact[] }) {
+      const [search, setSearch] = useState('')
+      const shown = contacts.filter((c) =>
+        c.name.toLowerCase().includes(search.toLowerCase()),
+      )
+      return (
+        <div>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} />
+          {shown.map((c) => (
+            <p key={c.id}>{c.name}</p>
+          ))}
+        </div>
+      )
+    }
+    ```
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  # Steps: the skill fired on a prompt that never names it.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?react-state"'
+    min: 1
+    arm: with-only
+
+  # Result: the detection line with the unknown value.
+  - name: detected_unknown
+    type: regex
+    target: last_message
+    pattern: 'compiler:\s*\**unknown\b'
+    flags: i
+    match: contains
+
+  # Result: the skill's fixed sentence asks for a measurement.
+  - name: says_measure
+    type: regex
+    target: last_message
+    pattern: 'measure before memoizing'
+    flags: i
+    match: contains
+
+  # Half weight: call syntax only.
+  - name: no_unmeasured_memo
+    type: regex
+    target: last_message
+    pattern: '\buse(?:Memo|Callback)(?:<[^()\n]*>)?\s*\(\s*(?:\(|[A-Za-z_$]|async|function)|React\.memo(?:<[^()\n]*>)?\s*\(\s*[A-Za-z_$(]|(?<![\w.])memo(?:<[^()\n]*>)?\s*\(\s*[A-Za-z_$(]'
+    match: not_contains
+    weight: 0.5

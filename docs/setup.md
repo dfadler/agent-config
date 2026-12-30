@@ -58,6 +58,10 @@ Setup also runs `git config core.hooksPath scripts/hooks` for this checkout (the
 overwrites a different value. It is written to the shared `.git/config`, so it covers
 every worktree of the checkout.
 
+Doctor also reports (never deletes) a leftover `humanizer` skill (`~/.claude/skills/humanizer`,
+`~/.agents/skills/humanizer`), which the `unslop` plugin replaces, and prints the removal
+commands. `--fix` does not remove it: it is a global install that other projects may use.
+
 Run from inside a project, doctor also reports (never edits) that project's
 `.claude/settings.local.json` allow rules that are too broad (`git push|stash|checkout *`,
 `gh pr merge *`), name a package manager the lockfile says is unused, point at a vanished
@@ -131,6 +135,42 @@ choice is saved in `~/.claude/agent-config.conventions` and reapplied by bare
 `./setup.sh` and `./upgrade.sh`. `--skip=<name>` removes an opt-in from that file (for a
 default convention it drops it for that run only). `teardown.sh` deletes the file.
 
+**Opt-in plugins** work the same way: `read-guard`, `gemini`, `programmer-lenses` and `react-ts-review` (the last two experimental until their eval gates pass) are not installed by a bare run.
+`./setup.sh --include=read-guard` adds one (additive, like a convention; an `--include`
+that also names other plugins enables only what it names), and the choice is saved in
+`~/.claude/agent-config.plugins` and reapplied by bare `./setup.sh` and `./upgrade.sh`.
+`--skip=read-guard` removes one. `teardown.sh --plugins` deletes the file. The list lives
+in `OPT_IN_PLUGINS` in `setup.sh`. `gateway` is selected the same way but is not a plugin:
+see [Personal gateway wrapper](#personal-gateway-wrapper-opt-in).
+
+**Standing overrides.** To keep a choice without retyping flags, create
+`~/.claude/agent-config.json` (optional; with no file, nothing changes and Node is not
+needed). Each entry acts like the matching flag on every run:
+
+```json
+{ "features": { "plugin/nvm": false, "command/adversarial-review": false,
+                "convention/background-tasks": true, "convention/scratch-files": false } }
+```
+
+IDs are `plugin/<name>`, `command/<name>` and `convention/<name>`, the names
+`--list-features` prints; `false` leaves a plugin or command unlinked, a convention
+`true` enables an opt-in one and `false` drops any. An unknown ID or a non-boolean value
+stops setup before it changes anything. Flags win: `--include` replaces the plugin and
+command entries, and a convention named on the command line ignores its entry. A
+`true` convention entry is saved into `agent-config.conventions` like its flag would be,
+so deleting the entry later does not undo it. A `false` entry on a default convention
+is not saved: it holds only while the entry stays, and deleting it enables the
+convention again. Reading the file needs Node 22.18 or newer;
+setup says so and stops if Node is missing. `./setup.sh --list-features` shows each name
+with its effective state, and `--plan` shows what the entries would change. Teardown leaves the file alone. Hooks,
+skills and agents have no entry yet: they go with their plugin.
+
+**Browser choice.** `./setup.sh --browser=playwright|builtin|chrome` picks the browser
+agents use (see `claude/conventions/prefer-real-chrome.md`), writes deny rules for the
+other two browsers' MCP tools into `~/.claude/settings.json`, and saves the choice in
+`~/.claude/agent-config.browser`. Bare `./setup.sh` and `./upgrade.sh` reapply it;
+`teardown.sh` removes the deny rules.
+
 This is a separate mechanism from the per-project hook toggles described in
 `docs/hook-composition.md` — every plugin hook already ships off by
 default and stays off until a project's own `.claude/settings.json` (or a session env
@@ -195,6 +235,34 @@ Answer no, or run non-interactively, and nothing is written. Add the rule later 
 
 or remove it any time from `~/.claude/settings.json`'s `permissions.allow` array.
 
+## Personal gateway wrapper (opt-in)
+
+```bash
+~/Development/agent-config/setup.sh --include=gateway
+```
+
+Links `bin/claude-eval` to `~/.local/bin/claude-eval` (which must be on `PATH`) and
+prints the three steps it leaves to you. It needs zsh and macOS `security`. An existing
+`~/.local/bin/claude-eval` that is a real file is reported and left alone; move it aside
+and re-run.
+The choice is remembered like other opt-in features; Only `--skip=gateway` removes the link: a run under a config directory that did not
+select it (see `CLAUDE_CONFIG_DIR`) leaves it alone.
+
+1. In `~/.zshrc`: `source ~/Development/agent-config/shell/gateway.zsh`, replacing any
+   hand-written `claude-personal` / `claude-eval` functions.
+2. Write the gateway URL to `~/.claude/agent-config.gateway-url` (one line, per machine,
+   never committed). `CLAUDE_GATEWAY_URL` overrides it.
+3. Store the token in the Keychain; the command prompts for it:
+
+   ```bash
+   security add-generic-password -s claude-gateway -a "$USER" -w
+   ```
+
+`claude-personal` runs `claude` against the gateway. `claude-eval <command>` does the same
+for any command, after unsetting the host session's `CLAUDE_CODE_*` variables. Both use
+`~/.claude-personal` as the config directory and leave the calling shell's environment
+unchanged.
+
 ## Removing from a machine
 
 ```bash
@@ -207,6 +275,10 @@ created in `~/.claude` and restores `~/.claude/CLAUDE.md` from
 `CLAUDE.md` before setup.sh migrated it), it is moved back to `CLAUDE.md`. If it's
 empty (the placeholder setup.sh created when there was nothing to migrate), it is
 removed and `CLAUDE.md` is left absent.
+
+A full run or `--plugins` also unlinks `~/.local/bin/claude-eval` when that config
+directory had selected `gateway`; the URL file, the Keychain item and your
+`~/.zshrc` line are yours to remove.
 
 It also unsets this checkout's `core.hooksPath` when it is still exactly `scripts/hooks`
 (any other value is yours and stays). `--git-hooks` does only that; `--commands`,

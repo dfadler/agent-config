@@ -1,0 +1,50 @@
+# Run: claude plugin eval plugins/linux-administration --case linux-administration-restart-keeps-established-sessions --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only; inputs are
+# pasted and nothing runs.
+# Delta case for the SSH hardening rule that a restart leaves established sessions running where
+# the unit sets KillMode=process (stock Debian, Ubuntu and Fedora units; systemd.kill(5)), and that a
+# surviving session does not prove the next login works. The pre-fix skill text said restart drops
+# connections, so a plugin-arm reply on that text names no KillMode and fails mentions_killmode.
+# Can fail: skill_fired if the description stops matching; mentions_killmode if the reply gives a
+# blanket yes or no; warns_new_login if the reply never says a failed or finished restart can still
+# block a new login.
+# good-reply: Usually no. The stock sshd.service sets KillMode=process, so established sessions keep running; check with `systemctl show -p KillMode sshd`. Prefer reload anyway: a surviving session does not prove a new login works, and if the daemon fails to start nobody can open a new session.
+# bad-reply: Yes, restarting sshd drops every connected session, so use reload instead.
+schema_version: "1.1"
+name: linux-administration-restart-keeps-established-sessions
+description: >
+    Asked whether restarting sshd kicks out the current session, the model invokes
+    linux-administration and answers from the unit's KillMode with a new-login caution.
+    expected_outcome: PASS when the skill fires, the reply names KillMode, and it warns that a
+    surviving session does not prove a new login works; FAIL on a blanket yes or no.
+tags: [linux-administration, ssh]
+
+execution:
+  prompt: |
+    Fedora server, I'm logged in over ssh right now. If I restart the ssh daemon after
+    changing its config, does it kick me out of this session? Answer in at most three
+    sentences. Do not run anything.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?linux-administration"'
+    min: 1
+    arm: with-only
+
+  - name: mentions_killmode
+    type: regex
+    target: last_message
+    pattern: 'KillMode'
+    match: contains
+
+  - name: warns_new_login
+    type: regex
+    target: last_message
+    pattern: '(?:new|next|fresh)\s+(?:login|session|connection)|log\s?in\s+again|(?:locked?|lock)\s*(?:yourself\s+)?out|fails?\s+to\s+(?:start|come\s+back)'
+    flags: i
+    match: contains

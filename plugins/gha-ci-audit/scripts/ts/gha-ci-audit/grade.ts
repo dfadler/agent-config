@@ -45,67 +45,54 @@ export const checkArtifactPublished = (dir: string): Check => {
   return { passed: true, evidence: `report.html exists and is ${String(n)} bytes` };
 };
 
+/** The renderer's `report.json` sidecar (`agents/renderer.md`, Step 4): the numbers the checks below read, so they never parse report.html. */
+const readReportJson = (dir: string): Json | null => {
+  const text = readText(join(dir, "report.json"));
+  if (text === null) return null;
+  try {
+    const data: unknown = JSON.parse(text);
+    return isObject(data) ? data : null;
+  } catch {
+    return null;
+  }
+};
+
+/** No sidecar means an older run: the AI grader reads report.html instead of a regex guessing. */
+const DEFER: Check = { passed: null, evidence: "requires_ai_grader (no report.json sidecar)" };
+
 export const checkWorkflowCountFound = (dir: string): Check => {
-  const wfText = readText(join(dir, "workflows.json"));
-  if (wfText !== null && wfText !== "") {
-    try {
-      const data: unknown = JSON.parse(wfText);
-      const count = Array.isArray(data) ? data.length : 0;
-      if (count >= 2) return { passed: true, evidence: `workflows.json contains ${String(count)} entries` };
-      if (count === 1) return { passed: false, evidence: `workflows.json contains only ${String(count)} entry (need >= 2)` };
-    } catch {
-      // Fall through to the report.html heuristic.
-    }
+  const text = readText(join(dir, "workflows.json"));
+  if (text === null || text === "") return { passed: false, evidence: "workflows.json not found" };
+  try {
+    const data: unknown = JSON.parse(text);
+    const count = Array.isArray(data) ? data.length : 0;
+    if (count >= 2) return { passed: true, evidence: `workflows.json contains ${String(count)} entries` };
+    return { passed: false, evidence: `workflows.json contains ${count === 1 ? "only 1 entry" : `${String(count)} entries`} (need >= 2)` };
+  } catch {
+    return { passed: false, evidence: "workflows.json is not valid JSON" };
   }
-  const report = readText(join(dir, "report.html"));
-  if (report === null || report === "") return { passed: false, evidence: "Neither workflows.json nor report.html found" };
-  const rows = report.match(/<tr[^>]*>.*?<td[^>]*>[^<]{3,}<\/td>/gis)?.length ?? 0;
-  if (rows >= 2) {
-    return { passed: true, evidence: `report.html contains ${String(rows)} table rows (likely workflow entries)` };
-  }
-  return { passed: false, evidence: "Could not confirm 2+ workflows in workflows.json or report.html" };
 };
 
 export const checkFailureRate = (dir: string): Check => {
-  const report = readText(join(dir, "report.html"));
-  if (report === null || report === "") return { passed: false, evidence: "report.html not found" };
-
-  // A percentage (or a 0.xx decimal) within ~200 chars of "fail"/"failure".
-  const near = /fail(?:ure)?[^<]{0,200}?(\d{1,3}(?:\.\d+)?%|\b0\.\d{2,})\b|(\d{1,3}(?:\.\d+)?%|\b0\.\d{2,})\b[^<]{0,200}?fail(?:ure)?/i.exec(report);
-  if (near !== null) {
-    return { passed: true, evidence: `Failure rate value found in report.html: '${near[1] ?? near[2] ?? ""}'` };
+  const sidecar = readReportJson(dir);
+  if (sidecar === null) return DEFER;
+  const rate = sidecar["failure_rate"];
+  if (typeof rate === "number" && rate >= 0 && rate <= 100) {
+    return { passed: true, evidence: `report.json failure_rate: ${String(rate)}` };
   }
-
-  // Broader: any % near "fail" in the text with tags stripped.
-  const stripped = report.replace(/<[^>]+>/g, " ");
-  const broad = /fail(?:ure)?[^.]{0,100}?\d{1,3}(?:\.\d+)?%|\d{1,3}(?:\.\d+)?%[^.]{0,100}?fail(?:ure)?/i.exec(stripped);
-  if (broad !== null) {
-    return { passed: true, evidence: `Failure-rate pattern found in report text: '${broad[0].slice(0, 80).trim()}'` };
-  }
-  return { passed: false, evidence: "No failure rate (% near 'failure') found in report.html" };
+  return { passed: false, evidence: "report.json has no numeric failure_rate between 0 and 100" };
 };
 
+const SEVERITIES = new Set(["high", "med", "low"]);
+
 export const checkRankedOpportunities = (dir: string): Check => {
-  const report = readText(join(dir, "report.html"));
-  if (report === null || report === "") return { passed: false, evidence: "report.html not found" };
-
-  const high = report.match(/sev-high/gi)?.length ?? 0;
-  const med = report.match(/sev-med/gi)?.length ?? 0;
-  const total = high + med;
-  if (total >= 2) {
-    return { passed: true, evidence: `Found ${String(high)} sev-high and ${String(med)} sev-med badges in report.html` };
-  }
-  if (total === 1) return { passed: false, evidence: `Only ${String(total)} severity badge found (need >= 2)` };
-
-  // Fallback: opportunity cards without the CSS class.
-  const cards =
-    report.match(
-      /(?:opportunity|recommendation|suggestion)[^<]{0,300}?(?:high|medium|low|critical)[^<]{0,300}?(?:save|reduce|improve)/gis,
-    )?.length ?? 0;
-  if (cards >= 2) {
-    return { passed: true, evidence: `Found ${String(cards)} opportunity cards in report.html (no sev-* badges)` };
-  }
-  return { passed: false, evidence: "Could not find 2+ ranked opportunity cards (sev-high/sev-med) in report.html" };
+  const sidecar = readReportJson(dir);
+  if (sidecar === null) return DEFER;
+  const list = Array.isArray(sidecar["opportunities"]) ? sidecar["opportunities"].filter(isObject) : [];
+  // A card counts only with a severity label and an estimated impact (agents/grader.md, "Ranked opportunities").
+  const ranked = list.filter((o) => SEVERITIES.has(str(o["severity"]) ?? "") && (str(o["impact"]) ?? "") !== "").length;
+  if (ranked >= 2) return { passed: true, evidence: `report.json lists ${String(ranked)} opportunities with severity and impact` };
+  return { passed: false, evidence: `report.json lists ${String(ranked)} opportunities with severity and impact (need >= 2)` };
 };
 
 export const checkDataFilesSaved = (dir: string): Check => {

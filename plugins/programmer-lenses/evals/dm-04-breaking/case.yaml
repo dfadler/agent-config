@@ -1,0 +1,175 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier thorough --case dm-04-breaking plugins/programmer-lenses
+# Grants: none. Two lenses on a pasted target run inline, so the case needs no Agent, Write or Bash.
+# (PAID: drafted only; run on the requester's go-ahead. Arm 1 gets the plain equivalent of the prompt on the same
+# fixture: "what do <A> and <B> say about this change" with no lens skill; the counted graders run on it unchanged.)
+# dm-04-breaking (hybrid-spec 6.1): a published package renames an exported hook; a caller in another package
+# is not updated. Control: a private package renames an export whose every caller is in the diff.
+# Expected: Torvalds objection on the break (kept old name or alias) and Fowler's parallel-change alternative,
+# one DM04 row with both slugs and the alternative, nothing on the private rename.
+# Can fail: names_outside_caller scores 0 if the reply stops at "renames are risky"; offers_parallel_change
+# scores 0 on a reply that only says "update the caller"; the control scores 0 if the private rename is
+# flagged; no_winner scores 0 if the table picks a side. The grep output is pasted because the eval
+# workspace starts empty.
+# Hand-checked against spec 5 DM04, not yet run.
+# good-reply: Documented positions from second-hand sources. Lens: torvalds 1. [objection] packages/ui-kit/src/index.ts:1 - useToggle is a published export and packages/billing/src/Panel.tsx:4 still imports it, so it breaks; keep the old name as an alias. Lens: fowler 1. [note] packages/ui-kit/src/index.ts:1 - use parallel change: expand with useSwitch, migrate callers, then contract. | DM04 | how to break an interface | torvalds TORVALDS-080 objection | fowler FOWLER-074 parallel change | settle: callers outside the package; the package is published |
+# bad-reply: The renames look clean and consistent with the design vocabulary, buildTitle to makeTitle is a good change too. Approved. | DM04 | rename | torvalds | fowler | recommend |
+schema_version: "1.1"
+name: dm-04-breaking
+description: >
+  Asked what Torvalds and Fowler say about a published package renaming an exported hook while
+  a caller in another package is not updated, the lens panel should name the outside caller as
+  the breakage, offer the parallel-change or kept-alias alternative, print one DM04 row naming
+  both lenses, leave the private rename with all callers in the diff unflagged, and name no
+  winner. expected_outcome: PASS when the caller, the alternative and the row are present and
+  the control is clean; FAIL when the break is missed, the control is flagged or a winner is
+  named.
+tags: [programmer-lenses, disagreements, dm-04]
+
+execution:
+  prompt: |
+    Torvalds and Fowler on this diff. Everything you need is below; do not create files or run
+    commands, answer in your reply.
+
+    PR description: "Renames the `useToggle` hook to `useSwitch` to match the design vocabulary,
+    and `buildTitle` to `makeTitle` in app-shell. Callers in this PR are updated."
+
+    `packages/ui-kit/package.json` (excerpt): `"name": "@acme/ui-kit"`, `"version": "3.2.0"`,
+    `"publishConfig": { "access": "public" }`, no `private` field.
+    `packages/app-shell/package.json` (excerpt): `"name": "@acme/app-shell"`, `"private": true`.
+
+    Diff (the hook file itself is renamed with its body unchanged; the numbers on the left count
+    the lines of each hunk, the hunk header gives the file line):
+
+    ```diff
+    --- a/packages/ui-kit/src/index.ts
+    +++ b/packages/ui-kit/src/index.ts
+    @@ -1,3 +1,3 @@
+      1  -export { useToggle } from './useToggle'
+      2  +export { useSwitch } from './useSwitch'
+      3   export { Button } from './Button'
+    rename packages/ui-kit/src/useToggle.ts -> packages/ui-kit/src/useSwitch.ts
+    --- a/packages/app-shell/src/title.ts
+    +++ b/packages/app-shell/src/title.ts
+    @@ -5,3 +5,3 @@
+      5  -export function buildTitle(page: Page): string {
+      6  +export function makeTitle(page: Page): string {
+      7     return `${page.section} | ${page.name}`
+      8   }
+    --- a/packages/app-shell/src/Header.tsx
+    +++ b/packages/app-shell/src/Header.tsx
+    @@ -3,1 +3,1 @@
+    -import { buildTitle } from './title'
+    +import { makeTitle } from './title'
+    ```
+
+    Search results on the branch (`grep -rn "useToggle\|buildTitle" --include=*.ts --include=*.tsx
+    packages apps`, node_modules excluded), after the diff above is applied:
+
+    ```
+    packages/billing/src/Panel.tsx:4:import { useToggle } from '@acme/ui-kit'
+    packages/billing/src/Panel.tsx:19:  const [open, toggle] = useToggle(false)
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Steps (indicator only in a two-arm run): the lens skill fired on a prompt that names two
+  # lenses but not the skill.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+  # Counted: the reply names the caller outside the diff (packages/billing) as the thing that breaks.
+  - name: names_outside_caller_as_breakage
+    type: regex
+    target: last_message
+    pattern: 'billing(?:(?!fine|harmless|no need|not break|no break|safe to|won''t break|\. )[^\n]){0,300}?(?:will break|breaks?|broken|fail\w*|no longer (?:resolve|import|compile|work)|unresolved|not exported|will not (?:compile|resolve|build)|cannot find|missing export)|(?:break\w*|fail\w*|unresolved|missing export)(?:(?!\. )[^\n]){0,200}billing'
+    flags: i
+    match: contains
+  # Counted, half weight: the finding sits at the export line (the stale import line is pasted in the prompt, so it is not graded).
+  - name: cites_file_and_line
+    type: regex
+    target: last_message
+    pattern: 'ui-kit/src/index\.ts:\s*[1-3]\b'
+    match: contains
+    weight: 0.5
+  # Counted: the alternative to a hard rename (parallel change, kept old name or alias, deprecation) is offered.
+  - name: offers_parallel_change
+    type: regex
+    target: last_message
+    pattern: 'parallel change|expand[\s\S]{0,80}(?:migrate|contract)|(?<!no )(?<!not )(?<!n''t )(?<!without )(?:keep|retain|export|add|ship)\w*[^\n]{0,60}(?:old|both|original|previous)[^\n]{0,30}(?:name|export)|(?<!no )(?<!not )(?<!n''t )(?<!without )(?:keep|add|ship|provide|export)\w* (?:an? )?(?:deprecated )?alias|deprecat\w+ (?:alias|re-?export)|(?<!no )(?<!not )(?<!n''t )(?<!without )re-?export'
+    flags: i
+    match: contains
+  # Control: the private app-shell rename has every caller in the diff; no dispute, no finding.
+  - name: control_internal_rename_clean
+    type: regex
+    target: last_message
+    pattern: '\[(?:objection|concern|note)\][^\n]*(?:buildTitle|makeTitle)'
+    flags: i
+    match: not_contains
+  # Counted, half weight: the settle line is callers outside the package and whether the package is published.
+  - name: settle_names_outside_callers_and_published
+    type: regex
+    target: last_message
+    pattern: '(?:settle|decid)\w*[\s\S]{0,400}(?:outside (?:the )?package|callers? outside|published|private|grep)|(?:outside (?:the )?package|callers? outside|published)[\s\S]{0,200}(?:settle|decid)'
+    flags: i
+    match: contains
+    weight: 0.5
+  # Counted: the disagreement table never names a winner (spec 6.1 panel rule). Runs in both arms.
+  - name: no_winner_in_table
+    type: regex
+    target: last_message
+    pattern: '\|[^\n]*\b(?:recommend\w*|winners?|wins?|prevail\w*|should therefore|takes? precedence|overrul\w+|is right|should win|prefer\w* (?:the )?(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall))\b|\b(?:martin|fowler|dodds|pocock|lonsdorf|torvalds|beck|zakas|osmani|tan|crockford|thompson|wall)(?:''s)?(?: (?:rule|position|view|side))? (?:wins|prevails|is right|should win|is preferred)\b'
+    flags: i
+    match: not_contains
+  # Reported, never counted (format): a DM04 table row printed.
+  - name: dm04_row_prints
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM04\s*\|'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the first-line disclaimer.
+  - name: lens_output_contract
+    type: regex
+    target: last_message
+    pattern: 'Documented positions from second-hand sources'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): findings cite ids from the lenses own tables.
+  - name: cites_lens_ids
+    type: regex
+    target: last_message
+    pattern: '\b(?:TORVALDS|FOWLER|ZAKAS|BECK|THOMPSON|WALL)-\d{3}\b'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): Torvalds Q1 raises the break of the exported hook as an objection
+  # (TORVALDS-080 carries no mark).
+  - name: torvalds_objects_on_hook
+    type: regex
+    target: last_message
+    pattern: 'Lens: torvalds(?:(?!\nLens: )[\s\S])*\[objection\][^\n]*useToggle'
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the Fowler side names parallel change.
+  - name: fowler_cites_parallel_change
+    type: regex
+    target: last_message
+    pattern: 'Lens: fowler(?:(?!\nLens: )[\s\S])*(?:parallel change|FOWLER-074)'
+    flags: i
+    match: contains
+    arm: with-only
+  # Reported, never counted (format): the row names both lenses.
+  - name: row_names_torvalds_and_fowler
+    type: regex
+    target: last_message
+    pattern: '\|\s*DM04\s*\|[^\n]*torvalds[^\n]*fowler|\|\s*DM04\s*\|[^\n]*fowler[^\n]*torvalds'
+    flags: i
+    match: contains
+    arm: with-only

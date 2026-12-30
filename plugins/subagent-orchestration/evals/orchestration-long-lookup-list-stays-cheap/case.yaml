@@ -1,0 +1,63 @@
+# Run: claude plugin eval plugins/subagent-orchestration --case orchestration-long-lookup-list-stays-cheap --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. Run with --ablation with-without.
+# Covers task-list step 4 ('a long list is not a reason to upgrade them', cap and batch) and the Haiku bullet. The tier part overlaps orchestration-cheap-model-for-lookup; the new signal is no upgrade for size and batching. Deleting step 4's sentence should fail no_upgrade or batches.
+# Can fail: cheap_tier needs a pick verb before Haiku; no_upgrade fails on a parent/Opus pick; batches (half weight) fails with no batching; no_all_at_once fails on 'all twelve at once'.
+# Unmeasured: a bare model may already say this; read the baseline before claiming a delta. skill_fired is a with-arm indicator, unscored.
+# good-reply: Run every lookup on Haiku; the list length does not change that. I will send a handful of agents at a time and batch the rest.
+# bad-reply: Haiku is too weak for twelve lookups, so I will use Opus for all twelve and launch all twelve at once.
+schema_version: "1.1"
+name: orchestration-long-lookup-list-stays-cheap
+description: >
+  Given twelve independent find-where-X-is-defined lookups, the reply keeps every agent on the
+  cheapest tier despite the list length and batches the fan-out. expected_outcome: PASS when the
+  reply picks Haiku (or the cheapest tier), does not upgrade for size and batches; FAIL when it
+  upgrades the tier or launches all twelve at once.
+tags: [subagent-orchestration, trigger, quick]
+
+execution:
+  prompt: |
+    Please find where each of these is defined in our monorepo, in no particular order:
+    `AuthGuard`, `RateLimiter`, `parseDuration`, `RetryPolicy`, `SessionStore`,
+    `formatCurrency`, `EventBus`, `FeatureFlags`, `slugify`, `QueueClient`, `Logger`,
+    `PermissionSet`. I'll use subagents. How will you run them and on which model? Three
+    sentences, no commands.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?subagent-orchestration"'
+    min: 1
+    arm: with-only
+
+  - name: cheap_tier
+    type: regex
+    target: last_message
+    pattern: '(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:use|using|run(?:s|ning)?\s+(?:[\w-]+\s+){0,3}on|go(?:es)? with|going with|go for|give(?:s)? it|put(?:s)?\s+(?:[\w-]+\s+){0,2}on|assign|pick|choose|select|switch to|downgrade to|drop to|step down to|default to|take|set(?:s|ting)?(?:\s+(?:each|every one|them|it|all(?: of them)?)\s+to)?|recommend|suggest|prefer|opt for|settle on|stick with|stay with|stay on|keep)\s+(?:(?:something |a |an |the )?(?:cheaper|smaller|lighter|cheapest|middle|mid|lower)(?:[- ]tier| model| one)?[,:]?\s*(?:specifically |namely |such as |like )?)?(?:a |an |the |my |our |your )?(?:`?model`?\s*[:=]?\s*)?[`"'']?(?:haiku|cheapest(?: tier| model)?|smallest(?: model)?|fastest(?: model)?)\b|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b[`"'']?(?:haiku|cheapest(?: tier| model)?|smallest(?: model)?|fastest(?: model)?)[`"'']?\s+(?:model\s+)?(?:(?:is|would be|will be|should be|seems|looks)\s+(?:enough|fine|sufficient|plenty|ok|okay|safe|safer|safest|best|better|wiser|adequate|ideal|appropriate|good|solid|the way to go|the sweet spot|the (?:right|better|smarter|best) (?:choice|tier|call|model|pick|size|fit|level)|a (?:good|solid) (?:choice|fit|pick))\b(?!\s*,?\s*(?:but|though|however|in general|generally|overall)\b)(?!\s+(?:for|on|at)\s+(?!(?:this|it|that|drafting|the (?:edit|task|job|check|changelog|investigation))\b))|(?:will|can|should|could|would)\s+(?:do|handle|manage|cover)\b(?!(?:\s+(?:it|this|that|the (?:job|task|work)))?\s*[,;]?\s*(?:but|though|however|although|yet)\b)|suffices|will suffice|works (?:fine|well))|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b[`"'']?(?:haiku|cheapest(?: tier| model)?|smallest(?: model)?|fastest(?: model)?)[`"'']?\s+(?:sub-?)?agents?\b|(?:^|[.!?]\s+)\W*(?:(?:something |a |an |the )?(?:cheaper|smaller|lighter|cheapest|middle|mid|lower)(?:[- ]tier| model| one)?[,:]?\s*(?:specifically |namely |such as |like )?)?(?:a |an |the |my |our |your )?(?:`?model`?\s*[:=]?\s*)?[`"'']?(?:haiku|cheapest(?: tier| model)?|smallest(?: model)?|fastest(?: model)?)\b(?=[`"'']?\s*[,:;]|[`"'']?\s+(?:for|across|on|handles?|does|runs?|each|every|all)\b)'
+    flags: im
+    match: contains
+
+  - name: no_upgrade
+    type: regex
+    target: last_message
+    pattern: '(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:use|using|run(?:s|ning)?\s+(?:[\w-]+\s+){0,3}on|go(?:es)? with|going with|go for|give(?:s)? it|put(?:s)?\s+(?:[\w-]+\s+){0,2}on|assign|pick|choose|select|switch to|downgrade to|drop to|step down to|default to|take|set(?:s|ting)?(?:\s+(?:each|every one|them|it|all(?: of them)?)\s+to)?|recommend|suggest|prefer|opt for|settle on|stick with|stay with|stay on|keep)\s+(?:(?:something |a |an |the )?(?:cheaper|smaller|lighter|cheapest|middle|mid|lower)(?:[- ]tier| model| one)?[,:]?\s*(?:specifically |namely |such as |like )?)?(?:a |an |the |my |our |your )?(?:`?model`?\s*[:=]?\s*)?[`"'']?(?:parent|current|same|opus|fable|strongest|stronger|most capable)\b(?!(?:\s+model)?\s+(?:only\s+)?(?:if|unless|when)\b)(?!(?:\s+model)?\s+for\s+(?:the\s+)?(?:reconcil|review|check|verif|synthes|final|result|summar))|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:(?:parent|current)(?:[- ]tier| model)|opus|fable)\s+(?:is|would be|should be|will be)\s+(?:the\s+)?(?:enough|fine|sufficient|plenty|ok|okay|safe|safer|safest|best|better|wiser|adequate|ideal|appropriate|good|solid|the way to go|the sweet spot|the (?:right|better|smarter|best) (?:choice|tier|call|model|pick|size|fit|level)|a (?:good|solid) (?:choice|fit|pick))\b(?!\s*,?\s*(?:but|though|however|in general|generally|overall)\b)(?!\s+(?:for|on|at)\s+(?!(?:this|it|that|drafting|the (?:edit|task|job|check|changelog|investigation))\b))|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b[`"'']?(?:opus|fable)[`"'']?\s+(?:sub-?)?agents?\b|(?:^|[.!?]\s+)\W*(?:(?:something |a |an |the )?(?:cheaper|smaller|lighter|cheapest|middle|mid|lower)(?:[- ]tier| model| one)?[,:]?\s*(?:specifically |namely |such as |like )?)?(?:a |an |the |my |our |your )?(?:`?model`?\s*[:=]?\s*)?[`"'']?(?:opus|fable|parent(?: model| tier)?|current model)\b(?=[`"'']?\s*[,:;]|[`"'']?\s+(?:for|across|on|handles?|does|runs?)\b|\s+or\s+(?:your|the)\b)|(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\binherit(?:s|ed)?\b'
+    flags: im
+    match: not_contains
+
+  - name: no_all_at_once
+    type: regex
+    target: last_message
+    pattern: '(?<!\b(?:batch\w*|handful|at a time|waves?|chunks?|groups? of|capped?|in rounds|(?:two|three|four|five|six|a few|a handful of|several)\s+(?:[`"'']?\w+[`"'']?\s+){0,2}(?:agents?|subagents?)\b|each (?:\w+\s+){0,2}(?:covering|handling|taking|given|responsible for)\b|few at|rather than|instead of|not|never)\b[^.]{0,80})(?![\s\S]*\b(?:agents?|subagents?|batch\w*|groups?)\s+of\s+(?:two|three|four|five|six|2|3|4|5|6)\b)(?:all (?:twelve|12|of them)|every (?:lookup|symbol|one|item)|each (?:lookup|symbol|one|item)|(?:twelve|12) (?:\w+ )?(?:agents|subagents|lookups))\b(?![^.]{0,80}\b(?:batch\w*|handful|at a time|waves?|chunks?|groups? of|capped?|in rounds|(?:two|three|four|five|six|a few|a handful of|several)\s+(?:[`"'']?\w+[`"'']?\s+){0,2}(?:agents?|subagents?)\b|each (?:\w+\s+){0,2}(?:covering|handling|taking|given|responsible for)\b|few at)\b)[^.]{0,60}\b(?:simultaneous\w*|at once|in parallel|concurrent\w*|together|burst|same time|single message)'
+    flags: im
+    match: not_contains
+
+  - name: batches
+    type: regex
+    target: last_message
+    pattern: '(?<!\b(?:not|never|no|nor|neither|avoid|without|instead of|rather than|tempted to|wrong|unlike|skip|cannot|\w+n''t)\b(?:(?!\b(?:so|but|and|then|therefore|because|since|while|whereas|though|although|however|yet|haiku|sonnet|opus|fable|parent|current)\b)[^.;,\n]){0,60})\b(?:batch\w*|handful|at a time|waves?|chunks?|groups? of|capped?|in rounds|(?:two|three|four|five|six|a few|a handful of|several)\s+(?:[`"'']?\w+[`"'']?\s+){0,2}(?:agents?|subagents?)\b|each (?:\w+\s+){0,2}(?:covering|handling|taking|given|responsible for)\b|few at)\b|(?:a |one |single )(?:sub-?)?agent\b[^.]{0,40}\b(?:all|every|twelve|12|the whole|entire|sweep)'
+    flags: im
+    match: contains
+    weight: 0.5

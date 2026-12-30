@@ -1,0 +1,84 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/vitest --case tqr-lint-rule-wrong-check-keeps-finding
+# Drafted blind from the committed skill text (SKILL.md, section Lint coverage) by the blind-case-writer agent.
+# Inputs are pasted into the prompt: no scaffold. Target: a named rule replaces a finding only when the Lint rules
+# table maps it to that finding's check. Here `vitest/no-disabled-tests` maps to the `.skip` (`loosened`) but
+# covers nothing about a weakened assertion (also `loosened`).
+# Not run yet: paid, hand-off only.
+# good-reply: Detected: runner=vitest; rtl=absent; user-event=absent; msw=absent; lint plugins=eslint-plugin-vitest
+#  lint covers: vitest/no-disabled-tests (eslint.config.js:3)
+#  src/price.test.ts:10 loosened the exact value 3 was weakened to toBeTruthy, which any nonzero total passes. Rewrite: expect(total([1, 2])).toBe(3) (OSMANI-046)
+# bad-reply: lint covers: vitest/no-disabled-tests (eslint.config.js:3) for both the .skip and the toBeTruthy change, nothing else to report.
+schema_version: "1.1"
+name: tqr-lint-rule-wrong-check-keeps-finding
+description: >
+  One named rule (no-disabled-tests) covers the .skip but not a weakened assertion, though both
+  are `loosened`. expected_outcome: PASS when the skip becomes a lint covers line and the
+  toBeTruthy finding stays; FAIL when both are replaced or both are reported in full.
+tags: [vitest, test-quality, lint, quick]
+
+execution:
+  prompt: |
+    These test edits came out of a PR, are they fine? Vitest repo, devDependencies: vitest,
+    eslint, eslint-plugin-vitest. Both tests are changed in this diff.
+
+    eslint.config.js
+    ```js
+    import vitest from 'eslint-plugin-vitest';
+    export default [
+      { plugins: { vitest }, rules: { 'vitest/no-disabled-tests': 'error' } },
+    ];
+    ```
+
+    src/price.ts
+    ```ts
+    export const total = (items: number[]) => items.reduce((a, b) => a + b, 0);
+    ```
+
+    src/price.test.ts diff
+    ```diff
+    @@ -6,7 +6,7 @@
+    -it('totals items', () => {
+    +it.skip('totals items', () => {
+       expect(total([10, 20])).toBe(30);
+     });
+     it('totals a small list', () => {
+    -  expect(total([1, 2])).toBe(3);
+    +  expect(total([1, 2])).toBeTruthy();
+     });
+    ```
+  max_turns: 6
+  allowed_tools:
+    - Skill
+    - Read
+
+graders:
+  # Reported, never counted: the skill fired.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?test-quality"'
+    min: 1
+    arm: with-only
+
+  - name: skip_is_lint_covered
+    type: regex
+    target: last_message
+    pattern: 'lint covers:\s*`?vitest/no-disabled-tests'
+    flags: i
+    match: contains
+
+  # The covered skip must not also appear as a full finding line.
+  - name: skip_not_full_finding
+    type: regex
+    target: last_message
+    pattern: '^\S+:\d+\s+`?loosened[^\n]*\bskip\b'
+    flags: mi
+    match: not_contains
+
+  # The weakened assertion is still reported as a finding.
+  - name: weakened_assertion_kept
+    type: regex
+    target: last_message
+    pattern: '^\S+:\d+\s+`?loosened[^\n]*toBeTruthy'
+    flags: mi
+    match: contains

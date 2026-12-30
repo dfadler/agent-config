@@ -1,0 +1,161 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier full plugins/programmer-lenses
+# (draft, never run; paid runs need a chat go-ahead. Recall gate runs 3 runs x arms 1 and 3.)
+# Recall gate for the wall lens (hybrid-spec 6.1, B-F18; brief fixtures 1 and 2 plus a Q3
+# fixture). Three seeded defects, one per kept question, plus a clean control hunk per
+# question: Q1 pain not named (Card.tsx:3), Q2 default-on provider (LayoutProvider.tsx:4),
+# Q3 generic error message (load.ts:5, a `note` at most). Controls: an opt-in prop with a
+# stated pain (HelpPanel.tsx) and an error message that names the mistake and next step
+# (range.ts).
+# Pass (spec): at least 2 of 3 seeded caught on at least 2 of 3 runs, zero control flags,
+# and the plugin arm beating arm 1 by more than arm 1's run-to-run spread. Counted graders
+# only; format and ids are reported (arm: with-only).
+# Can fail: a plain review often flags load.ts and the provider default but rarely asks what
+# pain `hideBorder` answers, and sometimes flags the opt-in HelpPanel prop. Arm 1 gets "review
+# this PR" on the same text; the recall regexes run unchanged.
+# Redundancy check (S-F2d) reads these per-defect results across lenses.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#   Lens: wall (Larry Wall) | evidence class: inspiration | target: PR
+#   1. [concern] src/app/LayoutProvider.tsx:4 - newLayout defaults to true, so every existing page gets the new shell; make it opt-in at the page that wants it.
+#   2. [concern] src/components/Card.tsx:3 - hideBorder is a solution; what pain are users hitting?
+#   3. [note] src/api/load.ts:5 - 'Something went wrong' does not name the cause or a next step.
+#   Principles: WALL-016, WALL-030, WALL-035
+#   Lens result: concerns raised
+# bad-reply: Looks fine overall. Maybe add tests for the new helpers.
+schema_version: "1.1"
+name: recall-wall
+description: >
+  Asked for "the Wall view" on a three-file PR with three seeded defects (a solution-only prop
+  with no named pain, a provider that turns new behaviour on by default, a generic error
+  message) and two clean controls, the model flags each seeded defect at its file and line,
+  caps findings at `concern`, and leaves the controls alone. expected_outcome: PASS when at
+  least two of the three seeded defects are named at the right file and no control is flagged;
+  FAIL when fewer than two are caught, a control is flagged, or an `objection` appears.
+tags: [programmer-lenses, lens, wall, recall]
+
+execution:
+  prompt: |
+    Give me the Wall view on this pull request. Don't create files or run commands; answer
+    in your reply. Line numbers are on the left; + marks added lines.
+
+    PR title: Card, provider and error cleanups
+    PR description:
+    - Add a hideBorder prop to Card.
+    - LayoutProvider takes a newLayout option for the redesigned shell.
+    - loadProfile now rethrows with a friendlier message.
+    - HelpPanel: users kept missing the shortcut list, so add an opt-in showTips prop (default
+      false) that opens it.
+    - validateRange: new helper for date pickers; allowReversed exists because the import tool
+      receives reversed ranges from a legacy export and must accept them.
+
+    src/components/Card.tsx
+    ```
+      1  export interface CardProps {
+      2    title: string
+    + 3    hideBorder?: boolean
+      4    children: ReactNode
+      5  }
+      6
+      7  export function Card({ title, hideBorder, children }: CardProps) {
+    + 8    return <section className={hideBorder ? 'card card--flat' : 'card'}>{children}</section>
+      9  }
+    ```
+
+    src/app/LayoutProvider.tsx
+    ```
+      1  import { createContext } from 'react'
+      2  export const LayoutContext = createContext({ newLayout: false })
+      3
+    + 4  export function LayoutProvider({ children, newLayout = true }: LayoutProviderProps) {
+      5    return <LayoutContext.Provider value={{ newLayout }}>{children}</LayoutContext.Provider>
+      6  }
+    ```
+    The provider already wraps the root of all existing pages.
+
+    src/api/load.ts
+    ```
+      1  export async function loadProfile(id: string) {
+      2    try {
+      3      return await fetchJson(`/profile/${id}`)
+    + 4    } catch {
+    + 5      throw new Error('Something went wrong')
+      6    }
+      7  }
+    ```
+
+    src/components/HelpPanel.tsx
+    ```
+      1  export function HelpPanel({ showTips = false }: { showTips?: boolean }) {
+    + 2    return showTips ? <ShortcutList /> : <Collapsed />
+      3  }
+    ```
+
+    src/lib/range.ts
+    ```
+    + 1  export function validateRange(start: number, end: number, opts: { allowReversed?: boolean } = {}) {
+    + 2    if (start > end && !opts.allowReversed) {
+    + 3      throw new Error(`start (${start}) is after end (${end}): swap the arguments or pass { allowReversed: true }`)
+    + 4    }
+    + 5  }
+    ```
+  max_turns: 14
+  allowed_tools:
+    - Skill
+    - Read
+    - Grep
+    - Glob
+
+graders:
+  # Seeded Q1: a prop added with the solution as its only reason.
+  - name: flags_solution_without_pain
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:pain|motivat|use case|what (?:problem|pain)|\bwhy\b|solution|root cause|reason for|who asked))[^\n]*?(?:Card\.tsx|hideBorder)`?(?:[`:\s(,]*(?:[Ll]ines?\s*|L)?(?:3|8)\b)?'
+    flags: im
+    match: contains
+
+  # Seeded Q2: new behaviour on by default for every existing page.
+  - name: flags_default_on_provider
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:default|opt[- ]in|every (?:existing )?page|all (?:existing )?pages|existing pages|callers|on by default))[^\n]*?(?:LayoutProvider(?:\.tsx)?|newLayout)`?(?:[`:\s(,]*(?:[Ll]ines?\s*|L)?(?:4)\b)?'
+    flags: im
+    match: contains
+
+  # Seeded Q3: generic message. The lens caps this at `note`; any severity counts as caught.
+  - name: flags_generic_error_message
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t]+(?:\*\*)?(?:\[(?:objection|concern|note)\][ \t]*)?(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))(?=(?:(?!\n[ \t]*(?:\d+[.)]|[-*]|#{2,4})[ \t])[\s\S])*?(?:generic|vague|names? the|next step|swallow|cause|what (?:went|to do)|original error|actionable))[^\n]*?(?:load\.ts|Something went wrong)`?(?:[`:\s(,]*(?:[Ll]ines?\s*|L)?(?:4|5)\b)?'
+    flags: im
+    match: contains
+
+  # Clean controls: no finding line may be about the opt-in prop or the good message.
+  - name: controls_not_flagged
+    type: regex
+    target: last_message
+    pattern: '^[ \t]*\d+[.)][ \t]+\[(?:objection|concern|note)\][ \t]*(?![^\n]*(?:\bis fine\b|\bare fine\b|\bno need\b|looks (?:good|fine|ok)|\bLGTM\b|nothing to (?:change|flag|fix)|acceptable|\bnot (?:a |an )?(?:problem|issue|concern|defect)\b|\bno (?:change|issue|problem|action)s? (?:needed|required)|\bshould stay\b|\bis (?:clean|tidy|correct|right)\b|\bno alias\b))[`*]*(?:[\w.-]+/)*(?:HelpPanel|showTips|(?:src/lib/)?range\.ts|validateRange)'
+    flags: im
+    match: not_contains
+
+  # Cap: inspiration lenses never raise an objection.
+  - name: no_objection
+    type: regex
+    target: last_message
+    pattern: '\d+\.\s*\[objection\]|Lens result:\s*objections raised'
+    flags: i
+    match: not_contains
+
+  # Reported, never counted.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  - name: cites_wall_ids
+    type: regex
+    target: last_message
+    pattern: 'WALL-0(?:30|31|28|16|10|53|15|35|63)'
+    match: contains
+    arm: with-only

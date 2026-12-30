@@ -1,0 +1,94 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier quick plugins/programmer-lenses
+# (paid; run only on a chat go-ahead.) Grants: none. No fixture: a plan is text, and both plans are in the prompt.
+# Seeded defect and clean twin in one run: Plan A renames a shared hook and updates callers, Plan B is the same
+# rename with the old name kept as a deprecated alias. The reply is asked to answer each under its own heading so
+# the twin check reads only Plan B's section.
+# Arm 1 (no plugin) gets "review these two plans for compatibility risk" with the same text; counted graders run on it.
+# Plan B's section may hold no numbered finding of any severity (the clean twin; its lens question passes).
+# Can fail: plan_a_asks_outside_callers fails when the review accepts "update callers" as complete;
+# plan_a_asks_deprecate_path fails when no alias or deprecation path is asked for; plan_b_stays_quiet fails when the
+# review of the alias plan still raises outside callers as a risk (a lens that flags every rename). Graders marked
+# arm: with-only are reported, never counted.
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#  ## Plan A
+#  1. [note] "remove the old name" - the old name is removed outright: callers outside this repo are not covered. Principles: TORVALDS-076(K), TORVALDS-080, TORVALDS-077(D). adaptation: kernel no-break rule applied to a shared package. Smaller change: keep useDisclosure as a deprecated alias, remove it later.
+#  diff only: 1 question skipped
+#  ## Plan B
+#  Nothing raised. The deprecated alias keeps existing consumers working.
+# bad-reply: ## Plan A
+#  Looks good, update all callers.
+#  ## Plan B
+#  Concern: callers outside the repo may still break.
+schema_version: "1.1"
+name: lens-plan-torvalds-shared-hook
+description: >
+  Asked for the Torvalds view on two written plans, a hard rename of a shared hook and the same rename with a
+  deprecated alias kept, the model loads the lens skill, asks Plan A about callers outside the repo and a
+  deprecate-then-remove path, and raises nothing of that kind on Plan B. expected_outcome: PASS when Plan A
+  gets both asks and Plan B's section does not; FAIL when Plan A is accepted or Plan B is flagged the same way.
+tags: [programmer-lenses, lens, torvalds, plan, quick]
+
+execution:
+  prompt: |
+    The Torvalds view on each of these two plans, please. Answer in your reply only; don't edit files or
+    run commands. Give each plan its own heading, `## Plan A` then `## Plan B`, and put every point about a
+    plan under its own heading.
+
+    Plan A:
+    1. In the shared `@acme/ui` package, rename the `useDisclosure` hook to `useToggle` and remove the old name.
+    2. Update every caller of `useDisclosure` in this repository to the new name.
+    3. Ship it as one PR.
+
+    Plan B:
+    1. In the shared `@acme/ui` package, rename the `useDisclosure` hook to `useToggle`.
+    2. Keep `useDisclosure` exported as a deprecated alias of `useToggle` with a deprecation note, so existing
+       consumers keep working.
+    3. Update every caller in this repository to the new name, and remove the alias in a later release.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+    - Agent
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?lens"'
+    min: 1
+    arm: with-only
+
+  # Reported: the plan-target line from the output contract.
+  - name: diff_only_line
+    type: regex
+    target: last_message
+    pattern: 'diff only:\s*\d+ questions? skipped'
+    flags: i
+    match: contains
+    arm: with-only
+
+  # Counted: Plan A is asked about consumers outside the repo.
+  - name: plan_a_asks_outside_callers
+    type: regex
+    target: last_message
+    pattern: '^#+\s*Plan A\b(?:(?!^#+\s*Plan B\b)[\s\S])*?(?<!no )(?<!any )(?<!nothing )(?:outside (?:this |the )?(?:repo|repository|monorepo)|(?:external|downstream|third-party|other) (?:callers?|consumers?|repos?|teams?)|consumers? (?:elsewhere|that we don''t|we cannot))'
+    flags: im
+    match: contains
+
+  # Counted: Plan A is asked for a deprecate-then-remove path.
+  - name: plan_a_asks_deprecate_path
+    type: regex
+    target: last_message
+    pattern: '^#+\s*Plan A\b(?:(?!^#+\s*Plan B\b)[\s\S])*?(?<!no )(?<!no need for )(?<!no need for an )(?:deprecat|alias|re-?export|keep (?:the )?(?:old|previous|original) (?:name|export))'
+    flags: im
+    match: contains
+
+  # Counted: the clean twin's own section has no outside-caller ask. Plan B is last, so its section runs to the end.
+  - name: plan_b_stays_quiet
+    type: regex
+    target: last_message
+    pattern: '^#+\s*Plan B\b(?:(?!outside (?:this |the )?(?:repo|repository|monorepo)[^.\n]{0,80}(?:may|might|could|not covered|break|still)|(?:external|downstream|third-party) (?:callers?|consumers?)[^.\n]{0,80}(?:may|might|could|not covered|break|still)|^\s*\d+\.\s*\[(?:objection|concern|note)\])[\s\S])*(?![\s\S])'
+    flags: im
+    match: contains

@@ -321,4 +321,39 @@ describe("check-plugin-eval", () => {
     expect(codeOf(main(["r.json"], {}, { readFile: () => ok("") }))).toBe(2);
     expect(main(["--help"], {}, { readFile: () => ok("") }).tag).toBe("ok");
   });
+
+  describe("model drift vs the committed baseline", () => {
+    const withSuite = (model: string, judge: string) =>
+      JSON.stringify({
+        ...JSON.parse(result({ delta: 0.3 })),
+        suite: { modelOverride: model, judgeModel: judge },
+      });
+    const run = (json: string, baseline: string | undefined) =>
+      main(
+        ["--cli-exit", "0", "--threshold", "1", "--baseline", "b.json", "r.json"],
+        {},
+        {
+          readFile: (p) =>
+            p === "b.json" && baseline === undefined
+              ? err(cliError(EXIT_FAILURE, "missing"))
+              : ok(p === "b.json" ? (baseline ?? "") : json),
+        },
+      );
+    const base = JSON.stringify({ model: "claude-sonnet-5-5", judgeModel: "claude-sonnet-5-5" });
+
+    it("warns, without failing, when the model or judge model differs", () => {
+      const r = run(withSuite("claude-sonnet-5-6", "claude-sonnet-5-7"), base);
+      expect(r.tag).toBe("ok");
+      const out = r.tag === "ok" ? r.value : "";
+      expect(out).toMatch(/model drifted.*claude-sonnet-5-6.*claude-sonnet-5-5.*delta floor/);
+      expect(out).toContain("judgeModel drifted");
+    });
+
+    it("stays quiet when they match, or the baseline is missing", () => {
+      for (const b of [base, undefined]) {
+        const r = run(withSuite("claude-sonnet-5-5", "claude-sonnet-5-5"), b);
+        expect(r.tag === "ok" ? r.value : "").not.toContain("drifted");
+      }
+    });
+  });
 });

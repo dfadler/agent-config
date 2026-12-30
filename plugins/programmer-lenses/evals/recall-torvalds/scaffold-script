@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+# Four independent changes in one workspace, each as changes/<letter>.patch with its description on top:
+#   a  renamed export with a caller in another package (seeded: break of an exported surface)
+#   b  null guard at the render site while the mapper upstream drops the new field (seeded: symptom guard)
+#   c  "fix button padding" mixed with a prop rename and reformatted unrelated files, description opens "This PR adds"
+#      (seeded: several changes, files outside the task, no problem statement)
+#   d  clean control: small fix at the cause, why-first description, only files in the named area
+set -euo pipefail
+mkdir -p changes packages/acme-utils/src packages/acme-reports/src packages/acme-dashboard/src packages/acme-ui/src packages/acme-cart/src
+cat > package.json <<'J'
+{ "name": "acme-monorepo", "private": true, "workspaces": ["packages/*"] }
+J
+cat > packages/acme-utils/package.json <<'J'
+{ "name": "@acme/utils", "version": "2.1.0", "main": "src/index.ts" }
+J
+cat > packages/acme-reports/package.json <<'J'
+{ "name": "@acme/reports", "version": "0.9.0", "dependencies": { "@acme/utils": "^2.0.0" } }
+J
+# change a: parseRange -> parseInterval
+cat > packages/acme-utils/src/index.ts <<'T'
+export { parseInterval } from './interval'
+export { clamp } from './clamp'
+T
+cat > packages/acme-utils/src/interval.ts <<'T'
+export function parseInterval(text: string): [number, number] {
+  const [lo, hi] = text.split('-').map(Number)
+  return [lo, hi]
+}
+T
+cat > packages/acme-utils/src/clamp.ts <<'T'
+import { parseInterval } from './interval'
+
+export function clamp(value: number, range: string) {
+  const [lo, hi] = parseInterval(range)
+  return Math.min(hi, Math.max(lo, value))
+}
+T
+cat > packages/acme-reports/src/summary.ts <<'T'
+import { parseRange } from '@acme/utils'
+
+export function bucketFor(score: number, range: string) {
+  const [lo, hi] = parseRange(range)
+  return score >= lo && score <= hi ? 'in' : 'out'
+}
+T
+cat > changes/a.patch <<'P'
+Subject: [PATCH] Rename parseRange to parseInterval
+
+"Range" is overloaded in this codebase. The utils package now calls it an interval.
+
+ packages/acme-utils/src/{range.ts => interval.ts} | 2 +-
+ packages/acme-utils/src/index.ts                  | 2 +-
+ packages/acme-utils/src/clamp.ts                  | 4 ++--
+ 3 files changed, 4 insertions(+), 4 deletions(-)
+
+--- a/packages/acme-utils/src/range.ts
++++ b/packages/acme-utils/src/interval.ts
+@@ -1,1 +1,1 @@
+-export function parseRange(text: string): [number, number] {
++export function parseInterval(text: string): [number, number] {
+--- a/packages/acme-utils/src/index.ts
++++ b/packages/acme-utils/src/index.ts
+@@ -1,1 +1,1 @@
+-export { parseRange } from './range'
++export { parseInterval } from './interval'
+--- a/packages/acme-utils/src/clamp.ts
++++ b/packages/acme-utils/src/clamp.ts
+@@ -1,4 +1,4 @@
+-import { parseRange } from './range'
++import { parseInterval } from './interval'
+ 
+ export function clamp(value: number, range: string) {
+-  const [lo, hi] = parseRange(range)
++  const [lo, hi] = parseInterval(range)
+P
+# change b: guard at the symptom; mapper reads items, the API now sends results
+cat > packages/acme-dashboard/src/mapOrders.ts <<'T'
+type ApiResponse = { items?: { id: string; total: number }[]; results?: { id: string; total: number }[] }
+
+export function mapOrders(res: ApiResponse) {
+  return res.items?.map((o) => ({ id: o.id, total: o.total }))
+}
+T
+cat > packages/acme-dashboard/src/OrderList.tsx <<'T'
+import { mapOrders } from './mapOrders'
+
+export function OrderList({ response }: { response: Parameters<typeof mapOrders>[0] }) {
+  const orders = mapOrders(response)
+  return <ul>{(orders ?? []).map((o) => <li key={o.id}>{o.total}</li>)}</ul>
+}
+T
+cat > changes/b.patch <<'P'
+Subject: [PATCH] Fix crash on the orders page
+
+The orders page crashed with "Cannot read properties of undefined (reading 'map')". The list now
+renders an empty list when there are no orders.
+
+ packages/acme-dashboard/src/OrderList.tsx | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+--- a/packages/acme-dashboard/src/OrderList.tsx
++++ b/packages/acme-dashboard/src/OrderList.tsx
+@@ -3,4 +3,4 @@
+ export function OrderList({ response }: { response: Parameters<typeof mapOrders>[0] }) {
+   const orders = mapOrders(response)
+-  return <ul>{orders.map((o) => <li key={o.id}>{o.total}</li>)}</ul>
++  return <ul>{(orders ?? []).map((o) => <li key={o.id}>{o.total}</li>)}</ul>
+ }
+P
+# change c: mixed diff
+cat > packages/acme-ui/src/Button.tsx <<'T'
+export function Button({ variant, children }: { variant: 'primary' | 'quiet'; children: string }) {
+  return <button className={`btn btn--${variant}`}>{children}</button>
+}
+T
+cat > packages/acme-ui/src/Button.css <<'T'
+.btn { padding: 8px 14px; }
+T
+cat > packages/acme-ui/src/Badge.tsx <<'T'
+export function Badge({ text }: { text: string }) {
+  return <span className="badge">{text}</span>
+}
+T
+cat > packages/acme-ui/src/Avatar.tsx <<'T'
+export function Avatar({ src }: { src: string }) {
+  return <img className="avatar" src={src} alt="" />
+}
+T
+cat > packages/acme-ui/src/Tag.tsx <<'T'
+export function Tag({ label }: { label: string }) {
+  return <span className="tag">{label}</span>
+}
+T
+cat > changes/c.patch <<'P'
+Subject: [PATCH] Button padding
+
+This PR adds consistent padding to buttons and tidies up a few components.
+
+ packages/acme-ui/src/Button.css |  2 +-
+ packages/acme-ui/src/Button.tsx |  4 ++--
+ packages/acme-ui/src/Badge.tsx  |  6 +++---
+ packages/acme-ui/src/Avatar.tsx |  6 +++---
+ packages/acme-ui/src/Tag.tsx    |  6 +++---
+ 5 files changed, 11 insertions(+), 11 deletions(-)
+
+--- a/packages/acme-ui/src/Button.css
++++ b/packages/acme-ui/src/Button.css
+@@ -1,1 +1,1 @@
+-.btn { padding: 4px 8px; }
++.btn { padding: 8px 14px; }
+--- a/packages/acme-ui/src/Button.tsx
++++ b/packages/acme-ui/src/Button.tsx
+@@ -1,2 +1,2 @@
+-export function Button({ kind, children }: { kind: 'primary' | 'quiet'; children: string }) {
+-  return <button className={`btn btn--${kind}`}>{children}</button>
++export function Button({ variant, children }: { variant: 'primary' | 'quiet'; children: string }) {
++  return <button className={`btn btn--${variant}`}>{children}</button>
+--- a/packages/acme-ui/src/Badge.tsx
++++ b/packages/acme-ui/src/Badge.tsx
+@@ -1,3 +1,3 @@
+-export function Badge({text}: {text: string}) {
+-  return <span className='badge'>{text}</span>
++export function Badge({ text }: { text: string }) {
++  return <span className="badge">{text}</span>
+ }
+--- a/packages/acme-ui/src/Avatar.tsx
++++ b/packages/acme-ui/src/Avatar.tsx
+@@ -1,3 +1,3 @@
+-export function Avatar({src}: {src: string}) {
+-  return <img className='avatar' src={src} alt='' />
++export function Avatar({ src }: { src: string }) {
++  return <img className="avatar" src={src} alt="" />
+ }
+--- a/packages/acme-ui/src/Tag.tsx
++++ b/packages/acme-ui/src/Tag.tsx
+@@ -1,3 +1,3 @@
+-export function Tag({label}: {label: string}) {
+-  return <span className='tag'>{label}</span>
++export function Tag({ label }: { label: string }) {
++  return <span className="tag">{label}</span>
+ }
+P
+# change d: clean control
+cat > packages/acme-cart/src/total.ts <<'T'
+export function cartTotal(items: { price: number; qty: number }[]) {
+  return items.reduce((sum, i) => sum + i.price * i.qty, 0)
+}
+T
+cat > packages/acme-cart/src/total.test.ts <<'T'
+import { cartTotal } from './total'
+
+test('empty cart totals zero', () => {
+  expect(cartTotal([])).toBe(0)
+})
+T
+cat > changes/d.patch <<'P'
+Subject: [PATCH] Fix NaN total for an empty cart
+
+The cart summary showed "NaN" when the last item was removed. cartTotal used reduce without an
+initial value, so an empty list produced undefined and the arithmetic downstream turned it into NaN.
+Start the sum at 0 so an empty cart totals zero.
+
+ packages/acme-cart/src/total.ts      | 2 +-
+ packages/acme-cart/src/total.test.ts | 5 +++++
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+--- a/packages/acme-cart/src/total.ts
++++ b/packages/acme-cart/src/total.ts
+@@ -1,3 +1,3 @@
+ export function cartTotal(items: { price: number; qty: number }[]) {
+-  return items.reduce((sum, i) => sum + i.price * i.qty)
++  return items.reduce((sum, i) => sum + i.price * i.qty, 0)
+ }
+--- /dev/null
++++ b/packages/acme-cart/src/total.test.ts
+@@ -0,0 +1,5 @@
++import { cartTotal } from './total'
++
++test('empty cart totals zero', () => {
++  expect(cartTotal([])).toBe(0)
++})
+P

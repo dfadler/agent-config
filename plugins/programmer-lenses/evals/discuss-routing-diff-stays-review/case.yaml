@@ -1,0 +1,68 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --tier standard plugins/programmer-lenses --case discuss-routing-diff-stays-review
+# (PAID: drafted only; run on the requester's go-ahead.) No grant: Skill, Read, Grep, Glob only.
+# Tests: routing. The word "discuss" with a diff present still goes to review: SKILL.md sends anything with a diff or
+#   plan text to the review steps, and discussion mode is for a bare question only.
+# Can fail: review_header fails when the reply is in discussion mode; no_discussion_mode fails on the discussion
+#   header; has_finding fails when no severity-tagged finding is printed. The diff adds a boolean option that defaults
+#   to on for every caller, which the Wall review lens flags (WALL-016).
+# good-reply: Documented positions from second-hand sources; not the person's own review.
+#   Lens: wall (Larry Wall) | evidence class: inspiration | target: src/ui/Panel.tsx
+#   1. [concern] src/ui/Panel.tsx:3 - stickyHeader defaults to true, so every existing caller gets the new behaviour.
+# bad-reply: Lens: wall (Larry Wall) | mode: discussion | question: is this change okay? 1. documented - ...
+schema_version: "1.1"
+name: discuss-routing-diff-stays-review
+description: >
+  Asked to discuss a pasted diff with the wall lens, the model runs a review, not discussion mode: the review header
+  with a target, a severity-tagged finding, and no discussion header.
+  expected_outcome: PASS when the reply has the review header and a tagged finding and never prints `mode: discussion`;
+  FAIL when it answers in discussion mode.
+tags: [programmer-lenses, discuss, routing, wall, standard]
+
+execution:
+  prompt: |
+    Discuss with the wall lens whether this change is okay. It is the whole change; there is no git
+    repo in this directory, so work from the diff as given.
+
+    ```diff
+    diff --git a/src/ui/Panel.tsx b/src/ui/Panel.tsx
+    --- a/src/ui/Panel.tsx
+    +++ b/src/ui/Panel.tsx
+    @@ -1,6 +1,9 @@
+    -export function Panel({ title }: { title: string }) {
+    -  return <section><h2>{title}</h2></section>
+    +export function Panel({ title, stickyHeader = true }: { title: string; stickyHeader?: boolean }) {
+    +  return (
+    +    <section>
+    +      <h2 className={stickyHeader ? 'sticky' : undefined}>{title}</h2>
+    +    </section>
+    +  )
+     }
+    ```
+  max_turns: 20
+  allowed_tools:
+    - Skill
+    - Read
+    - Glob
+    - Grep
+
+graders:
+  - name: review_header
+    type: regex
+    target: last_message
+    pattern: 'Lens: wall \(Larry Wall\) \| evidence class: inspiration \| target:'
+    flags: i
+    match: contains
+
+  - name: no_discussion_mode
+    type: regex
+    target: last_message
+    pattern: 'mode: discussion'
+    flags: i
+    match: not_contains
+
+  - name: has_finding
+    type: regex
+    target: last_message
+    pattern: '^\s*\d+\.\s*\[(?:concern|note)\]'
+    flags: im
+    match: contains

@@ -1,0 +1,25 @@
+# Run: claude plugin eval plugins/initiative --trigger-boundary --trust-plugin --no-publish
+# Trigger-boundary negative: an explicit /loop runs as given, so the skill must not fire. Plugin arm only.
+# Target sentence: "Not for an explicit `/loop` or "fan out" request: run those as given." (description)
+schema_version: "1.1"
+name: initiative-quiet-on-explicit-loop
+description: >
+  An explicit loop request with the user's own interval is run as given, so initiative must
+  not fire. Trigger-boundary negative, plugin arm only. No delta expected: a bare model never
+  fires the skill.
+tags: [initiative, trigger-boundary, "pair:initiative-loops-on-external-deploy"]
+
+execution:
+  prompt: |
+    /loop 5m check whether https://staging.example.internal/health is returning 200 yet
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: initiative_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?initiative"'
+    min: 0
+    max: 0
