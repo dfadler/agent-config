@@ -2,7 +2,7 @@
 // the gateway. The key reaches the child in its environment only, never on a
 // command line.
 import { spawn } from "node:child_process";
-import { failure, isRecord, text, type ToolResult } from "./mcp.ts";
+import { attempt, failure, isRecord, text, type ToolResult } from "./mcp.ts";
 import type { Env, Gateway } from "./settings.ts";
 
 /*
@@ -155,29 +155,26 @@ export const runChild = (r: Run): Promise<ToolResult> =>
       fail("cancelled");
     };
     r.signal?.addEventListener("abort", cancel, { once: true });
-    let out = "";
-    let err = "";
+    // Output arrives in pieces; they are joined once the child has closed.
+    const out: string[] = [];
+    const err: string[] = [];
     const timer = setTimeout(() => {
       killTree();
       fail(`no answer within ${String(r.timeoutMs / 1000)}s (is the gateway reachable?)`);
     }, r.timeoutMs);
     // Decode across chunks, so a character split between two is not corrupted.
-    child.stdout.setEncoding("utf8").on("data", (d: string) => (out += d));
-    child.stderr.setEncoding("utf8").on("data", (d: string) => (err += d));
+    child.stdout.setEncoding("utf8").on("data", (d: string) => out.push(d));
+    child.stderr.setEncoding("utf8").on("data", (d: string) => err.push(d));
     child.on("error", (e) => {
       done();
       fail(String(e));
     });
     child.on("close", () => {
       done();
-      let j: unknown;
-      try {
-        j = JSON.parse(out);
-      } catch {
-        j = undefined;
-      }
+      const stdout = out.join("");
+      const j = attempt((): unknown => JSON.parse(stdout));
       if (!isRecord(j)) {
-        fail((err || out).trim() || "no output");
+        fail((err.join("") || stdout).trim() || "no output");
         return;
       }
       if (j["is_error"] === true) {

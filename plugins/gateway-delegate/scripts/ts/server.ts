@@ -6,9 +6,17 @@ import { homedir } from "node:os";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { DEFAULT_TIMEOUT_MS, runChild } from "./child.ts";
 import { cwdProblem, fileId } from "./folders.ts";
-import { failure, serve, type Json, type Server, type Tool, type ToolResult } from "./mcp.ts";
+import {
+  attempt,
+  failure,
+  serve,
+  type Json,
+  type Server,
+  type Tool,
+  type ToolResult,
+} from "./mcp.ts";
 import { createModelList, pickModel, type ListModels } from "./models.ts";
-import { loadGateway, type Env } from "./settings.ts";
+import { loadGateway, type Env, type Problem } from "./settings.ts";
 
 export const TOOL: Tool = {
   name: "delegate",
@@ -68,6 +76,27 @@ const optional = (args: Json, name: string, shape?: RegExp): string | undefined 
   return v;
 };
 
+/** The optional arguments, or which one is wrong. */
+const namedArgs = (
+  args: Json,
+):
+  | {
+      readonly cwd: string | undefined;
+      readonly model: string | undefined;
+      readonly sessionId: string | undefined;
+    }
+  | Problem => {
+  try {
+    return {
+      cwd: optional(args, "cwd"),
+      model: optional(args, "model", MODEL_NAME),
+      sessionId: optional(args, "session_id", SESSION_ID),
+    };
+  } catch (e) {
+    return { problem: e instanceof Error ? e.message : String(e) };
+  }
+};
+
 export interface Deps {
   readonly env: Env;
   readonly home: string;
@@ -83,17 +112,26 @@ export const createDelegate = (deps: Deps): Delegate => {
   const listModels = deps.listModels ?? createModelList();
   const fail = (problem: string): ToolResult => failure(`delegate failed: ${problem}`);
 
+  /** The working folder as it will be launched and which folder that is, or why it is refused. */
+  const checkedFolder = (
+    asked: string,
+    secrets: readonly string[],
+  ): { readonly path: string; readonly id: string | undefined } | Problem => {
+    if (!isAbsolute(asked)) return { problem: `cwd must be an absolute path: ${asked}` };
+    // Check and launch the same resolved path, so a link changed meanwhile does nothing.
+    const path = attempt(() => realpathSync(asked));
+    if (path === undefined) return { problem: `cwd not found: ${asked}` };
+    // The plugin's folder holds no secret, so a checkout containing it is fine.
+    const bad = cwdProblem(path, home, secrets, [pluginRoot, ...SYSTEM_DIRS]);
+    return bad !== undefined ? { problem: bad } : { path, id: fileId(path) };
+  };
+
   return async (args, signal) => {
     const prompt = args["prompt"];
     if (typeof prompt !== "string") return fail("prompt must be a string");
-    let cwd, model, sessionId;
-    try {
-      cwd = optional(args, "cwd");
-      model = optional(args, "model", MODEL_NAME);
-      sessionId = optional(args, "session_id", SESSION_ID);
-    } catch (e) {
-      return fail(e instanceof Error ? e.message : String(e));
-    }
+    const named = namedArgs(args);
+    if ("problem" in named) return fail(named.problem);
+    const { model, sessionId } = named;
 
     const state = stateDir(env, home);
     if (!isAbsolute(state)) return fail("DELEGATE_STATE_DIR must be an absolute path");
@@ -123,21 +161,11 @@ export const createDelegate = (deps: Deps): Delegate => {
       ...SYSTEM_DIRS,
     ];
 
-    let checked: string | undefined;
     // The folder check comes first: it needs no gateway.
-    if (cwd !== undefined) {
-      if (!isAbsolute(cwd)) return fail(`cwd must be an absolute path: ${cwd}`);
-      // Check and launch the same resolved path, so a link changed meanwhile does nothing.
-      try {
-        cwd = realpathSync(cwd);
-      } catch {
-        return fail(`cwd not found: ${cwd}`);
-      }
-      // The plugin's folder holds no secret, so a checkout containing it is fine.
-      const bad = cwdProblem(cwd, home, secrets, [pluginRoot, ...SYSTEM_DIRS]);
-      if (bad !== undefined) return fail(bad);
-      checked = fileId(cwd);
-    }
+    const folder = named.cwd === undefined ? undefined : checkedFolder(named.cwd, secrets);
+    if (folder !== undefined && "problem" in folder) return fail(folder.problem);
+    const cwd = folder?.path;
+    const checked = folder?.id;
 
     const gateway = loadGateway(env, home);
     if ("problem" in gateway) return fail(gateway.problem);

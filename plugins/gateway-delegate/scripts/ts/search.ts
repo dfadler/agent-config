@@ -21,7 +21,7 @@ import {
 } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 import { fileId, statId } from "./folders.ts";
-import { failure, serve, text, type Json, type Server, type Tool } from "./mcp.ts";
+import { attempt, failure, serve, text, type Json, type Server, type Tool } from "./mcp.ts";
 
 // Folders that hold copies, dependencies or caches, never the project's own files.
 const SKIP_DIRS = new Set([".git", "node_modules", ".venv", "__pycache__"]);
@@ -113,12 +113,13 @@ export const createSearch = (options: SearchOptions): Search => {
     }
     const files: string[] = [];
     const queue = [start];
-    for (let dir = queue.shift(); dir !== undefined; dir = queue.shift()) {
+    // The queue and the two lists are filled in place: the walk stops early at a cap or the deadline.
+    for (;;) {
+      const dir = queue.shift();
+      if (dir === undefined) break;
       if (expired(started)) return { files, capped: false, unread, late: true };
-      let entries;
-      try {
-        entries = readdirSync(dir, { withFileTypes: true });
-      } catch {
+      const entries = attempt(() => readdirSync(dir, { withFileTypes: true }));
+      if (entries === undefined) {
         unread.push(dir);
         continue;
       }
@@ -196,12 +197,7 @@ export const createSearch = (options: SearchOptions): Search => {
         );
         break;
       }
-      let body;
-      try {
-        body = contents(file, excluded);
-      } catch {
-        body = undefined;
-      }
+      const body = attempt(() => contents(file, excluded));
       // Too big, unreadable or binary.
       if (body === undefined || body.includes("\0")) {
         skipped.push(file);

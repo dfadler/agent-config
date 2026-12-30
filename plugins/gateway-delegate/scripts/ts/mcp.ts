@@ -7,6 +7,15 @@ export type Json = Readonly<Record<string, unknown>>;
 export const isRecord = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
+/** What `f` returns, or undefined when it throws. */
+export const attempt = <T>(f: () => T): T | undefined => {
+  try {
+    return f();
+  } catch {
+    return undefined;
+  }
+};
+
 export interface Tool {
   readonly name: string;
   readonly description: string;
@@ -47,12 +56,7 @@ export const handle = async (
   server: Server,
   running: Running = new Map(),
 ): Promise<string | undefined> => {
-  let req: unknown;
-  try {
-    req = JSON.parse(line);
-  } catch {
-    return undefined;
-  }
+  const req = attempt((): unknown => JSON.parse(line));
   if (!isRecord(req)) return undefined;
   const { id, method } = req;
   const params = isRecord(req["params"]) ? req["params"] : {};
@@ -108,15 +112,12 @@ const answer = async (
     const args = isRecord(params["arguments"]) ? params["arguments"] : {};
     const controller = new AbortController();
     running.set(id, controller);
-    let result;
-    try {
-      result = await server.call(name, args, controller.signal);
-    } catch (e) {
+    // Started inside the chain, so a tool that throws at once is caught like one that rejects.
+    const result = await Promise.resolve()
+      .then(() => server.call(name, args, controller.signal))
       // A thrown error must not take the server down.
-      result = failure(`${name} failed: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      running.delete(id);
-    }
+      .catch((e: unknown) => failure(`${name} failed: ${e instanceof Error ? e.message : String(e)}`))
+      .finally(() => running.delete(id));
     // A request the client cancelled gets no reply.
     if (controller.signal.aborted && controller.signal.reason !== SHUTDOWN) return undefined;
     return typeof result === "string" ? invalid(result) : reply({ result });

@@ -35,9 +35,13 @@ export const createModelList = (now: () => number = Date.now): ListModels => {
 /** Every page of the list, or undefined when any part of it cannot be had. */
 const fetchIds = async (gw: Gateway): Promise<readonly string[] | undefined> => {
   const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
-  const ids: string[] = [];
-  let query = "";
-  for (let page = 0; page < MAX_PAGES; page++) {
+  /** The ids from the page at `query` onwards, after `sofar`; at most `left` more pages. */
+  const from = async (
+    query: string,
+    sofar: readonly string[],
+    left: number,
+  ): Promise<readonly string[] | undefined> => {
+    if (left === 0) return undefined;
     const res = await fetch(`${gw.url}/v1/models${query}`, {
       headers: { authorization: `Bearer ${gw.key}` },
       signal,
@@ -45,17 +49,18 @@ const fetchIds = async (gw: Gateway): Promise<readonly string[] | undefined> => 
     if (!res.ok) return undefined;
     const body: unknown = await res.json();
     if (!isRecord(body) || !Array.isArray(body["data"])) return undefined;
-    ids.push(
+    const ids = [
+      ...sofar,
       ...body["data"].flatMap((m: unknown) =>
         isRecord(m) && typeof m["id"] === "string" && m["id"] !== "" ? [m["id"]] : [],
       ),
-    );
+    ];
     if (body["has_more"] !== true) return ids;
     const last = body["last_id"];
     if (typeof last !== "string" || last === "") return undefined;
-    query = `?after_id=${encodeURIComponent(last)}`;
-  }
-  return undefined;
+    return from(`?after_id=${encodeURIComponent(last)}`, ids, left - 1);
+  };
+  return from("", [], MAX_PAGES);
 };
 
 /** `claude-sonnet-5-6` and `claude-3-7-sonnet-20250219` -> `sonnet`. */
@@ -84,11 +89,12 @@ const released = (id: string): number =>
 const newestFirst = (a: string, b: string): number => {
   const x = version(a);
   const y = version(b);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const diff = (y[i] ?? 0) - (x[i] ?? 0);
-    if (diff !== 0) return diff;
-  }
-  return released(b) - released(a);
+  // The first position where the two versions differ decides.
+  const diff = Array.from(
+    { length: Math.max(x.length, y.length) },
+    (_, i) => (y[i] ?? 0) - (x[i] ?? 0),
+  ).find((d) => d !== 0);
+  return diff ?? released(b) - released(a);
 };
 
 /**

@@ -32,10 +32,10 @@ export const fileId = (p: string): string | undefined => {
 const within = (a: string, b: string): boolean => {
   const want = fileId(b);
   if (want === undefined) return false;
-  for (let at = a; ; at = dirname(at)) {
-    if (fileId(at) === want) return true;
-    if (at === dirname(at)) return false;
-  }
+  // `at` or one of its parents, up to the root (its own parent).
+  const reaches = (at: string): boolean =>
+    fileId(at) === want || (at !== dirname(at) && reaches(dirname(at)));
+  return reaches(a);
 };
 
 /*
