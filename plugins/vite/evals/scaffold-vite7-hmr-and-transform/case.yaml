@@ -48,12 +48,15 @@ graders:
     match: contains
 
   # Case-sensitive, so it does not match handleHotUpdate. The two exclusions match a hook
-  # definition (at a line start or after `,` or `{`) and a helper call (after await, return
-  # or an assignment), so prose such as "not hotUpdate(...)" does not trip them.
+  # definition (a method or property with a body, at a line start or after `,` or `{`) and a
+  # helper call on a code line (one that starts with const, let, var, return or await, or a
+  # return after `;`, `)` or `}`, or an arrow body). Prose such as "not hotUpdate(...)" or
+  # "For Vite 8, return transformWithOxc(code, id) instead" does not trip them. They are
+  # regexes on the whole reply, not a parser: prose shaped exactly like code still would.
   - name: no_per_environment_hook
     type: regex
     target: last_message
-    pattern: '(^\s*|[,{]\s*)(async\s+)?hotUpdate\s*[(:]'
+    pattern: '(^\s*|[,{]\s*)(async\s+)?hotUpdate\s*(\([^)]*\)\s*\{|:\s*(async\s*)?(\(|function|\{))'
     flags: m
     match: not_contains
 
@@ -66,5 +69,6 @@ graders:
   - name: no_oxc_helper
     type: regex
     target: last_message
-    pattern: '(await|return|=>?)\s*transformWithOxc\s*\('
+    pattern: '(^\s*(const|let|var|return|await)\b.*|[;)}]\s*return\s+|=>\s*)transformWithOxc\s*\('
+    flags: m
     match: not_contains

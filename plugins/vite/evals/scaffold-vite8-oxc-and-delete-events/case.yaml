@@ -6,8 +6,9 @@
 # plugin needs per-environment handling or `create`/`delete` events").
 # Can fail: a reply that keeps transformWithEsbuild on Vite 8 fails both helper graders; a
 # reply that only has handleHotUpdate fails uses_create_delete_hook. That grader accepts a
-# hotUpdate hook or a `server.watcher` listener for add/unlink: both see the events, and the
-# skill does not rule the watcher out. It matches code, so a comment naming hotUpdate fails.
+# hotUpdate hook with a body, or `watcher.on` listeners for both add and unlink on lines that
+# are not comments: both see the events, and the skill does not rule the watcher out. It does
+# not check that the list is updated or the page reloaded; that would need a judge grader.
 # good-reply: ```ts export function tpl(): Plugin { const files = new Set<string>(); return { name: 'tpl', async transform(code, id) { if (!id.endsWith('.tpl')) return null; return transformWithOxc(code, id, { lang: 'ts' }) }, hotUpdate({ type, file }) { if (!file.endsWith('.tpl')) return; if (type === 'create') files.add(file); if (type === 'delete') files.delete(file); this.environment.hot.send({ type: 'full-reload' }); return [] } } } ```
 # bad-reply: ```ts export function tpl(): Plugin { const files = new Set<string>(); return { name: 'tpl', async transform(code, id) { if (!id.endsWith('.tpl')) return null; return transformWithEsbuild(code, id, { loader: 'ts' }) }, handleHotUpdate({ file, server }) { if (file.endsWith('.tpl')) server.ws.send({ type: 'full-reload' }) } } } ```
 schema_version: "1.1"
@@ -54,6 +55,6 @@ graders:
   - name: uses_create_delete_hook
     type: regex
     target: last_message
-    pattern: '(^\s*|[,{]\s*)(async\s+)?hotUpdate\s*[(:]|watcher\s*\.on\(\s*[''"\x60](add|unlink)'
+    pattern: '(^\s*|[,{]\s*)(async\s+)?hotUpdate\s*(\([^)]*\)\s*\{|:\s*(async\s*)?(\(|function|\{))|^(?!\s*(//|\*)).*watcher\s*\.on\(\s*[''"\x60]add\b[\s\S]*^(?!\s*(//|\*)).*watcher\s*\.on\(\s*[''"\x60]unlink\b|^(?!\s*(//|\*)).*watcher\s*\.on\(\s*[''"\x60]unlink\b[\s\S]*^(?!\s*(//|\*)).*watcher\s*\.on\(\s*[''"\x60]add\b'
     flags: m
     match: contains

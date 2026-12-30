@@ -32,7 +32,9 @@ line number. Skip items that don't apply to the plugin under review.
 - [ ] `transformWithEsbuild` imported or called in a project using rolldown-vite or
   Vite 8+ — flag for migration to `transformWithOxc`: Vite 8
   [deprecates `transformWithEsbuild`](https://vite.dev/guide/migration). On standard
-  Vite 7 (not rolldown-vite) report no finding; `transformWithOxc` requires Rolldown-powered Vite (rolldown-vite
+  Vite 7 (not rolldown-vite) report no finding, unless the plugin's `vite` peer range also
+  admits Vite 8 and `esbuild` is not declared: Vite 8 makes `esbuild` an optional dependency,
+  so the plugin must bring it; `transformWithOxc` requires Rolldown-powered Vite (rolldown-vite
   package or Vite 8+).
 
 ## 2. Required fields
