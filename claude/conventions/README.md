@@ -43,7 +43,7 @@ Full reasoning for each verdict, plus the duplication check and follow-up list:
 | `fetch-execute-installs.md` | Include (default) |
 | `focus-stealing.md` | Include (default) |
 | `scratch-files.md` | Include (default; must fire before the first temp write) |
-| `vite-plugin.md` | Include (default) |
+| `vite-plugin.md` | Include (default; short policy, detail in the `vite` skills) |
 | `git-worktree-usage.md` | Opt-in include |
 | `tooling-over-manual-scanning.md` | Opt-in include |
 | `why-question-shape.md` | Opt-in include |

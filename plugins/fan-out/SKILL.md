@@ -73,6 +73,9 @@ Each child is one agent against `budget`, whichever path runs it.
   copies the whole conversation and
   [cannot start further forks](https://code.claude.com/docs/en/sub-agents#fork-the-current-conversation). Run only the refused subtask this way and
   keep the other children as sub-sessions.
+  When `start_session` refuses a shared checkout (for example "use_worktree: false isn't
+  available from this session"), run read-only children as `Agent` calls directly instead
+  of retrying sessions.
 
 Name the path in the up-front statement under Stop conditions. The skill has not checked
 whether a sub-session can start sub-sessions or any depth cap on that: tell each child
