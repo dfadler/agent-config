@@ -217,7 +217,8 @@ name, non-reserved email).
 removed again inside one pull request is still reported. Merge commits are not expanded.
 Allow a false positive with a "<rule> <path>" line in ${ALLOW_FILE} ("*" for every rule).
 Prints file:line: rule. Never prints a matched value.
-Exit codes: 0 clean, 1 something found, 2 bad arguments, no file to scan, or a file or
+A path that itself matches a rule is reported as "(name)" and never printed.
+Exit codes: 0 clean, 1 something found, 2 bad arguments, no file to scan, an empty range, or a file or
 git that could not be read (the scan is then incomplete).
 `;
 
@@ -270,6 +271,19 @@ const real: Deps = {
   log: (range) => gitText(["log", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=%x00%H", range, "--"]),
 };
 
+/**
+ * How a path is printed. A path is content too: one that matches a rule, or that could be
+ * read as a log command or hide text (control or direction characters, a leading "::"), is
+ * never printed. `label` says which file is meant instead.
+ */
+const UNSAFE_NAME = /^::|[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
+export const printable = (path: string, label: string): string =>
+  findSecrets(path).length > 0 || UNSAFE_NAME.test(path) ? `(${label}, name withheld)` : path;
+
+// A..B or A...B with a revision on both sides. An empty side is what a CI variable that did
+// not expand leaves behind, and git reads ".." as an empty range, not as an error.
+const RANGE = /^[^\s.-][^\s]*?\.{2,3}[^\s.][^\s]*$/u;
+
 export function main(argv: readonly string[], out: (s: string) => void, deps: Deps = real): number {
   try {
     return scan(argv, out, deps);
@@ -286,7 +300,7 @@ function scan(argv: readonly string[], out: (s: string) => void, deps: Deps): nu
     return 0;
   }
   const range = argv[0] === "--commits" ? argv[1] : undefined;
-  if (argv.length > 0 && (range === undefined || range.startsWith("-") || argv.length > 2)) {
+  if (argv.length > 0 && (range === undefined || !RANGE.test(range) || argv.length > 2)) {
     out(USAGE);
     return 2;
   }
@@ -298,13 +312,13 @@ function scan(argv: readonly string[], out: (s: string) => void, deps: Deps): nu
   let unreadable = 0;
   // The file's bytes, or undefined when it is not on disk. Any other failure is reported and
   // fails the run: a file that could not be read was not scanned.
-  const read = (file: string): Buffer | undefined => {
+  const read = (file: string, shown = file): Buffer | undefined => {
     try {
       return deps.read(file);
     } catch (e) {
       if (errorCode(e) === "ENOENT") return undefined;
       unreadable++;
-      out(`${file}: cannot be read (${errorCode(e)})`);
+      out(`${shown}: cannot be read (${errorCode(e)})`);
       return undefined;
     }
   };
@@ -318,15 +332,35 @@ function scan(argv: readonly string[], out: (s: string) => void, deps: Deps): nu
       out(`${where}:${String(firstLine + h.line - 1)}: ${h.rule}`);
     }
   };
-  for (const f of files) {
+  // A finding in a path itself is reported at "<shown> (name)", with no line number.
+  const reportName = (shown: string, file: string): void => {
+    for (const h of findSecrets(file)) {
+      if (allowed(allow, h.rule, file)) continue;
+      hits++;
+      out(`${shown} (name): ${h.rule}`);
+    }
+  };
+  for (const [i, f] of files.entries()) {
+    const shown = printable(f, `tracked file ${String(i + 1)}`);
+    reportName(shown, f);
     // Undefined: tracked but deleted from the working tree, so nothing there to leak.
-    const bytes = read(f);
+    const bytes = read(f, shown);
     if (bytes === undefined || bytes.subarray(0, BINARY_WINDOW).includes(0)) continue;
-    report(f, f, findSecrets(bytes.toString("utf8")));
+    report(shown, f, findSecrets(bytes.toString("utf8")));
   }
-  if (range !== undefined)
-    for (const a of addedBlocks(addedLines(deps.log(range))))
-      report(`${a.commit} ${a.file}`, a.file, findSecrets(a.text), a.line);
+  if (range !== undefined) {
+    const log = deps.log(range);
+    // Each commit prints a NUL-led header even when it changes nothing. None at all means the
+    // range is empty or reversed: nothing was scanned, which must not read as clean.
+    if (!/^\0/mu.test(log)) throw new ScanError("the commit range holds no commits, so nothing was scanned");
+    const named = new Set<string>();
+    for (const a of addedBlocks(addedLines(log))) {
+      const shown = `${a.commit} ${printable(a.file, "a file in this commit")}`;
+      if (!named.has(`${a.commit} ${a.file}`)) reportName(shown, a.file);
+      named.add(`${a.commit} ${a.file}`);
+      report(shown, a.file, findSecrets(a.text), a.line);
+    }
+  }
   const scope = `${String(files.length)} files${range === undefined ? "" : ` and commits ${range}`}`;
   if (unreadable > 0) {
     out(`${String(unreadable)} file${unreadable === 1 ? "" : "s"} could not be read, so the scan is incomplete.`);

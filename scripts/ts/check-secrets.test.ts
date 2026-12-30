@@ -306,3 +306,51 @@ it("rejects bad arguments and an empty file set, and prints help", () => {
   expect(help.code).toBe(0);
   expect(help.text).toContain("Usage: check-secrets.ts");
 });
+
+// A path is content: one that matches a rule is a finding, and is never printed.
+const tokenName = `ghp_${"a1B2".repeat(9)}.txt`;
+
+it("reports a path that matches a rule without printing it, in every message", () => {
+  const found = run({ "a.md": "ok\n", [tokenName]: "carol@acme-corp.com\n" });
+  expect(found.code).toBe(1);
+  expect(found.text).toContain("(tracked file 2, name withheld) (name): github-token");
+  expect(found.text).toContain("(tracked file 2, name withheld):1: email");
+  expect(found.text).not.toContain("ghp_");
+
+  const unreadable = run({ [tokenName]: errno("EACCES") });
+  expect(unreadable.code).toBe(2);
+  expect(unreadable.text).toContain("(tracked file 1, name withheld): cannot be read (EACCES)");
+  expect(unreadable.text).not.toContain("ghp_");
+
+  const log = `\0abcdef1234\ndiff --git a/x b/x\n+++ b/${tokenName}\n@@ -0,0 +1,2 @@\n+carol@acme-corp.com\n+fine\n`;
+  const ranged = run({ "a.md": "ok\n" }, ["--commits", "a..b"], log);
+  expect(ranged.code).toBe(1);
+  expect(ranged.text).toContain("abcdef1 (a file in this commit, name withheld) (name): github-token");
+  expect(ranged.text).toContain("abcdef1 (a file in this commit, name withheld):1: email");
+  expect(ranged.text.match(/\(name\): github-token/gu)).toHaveLength(1);
+  expect(ranged.text).not.toContain("ghp_");
+});
+
+it("allows a path finding like any other, and still never prints the path", () => {
+  const r = run({ [tokenName]: "ok\n", ".secret-scan-allow": `github-token ${tokenName}\n` });
+  expect(r).toEqual({ code: 0, text: "✓ no secrets or system strings in 1 files" });
+});
+
+it.each(["::stop-commands::x.md", "a\u202egnp.md", "a\nb.md"])("withholds a path that could act on the log: %j", (name) => {
+  const r = run({ [name]: "carol@acme-corp.com\n" });
+  expect(r.code).toBe(1);
+  expect(r.text).toContain("(tracked file 1, name withheld):1: email");
+  expect(r.text).not.toContain(name);
+});
+
+it.each(["..", "...", "a..", "..b", "a", "a b..c", "-x..y"])("rejects the range %j as bad arguments", (range) => {
+  const r = run({ "a.md": "x" }, ["--commits", range], "\0abcdef1234\n");
+  expect(r.code).toBe(2);
+  expect(r.text).toContain("Usage: check-secrets.ts");
+});
+
+it("fails when the range holds no commits, and passes one that changes nothing", () => {
+  const empty = run({ "a.md": "x" }, ["--commits", "b..a"], "");
+  expect(empty).toEqual({ code: 2, text: "check-secrets: the commit range holds no commits, so nothing was scanned" });
+  expect(run({ "a.md": "x" }, ["--commits", "a...b"], "\0abcdef1234\n").code).toBe(0);
+});
