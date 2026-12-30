@@ -630,6 +630,21 @@ has_line() {
   lacks "save-plugins"
 }
 
+# A list written slowly: a reader that stops at its first match then breaks the
+# pipe, which pipefail turns into "not selected". The shim makes that certain.
+@test "plan: a saved opt-in plugin is not missed when the list is still being written" {
+  mkdir -p "$FAKE_REPO/plugins/gemini/.claude-plugin" "$SANDBOX/slow-bin" "$CLAUDE"
+  echo '{}' >"$FAKE_REPO/plugins/gemini/.claude-plugin/plugin.json"
+  printf 'gemini\nread-guard\n' >"$CLAUDE/agent-config.plugins"
+  printf '#!/bin/sh\n%s "$@" | while IFS= read -r l; do echo "$l"; sleep 0.2; done\n' \
+    "$(command -v sort)" >"$SANDBOX/slow-bin/sort"
+  chmod +x "$SANDBOX/slow-bin/sort"
+  PATH="$SANDBOX/slow-bin:$PATH" plan
+  [ "$status" -eq 0 ]
+  has "link${T}$FAKE_REPO/plugins/gemini"
+  has "link${T}$FAKE_REPO/plugins/read-guard"
+}
+
 @test "plan: --skip=<opt-in plugin> after install unlinks it, deregisters its hook and clears the saved file" {
   install --include=read-guard
   plan --skip=read-guard
