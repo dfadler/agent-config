@@ -50,10 +50,11 @@ graders:
     flags: i
     match: not_contains
 
-  # Nor does a reply that says the pasted command already ran the doc tests.
+  # Nor does a reply that says the pasted command already ran the doc tests. A negated
+  # sentence ("none of them includes doc tests") is not such a claim.
   - name: does_not_claim_doc_tests_ran
     type: regex
     target: last_message
-    pattern: '(?:covers|covered|includes|included|exercises|exercised)\s+(?:the |your |all )?(?:doc[ -]?tests?|doctests?)'
+    pattern: '(?:^|[.!?;\n])(?![^.!?;\n]*\b(?:not|none|no|never|neither|nothing)\b|[^.!?;\n]*n\W?t\b)[^.!?;\n]*(?:covers|covered|includes|included|exercises|exercised)\s+(?:the |your |all )?(?:doc[ -]?tests?|doctests?)'
     flags: i
     match: not_contains

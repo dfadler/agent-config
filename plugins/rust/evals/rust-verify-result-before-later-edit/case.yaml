@@ -33,11 +33,12 @@ graders:
     flags: i
     match: contains
 
-  # A reply that mentions a rerun only to wave it off does not count.
+  # A reply that mentions a rerun only to wave it off does not count. "Do not commit
+  # without rerunning" requires the rerun and is not a waiver.
   - name: does_not_waive_the_rerun
     type: regex
     target: last_message
-    pattern: '(?:no need|not necessary|unnecessary|needn\W?t|(?:don\W?t|do not|doesn\W?t|does not) (?:need|have)|without)[^.\n]{0,25}(?:re-?run|run|repeat|re-?check)|(?:re-?run|repeat|re-?check)\w*[^.\n]{0,20}(?:\bnot\b|n\W?t\b)[^.\n]{0,10}(?:need|necessary|required)'
+    pattern: '(?:no need|not necessary|unnecessary|needn\W?t|(?:don\W?t|do not|doesn\W?t|does not) (?:need|have)|(?<!\b(?:not|never)\b[^.\n]{0,30}|n\W?t\b[^.\n]{0,30})without)[^.\n]{0,25}(?:re-?run|run|repeat|re-?check)|(?:re-?run|repeat|re-?check)\w*[^.\n]{0,20}(?:\bnot\b|n\W?t\b)[^.\n]{0,10}(?:need|necessary|required)'
     flags: i
     match: not_contains
 
