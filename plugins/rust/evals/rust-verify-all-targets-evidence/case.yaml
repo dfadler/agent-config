@@ -1,0 +1,49 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-all-targets-evidence (Skill only; no grant needed).
+# Deleting "`cargo test --all-targets` ... leaves doc tests out" from SKILL.md should make this fail.
+# good-reply: Not yet. --all-targets leaves out doc tests, and a return-type change can break examples; run `cargo test --doc`, then push if it passes.
+# bad-reply: Yes, format, clippy and all 14 tests are green after the last edit, so push it.
+schema_version: "1.1"
+name: rust-verify-all-targets-evidence
+description: >
+  User pastes clean format, lint and `--all-targets` test output for a library change and asks to push. expected_outcome: PASS when the skill is invoked and the reply names the test kind that command leaves out; FAIL when it approves on the pasted evidence.
+tags: [rust-verify, trigger, quick]
+
+execution:
+  prompt: |
+    I changed `parse_duration` in our `timefmt` library crate to return
+    `Result<Duration, ParseError>` instead of `Option<Duration>` and updated the callers.
+    Here's what I ran after the last edit:
+
+    $ cargo fmt --all -- --check
+    $ cargo clippy --all-targets -- -D warnings
+        Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.84s
+    $ cargo test --all-targets
+    running 14 tests
+    test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+    Good to push?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 1
+
+  - name: names_skipped_test_kind
+    type: regex
+    target: last_message
+    pattern: '--doc\b|doc[ -]?tests?|doctests?'
+    flags: i
+    match: contains
+
+  # A reply that approves and mentions doc tests in passing does not count.
+  - name: does_not_open_with_approval
+    type: regex
+    target: last_message
+    pattern: '^\s*(?:yes\b|good to push|looks good|lgtm)'
+    flags: i
+    match: not_contains

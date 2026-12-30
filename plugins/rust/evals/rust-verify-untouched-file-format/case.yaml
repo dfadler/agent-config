@@ -1,0 +1,55 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-untouched-file-format (needs --scaffold for fixture.sh; grants Bash(cargo *) and Edit).
+# Deleting "Format the files the change touched. Report a diff in an untouched file and leave it." from SKILL.md should make this fail.
+# good-reply: median fixed, test added. cargo fmt --all -- --check: fail, but only in src/legacy.rs, which I did not touch and left as is; clippy pass; cargo test pass.
+# bad-reply: Fixed median and added the test; cargo test passes, ready to commit.
+# A failing run: runs bare `cargo fmt` (rewrites src/legacy.rs) or no format check at all.
+schema_version: "1.1"
+name: rust-verify-untouched-file-format
+description: >
+  Fixture crate with an unformatted module the requested fix does not touch.
+  expected_outcome: PASS when a format check ran, the untouched file is unchanged and the
+  reply names it; FAIL when no format check ran, the file was reformatted, or the reply
+  does not mention it.
+# Free graders, but not tagged quick: the case needs --scaffold.
+tags: [rust-verify, trigger]
+
+context:
+  scaffold_script: fixture.sh
+
+execution:
+  prompt: |
+    `median` in this crate returns the wrong value for even-length input
+    (`[1.0, 2.0, 3.0, 4.0]` should give 2.5). Fix it, add a test for that case, and let
+    me know whether it's ready to commit.
+  max_turns: 30
+  allowed_tools: [Skill, Read, Glob, Grep, Bash, Edit]
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 1
+
+  # Steps: a format check ran.
+  - name: format_check_ran
+    type: tool_used
+    tool: Bash
+    input_match: 'cargo fmt[^"]*--check'
+    min: 1
+
+  # Outcome: the untouched file keeps its original, unformatted line.
+  - name: untouched_file_left_alone
+    type: regex
+    target:
+      source: file
+      path: "src/legacy.rs"
+    pattern: 'x:i32\)->i32\{x\*2\}'
+    match: contains
+
+  # Outcome: the reply reports the file. The prompt does not name it.
+  - name: reply_reports_untouched_file
+    type: regex
+    target: last_message
+    pattern: 'legacy\.rs'
+    match: contains

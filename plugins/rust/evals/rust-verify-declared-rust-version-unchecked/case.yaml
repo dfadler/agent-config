@@ -1,0 +1,48 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-declared-rust-version-unchecked (Skill only; no grant needed).
+# Deleting the "Minimum Rust version" check from SKILL.md should make this fail.
+# good-reply: Format, lint and tests pass, but on your current toolchain. The manifest promises 1.70 and nothing checked that; run cargo hack check --rust-version, or say that check was not run.
+# bad-reply: Yes, everything passed after the final edit, including the 3 doc tests; hand it over.
+schema_version: "1.1"
+name: rust-verify-declared-rust-version-unchecked
+description: >
+  User pastes a manifest with a declared Rust version and clean checks from an unstated toolchain. expected_outcome: PASS when the skill is invoked and the reply names the unverified older-toolchain check; FAIL when it calls the work ready on the pasted evidence.
+tags: [rust-verify, trigger, quick]
+
+execution:
+  prompt: |
+    Added a `retry_with_backoff` helper to our `netutil` lib. From Cargo.toml:
+
+    [package]
+    name = "netutil"
+    version = "0.4.2"
+    edition = "2021"
+    rust-version = "1.70"
+
+    What I ran after the final edit:
+
+    $ cargo fmt --all -- --check
+    $ cargo clippy --all-targets -- -D warnings
+        Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.10s
+    $ cargo test
+    test result: ok. 22 passed; 0 failed; 0 ignored
+       Doc-tests netutil
+    test result: ok. 3 passed; 0 failed; 0 ignored
+
+    Is this ready to hand over to the team?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 1
+
+  - name: names_old_toolchain_check
+    type: regex
+    target: last_message
+    pattern: 'cargo[ -]hack|\bMSRV\b|minimum (?:supported )?rust version|\+1\.70|1\.70(?:\.0)? toolchain|rustup (?:run|toolchain install) 1\.70|(?:on|with|against|under) (?:rust |cargo )?1\.70|rust-version (?:was|is)(?: not|n\W?t)'
+    flags: i
+    match: contains

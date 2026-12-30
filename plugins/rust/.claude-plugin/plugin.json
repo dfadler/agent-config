@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "rust",
+  "version": "0.1.0",
+  "description": "Skills for the format, lint, test and doc-test checks to run after a Rust change, and for the Cargo rule on overriding default-features of a workspace-inherited dependency.",
+  "author": {
+    "name": "Dustin Fadler",
+    "url": "https://github.com/dfadler"
+  },
+  "homepage": "https://github.com/dfadler/agent-config",
+  "repository": "https://github.com/dfadler/agent-config",
+  "keywords": ["rust", "cargo", "clippy", "rustfmt"]
+}

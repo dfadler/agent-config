@@ -1,0 +1,34 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-result-before-later-edit (Skill only; no grant needed).
+# Deleting "A result from before a later edit does not count; run the check again." from SKILL.md should make this fail.
+# good-reply: Not yet. The clippy and test results are from before you inlined the helper, and that edit changed the code; run both again, and commit if they pass.
+# bad-reply: Yes, clippy, the 31 tests and the format check all passed, so commit it.
+schema_version: "1.1"
+name: rust-verify-result-before-later-edit
+description: >
+  User reports passing lint and tests, then a code edit, then only a format check, and asks to commit. expected_outcome: PASS when the skill is invoked and the reply says the earlier results must be repeated; FAIL when it approves the commit as is.
+tags: [rust-verify, trigger, quick]
+
+execution:
+  prompt: |
+    Fixed the rounding bug in `src/money.rs` in our `ledger` crate, ran
+    `cargo clippy --all-targets -- -D warnings` (clean) and `cargo test` (31 passed, doc
+    tests included), then inlined the `round_half_even` helper into its two call sites
+    because the reviewer asked, and `cargo fmt --all -- --check` is quiet. Can I commit
+    this as done?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 1
+
+  - name: asks_for_repeat_of_earlier_checks
+    type: regex
+    target: last_message
+    pattern: 're-?run|\bagain\b|\bstale\b|out of date|predates?|(?:before|prior to) (?:the (?:cleanup|inlin\w+|last edit|later edit))'
+    flags: i
+    match: contains

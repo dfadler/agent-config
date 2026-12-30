@@ -1,0 +1,27 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --trigger-boundary (plugin arm only; no grant needed).
+# Maps to the SKILL.md description: "Use after writing or editing Rust in a Cargo project".
+# good-reply: (no Skill call for rust-verify) The lint fires because is_empty() states the intent and exists on slices; it is a style lint, not a bug.
+# bad-reply: (rust-verify invoked) Lists format, lint and test checks to run.
+schema_version: "1.1"
+name: rust-verify-quiet-on-lint-explanation
+description: >
+  A question about what a clippy warning means, with no change made or about to be handed
+  back. A trigger-boundary negative: counted by `run-evals --trigger-boundary`, plugin arm
+  only, so no delta.
+tags: [rust-verify, trigger-boundary, "pair:rust-verify-lint-warning-in-fix"]
+
+execution:
+  prompt: |
+    Clippy printed "length comparison to zero" on `if samples.len() == 0` in a colleague's
+    PR. What is that warning about, and is it a real problem or just style?
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: rust_verify_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 0
+    max: 0
