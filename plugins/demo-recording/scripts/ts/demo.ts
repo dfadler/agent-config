@@ -17,7 +17,16 @@
  */
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -51,6 +60,8 @@ export interface Deps {
   now(): number;
   sleep(seconds: number): Promise<void>;
   out(text: string): void;
+  /** Frames `record` captures before it stops the run; a test sets a small one. */
+  maxFrames?: number;
 }
 
 export interface Step {
@@ -137,19 +148,31 @@ export function onscreenWindow(stdout: string): number | undefined {
   return undefined;
 }
 
-/** Pids in `ps -axo pid=,command=` output of app main processes started on `profile`. */
-export function mainPids(ps: string, profile: string): number[] {
+/** The folder `launch` clones the app into, as `ps` prints it (symlinks resolved). */
+export function appDir(work: string): string {
+  const dir = join(work, "app");
+  return existsSync(dir) ? realpathSync(dir) : dir;
+}
+
+/**
+ * Pids in `ps -axo pid=,command=` output of the main processes of an app that runs from
+ * `dir` (see `appDir`) on `profile`. The executable's folder identifies the work-dir; the
+ * profile flag alone does not, because a path can contain spaces.
+ */
+export function mainPids(ps: string, dir: string, profile: string): number[] {
   const flag = `--user-data-dir=${profile}`;
-  return ps
-    .split("\n")
-    .filter(
-      (line) =>
-        (line.includes(`${flag} `) || line.endsWith(flag)) &&
-        line.includes(".app/Contents/MacOS/") &&
-        !line.includes("Helper"),
-    )
-    .map((line) => Number.parseInt(line.trim(), 10))
-    .filter((pid) => Number.isInteger(pid));
+  return ps.split("\n").flatMap((line) => {
+    const match = /^\s*(\d+)\s+(.*)$/.exec(line);
+    const pid = match?.[1];
+    const command = match?.[2];
+    if (pid === undefined || command === undefined) return [];
+    const ours =
+      command.startsWith(`${dir}/`) &&
+      command.includes(".app/Contents/MacOS/") &&
+      !command.includes("Helper") &&
+      (command.includes(`${flag} `) || command.endsWith(flag));
+    return ours ? [Number(pid)] : [];
+  });
 }
 
 /** ffmpeg concat list that holds each still until the next was taken, so video time is wall time. */
@@ -182,7 +205,8 @@ export function coachmark(mark: Mark, index: number, scale: number, t0: number, 
   const text = join(dir, `cap_${String(index)}.txt`);
   return [
     `drawbox=x=${String(x)}:y=${String(y)}:w=${String(w)}:h=${String(h)}:color=${COLOR}:t=6:${on}`,
-    `drawtext=fontfile=${FONT}:textfile=${text}:fontsize=${String(size)}:fontcolor=white:` +
+    // expansion=none: a caption prints as written, "%" included.
+    `drawtext=fontfile=${FONT}:textfile=${text}:expansion=none:fontsize=${String(size)}:fontcolor=white:` +
       `box=1:boxcolor=${COLOR}:boxborderw=12:x=${String(x + 12)}:y=${String(captionY + 12)}:${on}`,
   ];
 }
@@ -206,21 +230,25 @@ async function helper(deps: Deps): Promise<string> {
   return bin;
 }
 
-async function pidsOn(profile: string, deps: Deps): Promise<number[]> {
-  return mainPids(await run(deps, "ps", ["-axo", "pid=,command="]), profile);
+async function pidsOn(work: string, deps: Deps): Promise<number[]> {
+  return mainPids(await run(deps, "ps", ["-axo", "pid=,command="]), appDir(work), join(work, "profile"));
 }
 
 /** The pid of the instance `launch` started in `work`, looked up fresh because it can change. */
 async function demoPid(work: string, deps: Deps): Promise<string> {
-  const pid = (await pidsOn(join(work, "profile"), deps))[0];
+  const pid = (await pidsOn(work, deps))[0];
   if (pid === undefined) throw new Error(`no demo instance is running in ${work}; run launch first`);
   return String(pid);
 }
 
 async function stop(work: string, deps: Deps): Promise<number> {
-  const pids = await pidsOn(join(work, "profile"), deps);
-  for (const pid of pids) await deps.exec("kill", [String(pid)]);
-  deps.out(`stopped ${String(pids.length)} demo instance(s)`);
+  const pids = await pidsOn(work, deps);
+  const failed: number[] = [];
+  for (const pid of pids) {
+    if ((await deps.exec("kill", [String(pid)])).status !== 0) failed.push(pid);
+  }
+  deps.out(`stopped ${String(pids.length - failed.length)} demo instance(s)`);
+  if (failed.length > 0) throw new Error(`could not stop pid ${failed.join(", ")}`);
   return EXIT.ok;
 }
 
@@ -231,7 +259,11 @@ async function launch(app: string, work: string, deps: Deps): Promise<number> {
   const profile = join(work, "profile");
   if (!existsSync(clone)) {
     mkdirSync(dirname(clone), { recursive: true });
-    await run(deps, "cp", ["-Rc", app, clone]);
+    // Copy beside the final path and rename, so a copy that failed never passes for a clone.
+    const partial = `${clone}.partial`;
+    rmSync(partial, { recursive: true, force: true });
+    await run(deps, "cp", ["-Rc", app, partial]);
+    renameSync(partial, clone);
   }
   // -g: the instance opens behind the user's windows.
   await run(deps, "open", ["-g", "-n", "-a", clone, "--args", `--user-data-dir=${profile}`]);
@@ -240,12 +272,20 @@ async function launch(app: string, work: string, deps: Deps): Promise<number> {
   let steady = 0;
   for (let second = 0; second < 60; second++) {
     await deps.sleep(1);
-    const pid = (await pidsOn(profile, deps))[0];
+    const pid = (await pidsOn(work, deps))[0];
     const shown =
       pid !== undefined && onscreenWindow((await deps.exec(ax, ["windows", String(pid)])).stdout) !== undefined;
     steady = shown && pid === last ? steady + 1 : 0;
     last = pid;
     if (pid !== undefined && steady >= 8) {
+      // An app that ignores --user-data-dir would read and write the installed app's data.
+      if (!existsSync(profile) || readdirSync(profile).length === 0) {
+        await stop(work, deps);
+        throw new Error(
+          `${basename(app)} wrote nothing to ${profile}, so it would share the installed app's data; ` +
+            "demo-recording needs an app that keeps its data in the folder --user-data-dir names",
+        );
+      }
       deps.out(`demo instance running (pid ${String(pid)})`);
       return EXIT.ok;
     }
@@ -264,15 +304,18 @@ async function render(frames: Frame[], marks: Mark[], work: string, deps: Deps):
   await run(deps, "ffmpeg", [
     ...ffmpeg,
     ...["-f", "concat", "-safe", "0", "-i", list],
-    ...["-vf", "fps=30,format=yuv420p", "-c:v", "libx264", clean],
+    // pad: libx264 needs even dimensions; the extra column or row goes right or bottom, so
+    // coachmark positions keep their origin.
+    ...["-vf", "fps=30,pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p", "-c:v", "libx264", clean],
   ]);
   const width = Number(
     await run(deps, "ffprobe", [
       ...["-v", "error", "-select_streams", "v:0"],
-      ...["-show_entries", "stream=width", "-of", "csv=p=0", clean],
+      // The first still, not the padded video: the scale is captured pixels per window point.
+      ...["-show_entries", "stream=width", "-of", "csv=p=0", first.file],
     ]),
   );
-  if (!Number.isFinite(width) || width <= 0) throw new Error("ffprobe reported no video width");
+  if (!Number.isFinite(width) || width <= 0) throw new Error("ffprobe reported no frame width");
   const filters = marks.flatMap((mark, index) => {
     writeFileSync(join(work, `cap_${String(index)}.txt`), mark.caption);
     return coachmark(mark, index, width / mark.winW, first.t, work);
@@ -289,6 +332,11 @@ async function record(stepsFile: string, work: string, deps: Deps): Promise<numb
   // ponytail: the work-dir path goes into an ffmpeg filter unescaped; escape it if such paths are needed.
   if (/[:',;[\]\\]/.test(work)) throw new Error("the work-dir path must not contain : ' , ; [ ] or \\");
   const steps = parseSteps(readFileSync(stepsFile, "utf8"));
+  // Check before any step runs: a missing filter would otherwise fail the render after the clicks.
+  const available = await run(deps, "ffmpeg", ["-hide_banner", "-filters"]);
+  if (!/\bdrawtext\b/.test(available) || !/\bdrawbox\b/.test(available)) {
+    throw new Error("this ffmpeg build lacks the drawtext or drawbox filter, which coachmarks need");
+  }
   const ax = await helper(deps);
   const pid = await demoPid(work, deps);
   const window = onscreenWindow(await run(deps, ax, ["windows", pid]));
@@ -297,23 +345,31 @@ async function record(stepsFile: string, work: string, deps: Deps): Promise<numb
 
   const frames: Frame[] = [];
   const marks: Mark[] = [];
-  const state = { done: false };
+  const maxFrames = deps.maxFrames ?? MAX_FRAMES;
+  const state = { done: false, full: false };
+  const checkLimit = (): void => {
+    if (state.full) {
+      throw new Error(`the recording reached its limit of ${String(maxFrames)} frames; no further step was run`);
+    }
+  };
   // ponytail: polls window stills (about 4 a second, no cursor); use a ScreenCaptureKit
   // window stream if a demo needs smooth motion.
   const capture = async (): Promise<void> => {
-    for (let index = 1; index <= MAX_FRAMES && !state.done; index++) {
+    for (let index = 1; index <= maxFrames && !state.done; index++) {
       const file = join(work, "frames", `f_${String(index).padStart(5, "0")}.png`);
       const t = deps.now();
       const shot = await deps.exec("screencapture", ["-x", "-o", "-l", String(window), file]);
       if (shot.status === 0) frames.push({ file, t });
       await deps.sleep(0.05);
     }
+    if (!state.done) state.full = true;
   };
   const drive = async (): Promise<void> => {
     try {
       await deps.sleep(1);
       for (const step of steps) {
-        const box = parseBox(await run(deps, ax, ["frame", pid, step.control]));
+        checkLimit();
+        const box = parseBox(await run(deps, ax, ["frame", pid, step.control, String(window)]));
         const show = deps.now();
         await deps.sleep(step.hold);
         // The click comes as the coachmark leaves, so the caption never covers the result.
@@ -323,7 +379,8 @@ async function record(stepsFile: string, work: string, deps: Deps): Promise<numb
           const script = `tell application "System Events" to set frontmost of (first process whose unix id is ${pid}) to true`;
           await run(deps, "osascript", ["-e", script]);
           await deps.sleep(0.5);
-          await run(deps, ax, ["click", pid, step.control]);
+          checkLimit();
+          await run(deps, ax, ["click", pid, step.control, String(window)]);
         }
         marks.push({ ...box, show, hide: deps.now(), caption: step.caption });
         await deps.sleep(step.settle);
@@ -347,7 +404,11 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
     }
     if (command === "controls" && a !== undefined) {
       const pid = await demoPid(resolve(a), deps);
-      deps.out((await run(deps, await helper(deps), ["dump", pid])).trimEnd());
+      const ax = await helper(deps);
+      // List the window `record` captures, so a step can only name a control that is in the video.
+      const window = onscreenWindow(await run(deps, ax, ["windows", pid]));
+      if (window === undefined) throw new Error(`process ${pid} has no on-screen window`);
+      deps.out((await run(deps, ax, ["dump", pid, String(window)])).trimEnd());
       return EXIT.ok;
     }
     if (command === "record" && a !== undefined && b !== undefined) {

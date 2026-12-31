@@ -21,6 +21,11 @@ The script is `${CLAUDE_PLUGIN_ROOT}/scripts/ts/demo.ts` (current Node). It need
 for the app that runs this session. Run `command -v swiftc ffmpeg ffprobe`; if one is missing,
 stop and tell the user which.
 
+Coachmarks need the `drawtext` and `drawbox` filters. Run
+`ffmpeg -hide_banner -filters | grep -cE ' (drawtext|drawbox) '`; if it prints less than 2,
+stop and tell the user that this `ffmpeg` build cannot draw coachmarks. `record` makes the
+same check before the first step.
+
 ## Start the demo instance
 
 Make the work directory: a new, empty directory in the session scratchpad (or
@@ -33,6 +38,9 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/demo.ts" launch "<App.app>" "<work-dir>"
 The demo instance opens behind the user's windows. Always start the
 instance through `launch`: it runs a clone of the app on its own profile folder, so an update
 or a setting the instance changes lands on the clone and the installed app stays as it is.
+`launch` stops the instance and fails when the app wrote nothing to that profile folder: such
+an app ignores `--user-data-dir` and would share the installed app's data, so report that the
+app is not supported.
 
 If the instance opens on a sign-in screen, stop and ask the user to sign in in that window;
 never type a password or a key into it.
@@ -58,7 +66,9 @@ Write `<work-dir>/steps.json`:
 ]
 ```
 
-- `control` matches the first control whose label contains it, ignoring case.
+- `control` matches the first control whose label contains it, ignoring case. `controls`
+  lists the window that `record` captures, and a step can name only a control in that window.
+- A step can click any listed control except an `AXHeading`, which can only carry a coachmark.
 - `hold` is the seconds the coachmark stays up (default 2.2).
 - `settle` is the seconds to wait after the step (default 1.5 after a click, 0.2 otherwise).
 
