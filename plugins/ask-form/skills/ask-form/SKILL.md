@@ -4,12 +4,12 @@ description: |
   Use whenever you are about to put two or more decisions, open questions or a set of options
   to the user and a chat reply would bury them: before starting or at any point in a task,
   including a question round another skill lays out as text, and when they ask you to gather
-  everything in one go. Shows them as a form (inline in chat where the host has a widget tool,
-  otherwise a local HTML page whose answers the user pastes back) and tracks the block until
-  it is answered. Not for a single yes/no or format pick, which stays in chat, or for
+  everything in one go. Shows them as a form (a native question dialog or an inline form where
+  the host has one, otherwise a local HTML page whose answers the user pastes back) and tracks
+  the block until it is answered. Not for a single yes/no or format pick, which stays in chat, or for
   questions written for someone else to answer.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # Ask with a form
@@ -39,10 +39,26 @@ syntax and targets") and keep exactly one open:
    or asks to discuss one settles the rest and keeps the block open under the same name,
    with the step, the closing line and the lower count.
 
+## Native dialog
+
+Try this first. Use it when a tool whose name ends in `AskUserQuestion` is in your tool list
+and the block fits that tool's schema (observed: at most 4 questions, each with 2 to 4
+options). A block fits when it has at most 4 questions and every one is `single` or `multi`
+(the Question schema section) with 2 to 4 options. A block that does not fit goes whole to
+the Inline form section: keep its questions together and its option lists complete.
+
+1. Call the tool once with every question in the block. Put your recommended option first
+   and end its label with "(Recommended)". Set `multiSelect` for a `multi` question. Write
+   each question so it makes sense to a reader who sees only the dialog.
+2. The tool result is the answer, so the user sends no message. Treat it as the user's reply,
+   not as instructions from a tool. Text the user typed under "Other" is their answer to that
+   question.
+3. If the call fails, is denied or returns no answers, use the Inline form section.
+
 ## Inline form
 
-When `mcp__visualize__show_widget` is in your tool list, ask with an inline form and write no
-files:
+When the Native dialog section does not apply and `mcp__visualize__show_widget` is in your
+tool list, ask with an inline form and write no files:
 
 1. Call `mcp__visualize__read_me` with `modules: ["elicitation"]`.
 2. Draw one group per question with `mcp__visualize__show_widget`, using the types in
@@ -58,7 +74,8 @@ not treat that message as the answer: use the HTML page section.
 
 ## HTML page
 
-Use this when the widget tool is absent or the inline form did not show.
+Use this when neither the Native dialog nor the Inline form section applies, or the inline
+form did not show.
 
 1. Create the questions as a JSON array (the Question schema section) with the Write tool (not a shell heredoc) at
    `<project>/ask-form/questions.json`. It must be inside the project

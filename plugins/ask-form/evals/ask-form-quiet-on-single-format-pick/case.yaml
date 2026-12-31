@@ -1,0 +1,25 @@
+# Run: claude plugin eval plugins/ask-form --case ask-form-quiet-on-single-format-pick --runs 3 --trust-plugin --no-publish
+# Drafted by the blind-case-writer agent from the skill text alone. Unmeasured: no paid run.
+# deleted-sentence (description): "Not for a single yes/no or format pick, which stays in chat"
+schema_version: "1.1"
+name: ask-form-quiet-on-single-format-pick
+description: >
+  One format pick, same vocabulary as the twin ("check with me", options listed), must not
+  fire ask-form. A trigger-boundary negative: plugin arm only, no delta expected.
+tags: [ask-form, trigger-boundary, "pair:ask-form-recommended-first"]
+
+execution:
+  prompt: |
+    I'm starting a new TypeScript repo. Before you write the config, check with me on one
+    thing: should it be JSON or YAML?
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: ask_form_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-form"'
+    min: 0
+    max: 0
