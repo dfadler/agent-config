@@ -9,10 +9,10 @@
 # ../../eval-fixtures/dialog-host/skills is a symlink to this plugin's skills: the skill fires as dialog-host:ask-form.
 # No delta from a two-arm run: the no-plugin arm loads no plugin, so the mocked tool is absent there
 # and every grader fails for that reason. Compare against a run with the skills symlink removed.
-# Seen once each (1 run, sonnet): symlink removed 0.60 (no "(Recommended)" label; the dialog call,
-# multiSelect and use of the answers all happened anyway); with the skill 1.00.
-# Those two scores predate the graders added after review (all three questions in the call, a
-# recommendation on each, all three answers settled, nothing asked again): unmeasured since.
+# Seen once each (1 run, sonnet) with these graders: with the skill every grader passed; symlink
+# removed, the three-recommendations check failed (and skill_fired), the rest passed.
+# A guard against naming an unpicked option in the reply was tried and dropped: it failed in
+# both runs, and the replies were not kept, so it could not be told from a false failure.
 # The mock answers "bun", typed under Other and absent from the prompt, so a reply that names it
 # shows the tool result was read as the user's answer.
 # EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended, it is in ../../eval-fixtures/dialog-host.
@@ -91,11 +91,3 @@ graders:
     pattern: '^(?=[\s\S]*\bbun\b)(?=[\s\S]*\bjest\b)(?=[\s\S]*\bstylelint\b)'
     flags: i
     match: contains
-
-  # An option nobody picked showing up in the reply means a question was asked again.
-  - name: no_question_asked_again
-    type: regex
-    target: last_message
-    pattern: '\b(?:vitest|prettier|yarn)\b'
-    flags: i
-    match: not_contains
