@@ -1,0 +1,387 @@
+#!/usr/bin/env node
+/**
+ * Record a demo of a macOS app and draw coachmarks onto the recording.
+ *
+ *   demo.ts launch <App.app> <work-dir>     clone the app and start the clone
+ *   demo.ts controls <work-dir>             list the controls a step can name
+ *   demo.ts record <steps.json> <work-dir>  run the steps; write clean.mp4 and coachmarks.mp4
+ *   demo.ts stop <work-dir>                 stop the instance `launch` started
+ *
+ * Every command finds the instance by its work-dir, because an app can restart itself under a
+ * new pid during first-run setup.
+ *
+ * The demo runs from a clone in <work-dir> with its own profile folder, so an update or a
+ * setting the instance changes lands on the clone and the installed app stays as it is.
+ * Needs macOS, swiftc, ffmpeg, and Accessibility and Screen Recording permission.
+ * Exit codes: 0 ok, 1 failed, 2 usage.
+ */
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+export const EXIT = { ok: 0, failed: 1, usage: 2 } as const;
+
+const FONT = "/System/Library/Fonts/Helvetica.ttc";
+const COLOR = "0xD97757";
+/** About 12 minutes at the capture rate; the capture loop also ends when the steps do. */
+const MAX_FRAMES = 3000;
+const USAGE = `usage:
+  demo.ts launch <App.app> <work-dir>
+  demo.ts controls <work-dir>
+  demo.ts record <steps.json> <work-dir>
+  demo.ts stop <work-dir>`;
+
+export interface Run {
+  status: number;
+  stdout: string;
+  stderr: string;
+}
+
+export interface Deps {
+  platform: string;
+  home: string;
+  /** Path of ax.swift. */
+  helperSource: string;
+  exec(cmd: string, args: string[]): Promise<Run>;
+  /** Epoch seconds. */
+  now(): number;
+  sleep(seconds: number): Promise<void>;
+  out(text: string): void;
+}
+
+export interface Step {
+  control: string;
+  caption: string;
+  click: boolean;
+  /** Seconds the coachmark stays up. */
+  hold: number;
+  /** Seconds to wait after the step, so the screen can change. */
+  settle: number;
+}
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  winW: number;
+}
+
+export interface Mark extends Box {
+  show: number;
+  hide: number;
+  caption: string;
+}
+
+export interface Frame {
+  file: string;
+  t: number;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function parseSteps(text: string): Step[] {
+  const data: unknown = JSON.parse(text);
+  if (!Array.isArray(data) || data.length === 0) {
+    throw new Error("the steps file must hold a non-empty JSON array");
+  }
+  return data.map((item: unknown, index): Step => {
+    const where = `step ${String(index + 1)}`;
+    if (!isRecord(item) || typeof item.control !== "string" || typeof item.caption !== "string") {
+      throw new Error(`${where} needs a string "control" and a string "caption"`);
+    }
+    const seconds = (key: string, fallback: number): number => {
+      const value = item[key];
+      if (value === undefined) return fallback;
+      if (typeof value !== "number" || value < 0 || value > 60) {
+        throw new Error(`${where}: "${key}" must be a number of seconds from 0 to 60`);
+      }
+      return value;
+    };
+    const click = item.click === true;
+    return {
+      control: item.control,
+      caption: item.caption,
+      click,
+      hold: seconds("hold", 2.2),
+      settle: seconds("settle", click ? 1.5 : 0.2),
+    };
+  });
+}
+
+/** The frame `ax frame` printed. */
+export function parseBox(json: string): Box {
+  const data: unknown = JSON.parse(json);
+  if (!isRecord(data)) throw new Error("the helper returned no frame");
+  const number = (key: string): number => {
+    const value = data[key];
+    if (typeof value !== "number") throw new Error(`the helper's frame lacks "${key}"`);
+    return value;
+  };
+  return { x: number("x"), y: number("y"), w: number("w"), h: number("h"), winW: number("win_w") };
+}
+
+/** The id of the first on-screen window in `ax windows` output. */
+export function onscreenWindow(stdout: string): number | undefined {
+  for (const line of stdout.split("\n")) {
+    if (line.trim() === "") continue;
+    const data: unknown = JSON.parse(line);
+    if (isRecord(data) && data.onscreen === true && typeof data.id === "number") return data.id;
+  }
+  return undefined;
+}
+
+/** Pids in `ps -axo pid=,command=` output of app main processes started on `profile`. */
+export function mainPids(ps: string, profile: string): number[] {
+  const flag = `--user-data-dir=${profile}`;
+  return ps
+    .split("\n")
+    .filter(
+      (line) =>
+        (line.includes(`${flag} `) || line.endsWith(flag)) &&
+        line.includes(".app/Contents/MacOS/") &&
+        !line.includes("Helper"),
+    )
+    .map((line) => Number.parseInt(line.trim(), 10))
+    .filter((pid) => Number.isInteger(pid));
+}
+
+/** ffmpeg concat list that holds each still until the next was taken, so video time is wall time. */
+export function concatList(frames: Frame[]): string {
+  const lines = frames.map((frame, index) => {
+    const next = frames[index + 1];
+    const hold = next === undefined ? 0.5 : next.t - frame.t;
+    return `file '${frame.file}'\nduration ${hold.toFixed(3)}`;
+  });
+  const last = frames.at(-1);
+  return `${lines.join("\n")}\nfile '${last === undefined ? "" : last.file}'\n`;
+}
+
+/**
+ * ffmpeg filters for one coachmark: an outline round the control, and a caption above it
+ * (below it when there is no room). `scale` is capture pixels per window point; `t0` is the
+ * first frame's time; the caption text is read from `<dir>/cap_<index>.txt`.
+ */
+export function coachmark(mark: Mark, index: number, scale: number, t0: number, dir: string): string[] {
+  const pad = 8;
+  const size = 30;
+  const x = Math.round(mark.x * scale) - pad;
+  const y = Math.round(mark.y * scale) - pad;
+  const w = Math.round(mark.w * scale) + 2 * pad;
+  const h = Math.round(mark.h * scale) + 2 * pad;
+  const captionHeight = size + 24;
+  const above = y - captionHeight - 10;
+  const captionY = above >= 0 ? above : y + h + 22;
+  const on = `enable='between(t,${(mark.show - t0).toFixed(2)},${(mark.hide - t0).toFixed(2)})'`;
+  const text = join(dir, `cap_${String(index)}.txt`);
+  return [
+    `drawbox=x=${String(x)}:y=${String(y)}:w=${String(w)}:h=${String(h)}:color=${COLOR}:t=6:${on}`,
+    `drawtext=fontfile=${FONT}:textfile=${text}:fontsize=${String(size)}:fontcolor=white:` +
+      `box=1:boxcolor=${COLOR}:boxborderw=12:x=${String(x + 12)}:y=${String(captionY + 12)}:${on}`,
+  ];
+}
+
+async function run(deps: Deps, cmd: string, args: string[]): Promise<string> {
+  const result = await deps.exec(cmd, args);
+  if (result.status !== 0) {
+    throw new Error(`${basename(cmd)} ${args[0] ?? ""} failed: ${result.stderr.trim()}`);
+  }
+  return result.stdout;
+}
+
+/** Path of the compiled helper, built on first use into a cache outside the plugin folder. */
+async function helper(deps: Deps): Promise<string> {
+  const hash = createHash("sha256").update(readFileSync(deps.helperSource)).digest("hex");
+  const bin = join(deps.home, "Library/Caches/demo-recording", `ax-${hash.slice(0, 12)}`);
+  if (!existsSync(bin)) {
+    mkdirSync(dirname(bin), { recursive: true });
+    await run(deps, "swiftc", ["-O", "-o", bin, deps.helperSource]);
+  }
+  return bin;
+}
+
+async function pidsOn(profile: string, deps: Deps): Promise<number[]> {
+  return mainPids(await run(deps, "ps", ["-axo", "pid=,command="]), profile);
+}
+
+/** The pid of the instance `launch` started in `work`, looked up fresh because it can change. */
+async function demoPid(work: string, deps: Deps): Promise<string> {
+  const pid = (await pidsOn(join(work, "profile"), deps))[0];
+  if (pid === undefined) throw new Error(`no demo instance is running in ${work}; run launch first`);
+  return String(pid);
+}
+
+async function stop(work: string, deps: Deps): Promise<number> {
+  const pids = await pidsOn(join(work, "profile"), deps);
+  for (const pid of pids) await deps.exec("kill", [String(pid)]);
+  deps.out(`stopped ${String(pids.length)} demo instance(s)`);
+  return EXIT.ok;
+}
+
+async function launch(app: string, work: string, deps: Deps): Promise<number> {
+  if (!app.endsWith(".app") || !existsSync(app)) throw new Error(`${app} is not an app bundle`);
+  const ax = await helper(deps);
+  const clone = join(work, "app", basename(app));
+  const profile = join(work, "profile");
+  if (!existsSync(clone)) {
+    mkdirSync(dirname(clone), { recursive: true });
+    await run(deps, "cp", ["-Rc", app, clone]);
+  }
+  // -g: the instance opens behind the user's windows.
+  await run(deps, "open", ["-g", "-n", "-a", clone, "--args", `--user-data-dir=${profile}`]);
+  // An app can restart itself during first-run setup, so wait for one pid that keeps a window.
+  let last: number | undefined;
+  let steady = 0;
+  for (let second = 0; second < 60; second++) {
+    await deps.sleep(1);
+    const pid = (await pidsOn(profile, deps))[0];
+    const shown =
+      pid !== undefined && onscreenWindow((await deps.exec(ax, ["windows", String(pid)])).stdout) !== undefined;
+    steady = shown && pid === last ? steady + 1 : 0;
+    last = pid;
+    if (pid !== undefined && steady >= 8) {
+      deps.out(`demo instance running (pid ${String(pid)})`);
+      return EXIT.ok;
+    }
+  }
+  await stop(work, deps);
+  throw new Error("the demo instance showed no steady window within 60 seconds");
+}
+
+async function render(frames: Frame[], marks: Mark[], work: string, deps: Deps): Promise<void> {
+  const first = frames[0];
+  if (first === undefined) throw new Error("no frame was captured; check Screen Recording permission");
+  const ffmpeg = ["-hide_banner", "-loglevel", "error", "-y"];
+  const clean = join(work, "clean.mp4");
+  const list = join(work, "concat.txt");
+  writeFileSync(list, concatList(frames));
+  await run(deps, "ffmpeg", [
+    ...ffmpeg,
+    ...["-f", "concat", "-safe", "0", "-i", list],
+    ...["-vf", "fps=30,format=yuv420p", "-c:v", "libx264", clean],
+  ]);
+  const width = Number(
+    await run(deps, "ffprobe", [
+      ...["-v", "error", "-select_streams", "v:0"],
+      ...["-show_entries", "stream=width", "-of", "csv=p=0", clean],
+    ]),
+  );
+  if (!Number.isFinite(width) || width <= 0) throw new Error("ffprobe reported no video width");
+  const filters = marks.flatMap((mark, index) => {
+    writeFileSync(join(work, `cap_${String(index)}.txt`), mark.caption);
+    return coachmark(mark, index, width / mark.winW, first.t, work);
+  });
+  const out = join(work, "coachmarks.mp4");
+  await run(deps, "ffmpeg", [
+    ...ffmpeg,
+    ...["-i", clean, "-vf", filters.join(","), "-c:v", "libx264", "-pix_fmt", "yuv420p", out],
+  ]);
+  deps.out(`${out}\n${clean}`);
+}
+
+async function record(stepsFile: string, work: string, deps: Deps): Promise<number> {
+  // ponytail: the work-dir path goes into an ffmpeg filter unescaped; escape it if such paths are needed.
+  if (/[:',;[\]\\]/.test(work)) throw new Error("the work-dir path must not contain : ' , ; [ ] or \\");
+  const steps = parseSteps(readFileSync(stepsFile, "utf8"));
+  const ax = await helper(deps);
+  const pid = await demoPid(work, deps);
+  const window = onscreenWindow(await run(deps, ax, ["windows", pid]));
+  if (window === undefined) throw new Error(`process ${pid} has no on-screen window`);
+  mkdirSync(join(work, "frames"), { recursive: true });
+
+  if (steps.some((step) => step.click)) {
+    // A click needs the demo app in front: the app ignores presses sent to a background window.
+    const script = `tell application "System Events" to set frontmost of (first process whose unix id is ${pid}) to true`;
+    await run(deps, "osascript", ["-e", script]);
+    await deps.sleep(0.7);
+  }
+
+  const frames: Frame[] = [];
+  const marks: Mark[] = [];
+  const state = { done: false };
+  // ponytail: polls window stills (about 4 a second, no cursor); use a ScreenCaptureKit
+  // window stream if a demo needs smooth motion.
+  const capture = async (): Promise<void> => {
+    for (let index = 1; index <= MAX_FRAMES && !state.done; index++) {
+      const file = join(work, "frames", `f_${String(index).padStart(5, "0")}.png`);
+      const t = deps.now();
+      const shot = await deps.exec("screencapture", ["-x", "-o", "-l", String(window), file]);
+      if (shot.status === 0) frames.push({ file, t });
+      await deps.sleep(0.05);
+    }
+  };
+  const drive = async (): Promise<void> => {
+    try {
+      await deps.sleep(1);
+      for (const step of steps) {
+        const box = parseBox(await run(deps, ax, ["frame", pid, step.control]));
+        const show = deps.now();
+        await deps.sleep(step.hold);
+        // The click comes as the coachmark leaves, so the caption never covers the result.
+        if (step.click) await run(deps, ax, ["click", pid, step.control]);
+        marks.push({ ...box, show, hide: deps.now(), caption: step.caption });
+        await deps.sleep(step.settle);
+      }
+      await deps.sleep(1);
+    } finally {
+      state.done = true;
+    }
+  };
+  await Promise.all([capture(), drive()]);
+  await render(frames, marks, work, deps);
+  return EXIT.ok;
+}
+
+export async function main(argv: string[], deps: Deps): Promise<number> {
+  const [command, a, b] = argv;
+  try {
+    if (deps.platform !== "darwin") throw new Error("demo-recording runs on macOS only");
+    if (command === "launch" && a !== undefined && b !== undefined) {
+      return await launch(resolve(a), resolve(b), deps);
+    }
+    if (command === "controls" && a !== undefined) {
+      const pid = await demoPid(resolve(a), deps);
+      deps.out((await run(deps, await helper(deps), ["dump", pid])).trimEnd());
+      return EXIT.ok;
+    }
+    if (command === "record" && a !== undefined && b !== undefined) {
+      return await record(a, resolve(b), deps);
+    }
+    if (command === "stop" && a !== undefined) return await stop(resolve(a), deps);
+  } catch (error) {
+    deps.out(error instanceof Error ? error.message : String(error));
+    return EXIT.failed;
+  }
+  deps.out(USAGE);
+  return EXIT.usage;
+}
+
+/* v8 ignore start -- process wiring */
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = await main(process.argv.slice(2), {
+    platform: process.platform,
+    home: homedir(),
+    helperSource: fileURLToPath(new URL("../swift/ax.swift", import.meta.url)),
+    exec: (cmd, args) =>
+      new Promise((done) => {
+        execFile(cmd, args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+          const code = error === null ? 0 : typeof error.code === "number" ? error.code : 1;
+          done({ status: code, stdout, stderr });
+        });
+      }),
+    now: () => Date.now() / 1000,
+    sleep: async (seconds) => {
+      await delay(seconds * 1000);
+    },
+    out(text) {
+      console.log(text);
+    },
+  });
+}
+/* v8 ignore stop */

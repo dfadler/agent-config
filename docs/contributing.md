@@ -115,10 +115,10 @@ worth avoiding on those grounds even before the mechanism question above.
 
 ## Checks
 
-New scripts are TypeScript (`node script.ts`; see [`testing.md`](testing.md)). Two documented
+New scripts are TypeScript (`node script.ts`; see [`testing.md`](testing.md)). Three documented
 exceptions stay: the bootstrap bash that runs before Node exists or manages the user's `~/.claude`
 (`setup.sh`, `doctor.sh`, `scripts/check-companions.sh` and the libs they source,
-`scripts/session-sync.sh`, which must still work when Node is missing or too old after a pull), and `detached-terminal`'s `agent_term.py` (Node has no stdlib PTY).
+`scripts/session-sync.sh`, which must still work when Node is missing or too old after a pull), `detached-terminal`'s `agent_term.py` (Node has no stdlib PTY), and `demo-recording`'s `ax.swift` (Node cannot call the macOS accessibility API; no gate covers it, so it stays a thin helper and the logic lives in `demo.ts`).
 Those keep the shellcheck/shfmt/bats/kcov and ruff/mypy/pytest gates below
 ([#441](https://github.com/dfadler/agent-config/issues/441)).
 

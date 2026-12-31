@@ -192,7 +192,7 @@ done
 # Plugins that a bare run leaves out; see the opt-in plugin split below.
 # "gateway" is not a plugin directory: it is the claude-eval wrapper (plan_gateway),
 # selected and remembered the same way.
-OPT_IN_PLUGINS=(read-guard programmer-lenses react-ts-review gemini gateway-delegate gateway)
+OPT_IN_PLUGINS=(read-guard programmer-lenses react-ts-review gemini gateway-delegate demo-recording gateway)
 
 # Fail fast on a typo'd --skip/--include name, before anything on disk is
 # touched — same posture as the unknown-argument case above. Without this, a

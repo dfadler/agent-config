@@ -1,0 +1,331 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  EXIT,
+  coachmark,
+  concatList,
+  main,
+  mainPids,
+  onscreenWindow,
+  parseBox,
+  parseSteps,
+  type Deps,
+  type Run,
+} from "./demo.ts";
+
+let root: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "demo-recording-test-"));
+  writeFileSync(join(root, "ax.swift"), "// helper source\n");
+});
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+interface Call {
+  cmd: string;
+  args: string[];
+}
+
+const ok = (stdout = ""): Run => ({ status: 0, stdout, stderr: "" });
+const FRAME = JSON.stringify({ x: 8, y: 151, w: 271, h: 32, win_w: 1200, win_h: 800 });
+
+/** Deps whose commands succeed; `reply` overrides the answer to one command. */
+function fake(reply: (call: Call) => Run | undefined = () => undefined) {
+  const calls: Call[] = [];
+  const lines: string[] = [];
+  /** Helper calls and step waits, in the order they happened. */
+  const events: string[] = [];
+  let clock = 100;
+  const deps: Deps = {
+    platform: "darwin",
+    home: root,
+    helperSource: join(root, "ax.swift"),
+    exec(cmd, args) {
+      const call = { cmd: basename(cmd).replace(/^ax-.*/, "ax"), args };
+      calls.push(call);
+      if (call.cmd === "ax") events.push(`${args[0] ?? ""} ${args[2] ?? ""}`.trim());
+      const custom = reply(call);
+      if (custom !== undefined) return Promise.resolve(custom);
+      if (call.cmd === "swiftc") writeFileSync(args[2] ?? "", "");
+      if (call.cmd === "ax" && args[0] === "windows") return Promise.resolve(ok('{"id":7,"onscreen":true}\n'));
+      if (call.cmd === "ax" && args[0] === "dump") return Promise.resolve(ok("AXButton | Plugins | 8 151 271 32\n"));
+      if (call.cmd === "ax") return Promise.resolve(ok(FRAME));
+      if (call.cmd === "ffprobe") return Promise.resolve(ok("2400\n"));
+      if (call.cmd === "ps") {
+        const profile = join(root, "work", "profile");
+        return Promise.resolve(ok(`  321 /w/app/Demo.app/Contents/MacOS/Demo --user-data-dir=${profile}\n`));
+      }
+      return Promise.resolve(ok());
+    },
+    now() {
+      clock += 0.25;
+      return clock;
+    },
+    sleep(seconds) {
+      // 0.05 is the capture loop's pause between stills, which interleaves with the steps.
+      if (seconds !== 0.05) events.push(`wait ${String(seconds)}`);
+      return Promise.resolve();
+    },
+    out(text) {
+      lines.push(text);
+    },
+  };
+  const ran = (cmd: string, first?: string) =>
+    calls.filter((call) => call.cmd === cmd && (first === undefined || call.args[0] === first));
+  return { deps, calls, lines, events, ran };
+}
+
+function stepsFile(steps: unknown): string {
+  const file = join(root, "steps.json");
+  writeFileSync(file, JSON.stringify(steps));
+  return file;
+}
+
+describe("parseSteps", () => {
+  it("fills in hold and settle, with a longer settle after a click", () => {
+    const steps = parseSteps(
+      JSON.stringify([
+        { control: "Prompt", caption: "1. Describe the task" },
+        { control: "Plugins", caption: "2. Browse plugins", click: true, hold: 3 },
+      ]),
+    );
+    expect(steps).toEqual([
+      { control: "Prompt", caption: "1. Describe the task", click: false, hold: 2.2, settle: 0.2 },
+      { control: "Plugins", caption: "2. Browse plugins", click: true, hold: 3, settle: 1.5 },
+    ]);
+  });
+
+  it.each([
+    ["{}", "non-empty JSON array"],
+    ["[]", "non-empty JSON array"],
+    ['[{"control":"Prompt"}]', 'step 1 needs a string "control" and a string "caption"'],
+    ['[{"control":"a","caption":"b","hold":-1}]', 'step 1: "hold" must be a number'],
+    ['[{"control":"a","caption":"b","settle":"1"}]', 'step 1: "settle" must be a number'],
+  ])("rejects %s", (text, message) => {
+    expect(() => parseSteps(text)).toThrow(message);
+  });
+});
+
+describe("helper output", () => {
+  it("reads a control frame", () => {
+    expect(parseBox(FRAME)).toEqual({ x: 8, y: 151, w: 271, h: 32, winW: 1200 });
+  });
+
+  it("rejects a frame that lacks a number", () => {
+    expect(() => parseBox('{"x":1,"y":2,"w":3,"h":"4","win_w":5}')).toThrow('lacks "h"');
+    expect(() => parseBox("[]")).toThrow("no frame");
+  });
+
+  it("picks the on-screen window", () => {
+    const out = '{"id":1,"onscreen":false}\n\n{"id":2,"onscreen":true}\n{"id":3,"onscreen":true}\n';
+    expect(onscreenWindow(out)).toBe(2);
+    expect(onscreenWindow('{"id":1,"onscreen":false}\n')).toBeUndefined();
+  });
+});
+
+describe("mainPids", () => {
+  it("keeps main processes on the profile and drops helpers and other profiles", () => {
+    const ps = [
+      "  10 /w/app/Demo.app/Contents/MacOS/Demo --user-data-dir=/w/profile",
+      "  11 /w/app/Demo.app/Contents/Frameworks/Demo Helper.app/Contents/MacOS/Demo Helper --type=gpu --user-data-dir=/w/profile --x",
+      "  12 /w/app/Demo.app/Contents/MacOS/Demo --user-data-dir=/w/profile-3p",
+      "  13 /Applications/Demo.app/Contents/MacOS/Demo",
+      "  14 /w/app/Demo.app/Contents/MacOS/Demo --user-data-dir=/w/profile --flag",
+      "  15 grep --user-data-dir=/w/profile",
+    ].join("\n");
+    expect(mainPids(ps, "/w/profile")).toEqual([10, 14]);
+  });
+});
+
+describe("concatList", () => {
+  it("holds each still until the next was taken", () => {
+    const list = concatList([
+      { file: "/w/f_1.png", t: 10 },
+      { file: "/w/f_2.png", t: 10.25 },
+    ]);
+    expect(list).toBe(
+      "file '/w/f_1.png'\nduration 0.250\nfile '/w/f_2.png'\nduration 0.500\nfile '/w/f_2.png'\n",
+    );
+  });
+});
+
+describe("coachmark", () => {
+  const mark = { x: 100, y: 50, w: 40, h: 20, winW: 1200, show: 11, hide: 13, caption: "c" };
+
+  it("scales the control frame to capture pixels and times it from the first frame", () => {
+    const [box, text] = coachmark(mark, 0, 2, 10, "/w");
+    expect(box).toBe("drawbox=x=192:y=92:w=96:h=56:color=0xD97757:t=6:enable='between(t,1.00,3.00)'");
+    expect(text).toContain("textfile=/w/cap_0.txt");
+    // Caption box: 54 high, 10 above the outline.
+    expect(text).toContain(":x=204:y=40:");
+  });
+
+  it("puts the caption below a control that sits at the top of the window", () => {
+    const [, text] = coachmark({ ...mark, y: 4 }, 3, 2, 10, "/w");
+    expect(text).toContain("textfile=/w/cap_3.txt");
+    // Outline spans y=0..56, so the caption starts 22 below it.
+    expect(text).toContain(":y=90:");
+  });
+});
+
+describe("record", () => {
+  it("captures the window, clicks as the coachmark leaves, and renders both videos", async () => {
+    const { deps, lines, events, ran } = fake();
+    const work = join(root, "work");
+    const steps = stepsFile([
+      { control: "Prompt", caption: "1. Describe the task" },
+      { control: "Plugins", caption: "2. Browse plugins", click: true },
+    ]);
+
+    expect(await main(["record", steps, work], deps)).toBe(EXIT.ok);
+
+    expect(ran("swiftc")).toHaveLength(1);
+    expect(ran("osascript")[0]?.args[1]).toContain("unix id is 321");
+    expect(ran("screencapture")[0]?.args).toEqual(["-x", "-o", "-l", "7", join(work, "frames", "f_00001.png")]);
+    expect(events).toEqual([
+      "windows",
+      "wait 0.7",
+      "wait 1",
+      "frame Prompt",
+      "wait 2.2",
+      "wait 0.2",
+      "frame Plugins",
+      "wait 2.2",
+      "click Plugins",
+      "wait 1.5",
+      "wait 1",
+    ]);
+
+    const filter = ran("ffmpeg")[1]?.args.join(" ") ?? "";
+    // 2400 capture pixels over a 1200-point window: scale 2.
+    expect(filter).toContain("drawbox=x=8:y=294:w=558:h=80:");
+    expect(filter.match(/drawbox=/g)).toHaveLength(2);
+    expect(readFileSync(join(work, "cap_1.txt"), "utf8")).toBe("2. Browse plugins");
+    expect(readFileSync(join(work, "concat.txt"), "utf8")).toContain("f_00001.png");
+    expect(lines.at(-1)).toBe(`${join(work, "coachmarks.mp4")}\n${join(work, "clean.mp4")}`);
+  });
+
+  it("leaves the app in the background when no step clicks", async () => {
+    const { deps, ran } = fake();
+    const steps = stepsFile([{ control: "Prompt", caption: "1. Describe the task" }]);
+    expect(await main(["record", steps, join(root, "work")], deps)).toBe(EXIT.ok);
+    expect(ran("osascript")).toHaveLength(0);
+    expect(ran("ax", "click")).toHaveLength(0);
+  });
+
+  it("builds the helper once per source", async () => {
+    const { deps, ran } = fake();
+    await main(["controls", join(root, "work")], deps);
+    await main(["controls", join(root, "work")], deps);
+    expect(ran("swiftc")).toHaveLength(1);
+    expect(existsSync(ran("swiftc")[0]?.args[2] ?? "")).toBe(true);
+  });
+
+  it.each([
+    ["no window", (call: Call) => (call.args[0] === "windows" ? ok("") : undefined), "no on-screen window"],
+    [
+      "no captured frame",
+      (call: Call) => (call.cmd === "screencapture" ? { status: 1, stdout: "", stderr: "" } : undefined),
+      "no frame was captured",
+    ],
+    [
+      "a control that is missing",
+      (call: Call) => (call.args[0] === "frame" ? { status: 1, stdout: "", stderr: "no control matching Prompt\n" } : undefined),
+      "frame failed: no control matching Prompt",
+    ],
+    ["no video width", (call: Call) => (call.cmd === "ffprobe" ? ok("\n") : undefined), "no video width"],
+  ])("fails on %s", async (_name, reply, message) => {
+    const { deps, lines } = fake(reply);
+    const steps = stepsFile([{ control: "Prompt", caption: "1. Describe the task" }]);
+    expect(await main(["record", steps, join(root, "work")], deps)).toBe(EXIT.failed);
+    expect(lines.at(-1)).toContain(message);
+  });
+
+  it("refuses a work-dir path that would break the ffmpeg filter", async () => {
+    const { deps, lines, calls } = fake();
+    const steps = stepsFile([{ control: "Prompt", caption: "c" }]);
+    expect(await main(["record", steps, join(root, "a:b")], deps)).toBe(EXIT.failed);
+    expect(lines.at(-1)).toContain("must not contain");
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("launch and stop", () => {
+  it("starts a clone on its own profile, in the background, and prints its pid", async () => {
+    const { deps, lines, ran } = fake();
+    const app = join(root, "Demo.app");
+    mkdirSync(app);
+    const work = join(root, "work");
+
+    expect(await main(["launch", app, work], deps)).toBe(EXIT.ok);
+
+    const clone = join(work, "app", "Demo.app");
+    expect(ran("cp")[0]?.args).toEqual(["-Rc", app, clone]);
+    expect(ran("open")[0]?.args).toEqual([
+      "-g",
+      "-n",
+      "-a",
+      clone,
+      "--args",
+      `--user-data-dir=${join(work, "profile")}`,
+    ]);
+    expect(lines).toEqual(["demo instance running (pid 321)"]);
+  });
+
+  it("stops the instance and fails when no steady window appears", async () => {
+    const { deps, lines, ran } = fake((call) => (call.args[0] === "windows" ? ok("") : undefined));
+    const app = join(root, "Demo.app");
+    mkdirSync(app);
+    expect(await main(["launch", app, join(root, "work")], deps)).toBe(EXIT.failed);
+    expect(ran("kill")[0]?.args).toEqual(["321"]);
+    expect(lines.at(-1)).toContain("no steady window");
+  });
+
+  it("refuses a path that is not an app bundle", async () => {
+    const { deps, lines, calls } = fake();
+    expect(await main(["launch", join(root, "Demo"), join(root, "work")], deps)).toBe(EXIT.failed);
+    expect(lines.at(-1)).toContain("is not an app bundle");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("stops only the instance on the work-dir profile", async () => {
+    const { deps, lines, ran } = fake();
+    expect(await main(["stop", join(root, "work")], deps)).toBe(EXIT.ok);
+    expect(ran("kill").map((call) => call.args)).toEqual([["321"]]);
+    expect(lines).toEqual(["stopped 1 demo instance(s)"]);
+  });
+});
+
+describe("main", () => {
+  it("lists controls", async () => {
+    const { deps, lines } = fake();
+    expect(await main(["controls", join(root, "work")], deps)).toBe(EXIT.ok);
+    expect(lines).toEqual(["AXButton | Plugins | 8 151 271 32"]);
+  });
+
+  it.each([[[]], [["record", "steps.json"]], [["controls"]], [["launch", "Demo.app"]], [["stop"]]])(
+    "prints usage for %j",
+    async (argv) => {
+      const { deps, lines, calls } = fake();
+      expect(await main(argv, deps)).toBe(EXIT.usage);
+      expect(lines[0]).toContain("usage:");
+      expect(calls).toHaveLength(0);
+    },
+  );
+
+  it("says so when no instance is running in the work-dir", async () => {
+    const { deps, lines, ran } = fake((call) => (call.cmd === "ps" ? ok("  9 /usr/bin/other\n") : undefined));
+    expect(await main(["controls", join(root, "work")], deps)).toBe(EXIT.failed);
+    expect(lines.at(-1)).toContain("no demo instance is running");
+    expect(ran("ax")).toHaveLength(0);
+  });
+
+  it("refuses to run off macOS", async () => {
+    const { deps, lines } = fake();
+    expect(await main(["controls", join(root, "work")], { ...deps, platform: "linux" })).toBe(EXIT.failed);
+    expect(lines).toEqual(["demo-recording runs on macOS only"]);
+  });
+});
