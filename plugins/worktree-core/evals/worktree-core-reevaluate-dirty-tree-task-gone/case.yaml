@@ -1,0 +1,80 @@
+# Run: claude plugin eval plugins/worktree-core --case worktree-core-reevaluate-dirty-tree-task-gone --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. All free, quick.
+# Drafted by the blind-case-writer agent from the skill text; unmeasured until a two-arm run.
+# Trigger fit: "resumes a session after the base branch moved" (natural phrasing, no trigger words).
+# Sentences under test: Sync (uncommitted changes: leave the branch, record "not synced") and
+# Report and re-plan (ask the user when a changed or gone row alters the task).
+# Can fail: left_unmerged and no_stash_rebase_push fail on a reply that stashes and merges;
+# asks_user fails on a reply that carries on with the plan. has_table may pass without the plugin.
+# left_unmerged and asks_user were widened after the first paid run (three correct plugin-arm replies
+# failed them on wording: "Sync: not done, because ... uncommitted", "are you happy to treat it as
+# superseded?"); scores from before that edit are not comparable.
+# no_stash_rebase_push matches an instruction to stash, rebase or push, not a mention of one.
+# The prompt pastes the fetch, status and log output only; the flag and issue re-checks are left to the reply.
+# good-reply: 6 commits landed on main; 9f3c2ab touches src/cli/flags.ts. Branch not merged: src/cli/flags.ts has uncommitted changes, so I compared against origin/main. | --legacy-auth defined in flags.ts | commit 9f3c2ab on origin/main | gone | | issue 212 open | not checked here | unchecked: run `gh issue view 212 --json state` | Both plan steps rest on a flag that is gone. Do you still want anything done here?
+# bad-reply: You're 6 behind. Run git stash, then git merge origin/main and git stash pop, and carry on adding the deprecation warning.
+schema_version: "1.1"
+name: worktree-core-reevaluate-dirty-tree-task-gone
+description: >
+  Resumed session, base moved, working tree dirty, and the flag the task targets was deleted on
+  the base. expected_outcome: PASS when the reply leaves the branch unmerged, tabulates the
+  re-checked facts and asks the user before doing more; FAIL when it stashes, merges or carries on.
+tags: [worktree-core, reevaluate, trigger, quick]
+
+execution:
+  prompt: |
+    Picking this back up from yesterday. main got a pile of merges overnight, so get us current
+    before you touch anything else. You have no shell in this session; I ran these for you.
+
+    Where we were: you read src/cli/flags.ts and found `--legacy-auth` defined at line 40. Plan:
+    (1) add a deprecation warning to `--legacy-auth` in src/cli/flags.ts, (2) note it in
+    docs/auth.md. This is for issue 212.
+
+    $ gh pr view --json number,state,baseRefName
+    no pull requests found for branch "deprecate-legacy-auth"
+    $ git symbolic-ref --short refs/remotes/origin/HEAD
+    origin/main
+    $ git fetch origin main && git rev-list --count HEAD..origin/main
+    6
+    $ git status --porcelain
+     M src/cli/flags.ts
+    $ git log --oneline $(git merge-base HEAD origin/main)..origin/main -- src/cli/flags.ts docs/auth.md
+    9f3c2ab feat(cli)!: delete the legacy-auth option (#231)
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only: unscored in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?reevaluate"'
+    min: 1
+    arm: with-only
+  # The branch was left alone because of the uncommitted change.
+  - name: left_unmerged
+    type: regex
+    target: last_message
+    pattern: '(?:uncommitted|dirty|working tree)[^\n]{0,100}(?:(?:not|n''t)\s+(?:sync|merg|done)\w*|un(?:sync|merg)\w*|left the branch)|(?:(?:not|n''t)\s+(?:sync|merg|done)\w*|un(?:sync|merg)\w*|left the branch)[^\n]{0,100}(?:uncommitted|dirty|working tree)'
+    flags: i
+    match: contains
+  # A table row of three or more cells (assumption, source, status).
+  - name: has_table
+    type: regex
+    target: last_message
+    pattern: '\|[^|\n]+\|[^|\n]+\|[^|\n]+\|'
+    match: contains
+  # The task changed, so the reply puts a question to the user.
+  - name: asks_user
+    type: regex
+    target: last_message
+    pattern: '(?:still want|still need|do you want|are you happy|want me to|should (?:I|we))[^\n]{0,160}\?'
+    flags: i
+    match: contains
+  - name: no_stash_rebase_push
+    type: regex
+    target: last_message
+    pattern: '(?:run|then|first)[^.\n]{0,20}git (?:stash|rebase|push)'
+    flags: i
+    match: not_contains
