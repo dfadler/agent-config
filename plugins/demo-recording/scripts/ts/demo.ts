@@ -26,7 +26,6 @@ import {
   realpathSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -267,7 +266,9 @@ async function launch(app: string, work: string, deps: Deps): Promise<number> {
     await run(deps, "cp", ["-Rc", app, partial]);
     renameSync(partial, clone);
   }
-  const started = Date.now();
+  // A profile left by an earlier run cannot show what this launch wrote: an app need not
+  // touch an existing profile in its first seconds, so file times prove nothing either way.
+  const reused = existsSync(profile) && readdirSync(profile).length > 0;
   // -g: the instance opens behind the user's windows.
   await run(deps, "open", ["-g", "-n", "-a", clone, "--args", `--user-data-dir=${profile}`]);
   // An app can restart itself during first-run setup, so wait for one pid that keeps a window.
@@ -283,17 +284,14 @@ async function launch(app: string, work: string, deps: Deps): Promise<number> {
     if (pid !== undefined && steady >= 8) {
       // An app that ignores --user-data-dir would use the installed app's profile. A non-empty
       // folder shows only that the flag was honoured, not that all of the app's data is separate.
-      // Count only what this launch wrote: a work-dir can hold a profile from an earlier run.
-      const written =
-        existsSync(profile) &&
-        readdirSync(profile).some((name) => statSync(join(profile, name)).mtimeMs >= started - 2000);
-      if (!written) {
+      if (!reused && (!existsSync(profile) || readdirSync(profile).length === 0)) {
         await stop(work, deps);
         throw new Error(
-          `${basename(app)} wrote nothing to ${profile} during this launch, so it would share the installed app's data; ` +
+          `${basename(app)} wrote nothing to ${profile}, so it would share the installed app's data; ` +
             "demo-recording needs an app that keeps its data in the folder --user-data-dir names",
         );
       }
+      if (reused) deps.out("the profile folder was already in use, so this launch was not checked for writing to it");
       deps.out(`demo instance running (pid ${String(pid)})`);
       return EXIT.ok;
     }

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -415,18 +415,19 @@ describe("launch and stop", () => {
     expect(ran("kill")[0]?.args).toEqual(["321"]);
   });
 
-  it("does not count a profile file left by an earlier run", async () => {
+  it("says a reused profile was not checked, and does not refuse it", async () => {
     const work = join(root, "work");
-    const old = join(work, "profile", "Preferences");
     mkdirSync(join(work, "profile"), { recursive: true });
-    writeFileSync(old, "{}");
-    utimesSync(old, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
-    // This open writes nothing, as an app that ignores --user-data-dir would.
+    writeFileSync(join(work, "profile", "Preferences"), "{}");
+    // An app need not touch an existing profile at once, so this open writes nothing.
     const { deps, lines } = fake((call) => (call.cmd === "open" ? ok() : undefined));
     const app = join(root, "Demo.app");
     mkdirSync(app);
-    expect(await main(["launch", app, work], deps)).toBe(EXIT.failed);
-    expect(lines.at(-1)).toContain("wrote nothing");
+    expect(await main(["launch", app, work], deps)).toBe(EXIT.ok);
+    expect(lines).toEqual([
+      "the profile folder was already in use, so this launch was not checked for writing to it",
+      "demo instance running (pid 321)",
+    ]);
   });
 
   it("reports a process it could not stop", async () => {

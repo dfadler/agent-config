@@ -45,9 +45,10 @@ app can: files outside the profile folder, the keychain, accounts it is signed i
 the first `launch` of an app, tell the user this and wait for their yes. In a demo, show
 controls and click only what the user approved.
 
-`launch` stops the instance and fails when the app wrote nothing to the profile folder during that launch: such
+`launch` stops the instance and fails when the app wrote nothing to a new profile folder: such
 an app ignores `--user-data-dir`, so report that the app is not supported. A profile folder
-with files in it shows the flag was honoured, not that all of the app's data is separate.
+with files in it shows the flag was honoured, not that all of the app's data is separate, and a
+work directory reused from an earlier run is not checked at all.
 
 If the instance opens on a sign-in screen, stop and ask the user to sign in in that window;
 never type a password or a key into it.
