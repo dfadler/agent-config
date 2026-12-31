@@ -210,7 +210,8 @@ person or a machine: a private-network hostname, a carrier-grade NAT address (`1
 home path with a real name, a non-reserved email. The report is `file:line: rule` and never the
 value, because CI logs are public too.
 
-A path is checked too (every rule but `email`), and a path that matches a rule is never printed:
+A path is checked too (every rule but `email`, plus `unsafe-path` for one that could act on a CI
+log: control or format characters, `::` or `##[`), and a path that matches a rule is never printed:
 the report shows `(tracked file with blob <id>, name withheld)`, which
 `git ls-files -s | grep <id>` resolves, or for a commit `git show --stat <commit>`. With
 `--commits`, the range needs a revision on both sides and at least one commit; otherwise the scan

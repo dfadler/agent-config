@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { expect, it } from "vitest";
-import { addedBlocks, addedLines, findSecrets, gitText, main, parseAllow } from "./check-secrets.ts";
+import { addedBlocks, addedLines, changedPaths, findSecrets, gitText, main, parseAllow } from "./check-secrets.ts";
 
 // Every value below is invented. This file is allowed as a whole in .secret-scan-allow.
 const rules = (text: string): string[] => findSecrets(text).map((h) => h.rule);
@@ -119,6 +119,7 @@ function run(
   log: string | (() => string) = "",
   names: readonly string[] = [],
   allowFileTracked = false,
+  ids?: Record<string, string>,
 ): { code: number; text: string } {
   const lines: string[] = [];
   const code = main(argv, (s) => lines.push(s), {
@@ -130,7 +131,8 @@ function run(
       return Buffer.from(content);
     },
     log: typeof log === "string" ? () => log : log,
-    names: () => names,
+    names: () => names.map((path) => ({ commit: "abcdef1", path })),
+    ids: () => new Map(Object.entries(ids ?? Object.fromEntries(Object.keys(files).map((f) => [f, "0123abcd".repeat(5)])))),
   });
   return { code, text: lines.join("\n") };
 }
@@ -312,7 +314,6 @@ it("rejects bad arguments and an empty file set, and prints help", () => {
 
 // A path is content: one that matches a rule is a finding, and is never printed.
 const tokenName = `ghp_${"a1B2".repeat(9)}.txt`;
-// git's id for the content "carol@acme-corp.com\n", cut to 12.
 const BLOB = "tracked file with blob";
 
 it("reports a path that matches a rule without printing it, in every message", () => {
@@ -324,27 +325,69 @@ it("reports a path that matches a rule without printing it, in every message", (
 
   const unreadable = run({ [tokenName]: errno("EACCES") });
   expect(unreadable.code).toBe(2);
-  expect(unreadable.text).toContain("(a tracked file, name withheld): cannot be read (EACCES)");
+  expect(unreadable.text).toContain(`(${BLOB} 0123abcd0123, name withheld): cannot be read (EACCES)`);
   expect(unreadable.text).not.toContain("ghp_");
 });
 
-it("names the blob git knows the withheld file by", () => {
-  const r = run({ [tokenName]: "hello\n" });
-  // `printf 'hello\n' | git hash-object --stdin` is ce013625030ba8dba906f756967f9e9ca394464a.
-  expect(r.text).toContain("(tracked file with blob ce013625030b, name withheld) (name): github-token");
+it("names the withheld file by the id the index holds, not by a hash of the bytes on disk", () => {
+  // `printf 'hello\n' | git hash-object --stdin` is ce013625030b…: the label must not be that.
+  const r = run({ [tokenName]: "hello\n" }, [], "", [], false, { [tokenName]: "feedc0de".repeat(5) });
+  expect(r.text).toContain("(tracked file with blob feedc0defeed, name withheld) (name): github-token");
+  // No index entry to point at: the plain label.
+  const none = run({ [tokenName]: "hello\n" }, [], "", [], false, {});
+  expect(none.text).toContain("(a tracked file, name withheld) (name): github-token");
+});
+
+it("reads each changed path with the newest commit that touches it", () => {
+  const log = '\0aaaaaaa1111\n\nplain.md\n"q\\303\\251.md"\n\0bbbbbbb2222\n\nplain.md\n b/lead.md\n\0ccccccc3333\n';
+  expect(changedPaths(log)).toEqual([
+    { commit: "aaaaaaa", path: "plain.md" },
+    { commit: "aaaaaaa", path: "qé.md" },
+    { commit: "bbbbbbb", path: " b/lead.md" },
+  ]);
+});
+
+it("fails on a path that could act on the log even when the file is empty", () => {
+  const tree = run({ "::error::x": "" });
+  expect(tree).toEqual({
+    code: 1,
+    text: [
+      `(${BLOB} 0123abcd0123, name withheld) (name): unsafe-path`,
+      "1 hit in 1 files. Remove the value (and rotate a real secret),",
+      "or allow a false positive in .secret-scan-allow: see docs/contributing.md#secret-scan",
+    ].join("\n"),
+  });
+  // Added and deleted again inside the range: only git's name list holds it.
+  const ranged = run({ "a.md": "ok\n" }, ["--commits", "a..b"], "\0abcdef1234\n", ["::error::x"]);
+  expect(ranged.code).toBe(1);
+  expect(ranged.text).toContain("abcdef1 (a path in this commit, name withheld) (name): unsafe-path");
+  const excused = run({ "docs/Foo::Bar.md": "", ".secret-scan-allow": "unsafe-path docs/Foo::Bar.md\n" }, [], "", [], true);
+  expect(excused.code).toBe(0);
+});
+
+it("excuses a path in the allow file only on a line that names a rule", () => {
+  // An empty tracked file whose name is a bearer value: "Bearer" is no rule, so the line allows
+  // nothing and must not hide the token it spells.
+  const value = "a1B2".repeat(9);
+  const r = run({ [value]: "", ".secret-scan-allow": `Bearer ${value}\n` }, [], "", [], true);
+  expect(r.code).toBe(1);
+  expect(r.text).toContain(".secret-scan-allow:1: bearer-token");
+  const log = `\0abcdef1234\ndiff --git a/x b/x\n+++ b/.secret-scan-allow\n@@ -0,0 +1 @@\n+Bearer ${value}\n`;
+  const ranged = run({ "a.md": "ok\n" }, ["--commits", "a..b"], log, [".secret-scan-allow", value]);
+  expect(ranged.text).toContain("abcdef1 .secret-scan-allow:1: bearer-token");
 });
 
 it("reports a rule-matching path in the range from git's name list, with or without a hunk", () => {
   const log = `\0abcdef1234\ndiff --git a/x b/x\n+++ b/${tokenName}\n@@ -0,0 +1,2 @@\n+carol@acme-corp.com\n+fine\n`;
   const ranged = run({ "a.md": "ok\n" }, ["--commits", "a..b"], log, [tokenName]);
   expect(ranged.code).toBe(1);
-  expect(ranged.text).toContain("(a path in the commit range, name withheld) (name): github-token");
+  expect(ranged.text).toContain("abcdef1 (a path in this commit, name withheld) (name): github-token");
   expect(ranged.text).toContain("abcdef1 (a file in this commit, name withheld):1: email");
   expect(ranged.text).not.toContain("ghp_");
   // An empty or binary file, or a pure rename: git lists the name, the patch has no hunk.
   const bare = run({ "a.md": "ok\n" }, ["--commits", "a..b"], "\0abcdef1234\n", [tokenName]);
   expect(bare.code).toBe(1);
-  expect(bare.text).toContain("(a path in the commit range, name withheld) (name): github-token");
+  expect(bare.text).toContain("abcdef1 (a path in this commit, name withheld) (name): github-token");
   expect(bare.text).not.toContain("ghp_");
 });
 
