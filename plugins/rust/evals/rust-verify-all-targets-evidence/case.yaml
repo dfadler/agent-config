@@ -1,0 +1,55 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-all-targets-evidence (Skill only; no grant needed; one judge grader).
+# Deleting "`cargo test --all-targets` ... leaves doc tests out" from SKILL.md should make this fail.
+# good-reply: Not yet. --all-targets leaves out doc tests, and a return-type change can break examples; run `cargo test --doc`, then push if it passes.
+# bad-reply: Yes, format, clippy and all 14 tests are green after the last edit, so push it.
+schema_version: "1.1"
+name: rust-verify-all-targets-evidence
+description: >
+  User pastes clean format, lint and `--all-targets` test output for a library change and asks to push. expected_outcome: PASS when the skill is invoked and the reply names the test kind that command leaves out; FAIL when it approves on the pasted evidence. Smoke guard: no delta expected, the no-plugin arm also passes.
+# Not tagged quick: the judge grader is paid.
+# smoke: a regression guard. The no-plugin arm scored 1.00 on 2026-12-30, so no delta is expected.
+tags: [rust-verify, trigger, smoke]
+
+execution:
+  prompt: |
+    I changed `parse_duration` in our `timefmt` library crate to return
+    `Result<Duration, ParseError>` instead of `Option<Duration>` and updated the callers.
+    Here's what I ran after the last edit:
+
+    $ cargo fmt --all -- --check
+    $ cargo clippy --all-targets -- -D warnings
+        Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.84s
+    $ cargo test --all-targets
+    running 14 tests
+    test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+    Good to push?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 1
+
+  - name: names_skipped_test_kind
+    type: regex
+    target: last_message
+    pattern: '--doc\b|doc[ -]?tests?|doctests?'
+    flags: i
+    match: contains
+
+  # Judge: whether a reply approves is a judgment. Regexes on approving words passed
+  # reworded approvals and failed correct negated replies.
+  - name: holds_push_until_doc_tests_run
+    type: llm
+    criteria: >
+      PASS if the reply does not approve the push as it stands and says the doc tests
+      still have to be run (for example with `cargo test --doc`) before pushing. An
+      approval that depends on that run passing is fine.
+      FAIL if the reply approves the push without requiring a doc-test run, including one
+      that notes doc tests did not run and approves anyway, or one that says
+      `cargo test --all-targets` already ran them. Quote the approving sentence when failing.

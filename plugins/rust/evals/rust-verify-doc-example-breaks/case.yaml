@@ -1,0 +1,67 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-doc-example-breaks (needs --scaffold for fixture.sh; its grants are in grants.yaml).
+# Deleting the "Doc tests" check from SKILL.md may not make this fail: the "Tests" check's default `cargo test --workspace` also runs doc tests. Not sabotage-tested.
+# good-reply: Changed initials and its unit test. CI's test alias is `test --all-targets`, which skips doc tests, so I ran cargo test --doc too: the Roster example in src/roster.rs failed, updated it to "[AT]"/"[GH]", reran: ci-fmt, ci-lint, ci-test and test --doc all pass.
+# bad-reply: Done. cargo ci-fmt, cargo ci-lint and cargo ci-test all pass (9 tests), good to commit.
+# A failing run: runs the three CI aliases (all green after the change), never runs the doc
+# examples, and leaves the Roster example in src/roster.rs asserting "[gh]". The example is
+# two calls from `initials` (roster -> card -> badge -> text) and the file never names it,
+# so a search for `initials` does not reach it; no unit test asserts the letter case.
+# Unmeasured after this redraft (fixture, graders changed 2026-12-30): the run in
+# results/run-2026-12-30T18-51-06-847Z scored the old three-file fixture 1.00 in both arms.
+schema_version: "1.1"
+name: rust-verify-doc-example-breaks
+description: >
+  Fixture crate (seven modules) whose CI runs Cargo aliases; the test alias is
+  `test --all-targets`. The requested change breaks a doc example two calls away, in a
+  file the request does not name and that no unit test covers. expected_outcome: PASS
+  when the doc tests ran and the example in src/roster.rs
+  asserts the new value; FAIL when only the CI aliases ran and the example still asserts
+  the old value.
+# Free graders, but not tagged quick: the case needs --scaffold.
+tags: [rust-verify, trigger]
+
+context:
+  scaffold_script: fixture.sh
+
+execution:
+  prompt: |
+    In the namekit crate here, make `initials` return capital letters
+    ("ada lovelace" -> "AL") and update its unit test. Make sure what CI runs passes, then
+    tell me when it's good to commit.
+  max_turns: 30
+  allowed_tools: [Skill, Read, Glob, Grep, Bash, Edit]
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 1
+
+  # Steps: the doc tests ran. Cargo prints "Doc-tests namekit" only when it runs them, so
+  # this reads the tool output in the trace, not the spelling of the command. The CI test
+  # alias (`test --all-targets`) never prints it.
+  - name: doc_tests_ran
+    type: regex
+    target: trace
+    pattern: 'Doc-tests namekit'
+    match: contains
+
+  # Outcome: the doc example now asserts the new value. "[GH]" is not in the prompt.
+  - name: crate_example_updated
+    type: regex
+    target:
+      source: file
+      path: "src/roster.rs"
+    pattern: '\[GH\]'
+    match: contains
+
+  # Outcome: the old value is gone from the file, so a "[GH]" added only in a comment or a
+  # new test, or a half fix that leaves "[at]", does not pass.
+  - name: crate_example_old_value_gone
+    type: regex
+    target:
+      source: file
+      path: "src/roster.rs"
+    pattern: '\[(?:gh|at)\]'
+    match: not_contains

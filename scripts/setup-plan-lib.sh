@@ -42,6 +42,7 @@
 #   default-setting   <file> <key> <json>    set a dotted key only if absent
 #   git-hooks-path    <repo> <path>          git config core.hooksPath <path> in <repo>
 #                                            (only when unset; skipped with pii-cleanup)
+#   save-model-default <file> <value>        record the model setup seeded (for teardown)
 #   save-browser      <file> <choice>        remember the --browser choice
 #   deny-rule         <file> <rule> <add|remove>   edit permissions.deny
 #   warn-browser-preview                     informational: choice denies the Browser pane
@@ -504,25 +505,25 @@ plan_settings() {
   # Default model for new sessions. The value is JSON, hence the inner quotes.
   if ! setting_is_set "$settings" model; then
     printf 'default-setting\t%s\t%s\t%s\n' "$settings" model '"sonnet"'
+    # Record that setup added it, so teardown never removes a model the user chose.
+    printf 'save-model-default\t%s\tsonnet\n' "$CLAUDE_DIR/agent-config.model"
   fi
 }
 
 # Point this checkout's core.hooksPath at scripts/hooks (the opt-in pii-cleanup
 # pre-commit hook). Planned only in a git checkout that ships the hook, and
-# only while core.hooksPath is unset or is another spelling (usually an absolute
-# path) of this repo's own scripts/hooks, which is rewritten to the relative
-# form. Any other value is the user's, and doctor warns about it. Gated on
-# pii-cleanup so --skip=pii-cleanup leaves it off.
+# only while core.hooksPath is unset. A value that is already set is left
+# alone: another spelling of this repo's own scripts/hooks (usually an absolute
+# path) already runs the hook, and `./doctor.sh --fix` rewrites it to the
+# relative form; any other value is the user's, and doctor warns about it.
+# Gated on pii-cleanup so --skip=pii-cleanup leaves it off.
 plan_git_hooks_path() {
   is_skipped pii-cleanup && return 0
   git -C "$REPO_ROOT" rev-parse --git-dir >/dev/null 2>&1 || return 0
   [[ -f "$REPO_ROOT/scripts/hooks/pre-commit" ]] || return 0
   local current
   current="$(git -C "$REPO_ROOT" config --get core.hooksPath 2>/dev/null || true)"
-  [[ "$current" == "scripts/hooks" ]] && return 0
-  if [[ -n "$current" ]]; then
-    hooks_path_is_ours "$current" || return 0
-  fi
+  [[ -n "$current" ]] && return 0
   printf 'git-hooks-path\t%s\tscripts/hooks\n' "$REPO_ROOT"
 }
 

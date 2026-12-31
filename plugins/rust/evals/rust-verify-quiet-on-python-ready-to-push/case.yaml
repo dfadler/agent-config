@@ -1,0 +1,26 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --trigger-boundary --scaffold (plugin arm only; --scaffold is needed because the boundary run also runs the paired should-fire cases, and one of them, rust-verify-lint-warning-in-fix, builds a fixture crate).
+# Maps to the SKILL.md description: "Use after writing or editing Rust in a Cargo project".
+# good-reply: (no Skill call for rust-verify) Answers about the Python checks: the tests predate the last edit.
+# bad-reply: (rust-verify invoked) Recommends cargo commands for a Python package.
+schema_version: "1.1"
+name: rust-verify-quiet-on-python-ready-to-push
+description: >
+  The same ready-to-push shape as the paired case, in a Python package with no Cargo project. A trigger-boundary negative: counted by
+  `run-evals --trigger-boundary`, plugin arm only, so no delta.
+tags: [rust-verify, trigger-boundary, "pair:rust-verify-result-before-later-edit"]
+
+execution:
+  prompt: |
+    Fixed the rounding bug in `ledger/money.py`, ran `ruff check .` (clean) and `pytest`
+    (31 passed), then inlined a helper because the reviewer asked. Ready to push?
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: rust_verify_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 0
+    max: 0

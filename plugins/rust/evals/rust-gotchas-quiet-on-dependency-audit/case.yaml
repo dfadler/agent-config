@@ -1,0 +1,32 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --trigger-boundary --scaffold (plugin arm only; --scaffold is needed because the boundary run also runs the paired should-fire cases, and one of them, rust-verify-lint-warning-in-fix, builds a fixture crate).
+# Maps to the SKILL.md description: "Not for dependency audits (use `dependency-audits`)".
+# good-reply: (no Skill call for rust-gotchas) Treats it as an advisory and staleness check of the listed crates.
+# bad-reply: (rust-gotchas invoked) Opens with an edition and rust-version check and proposes std replacements.
+schema_version: "1.1"
+name: rust-gotchas-quiet-on-dependency-audit
+description: >
+  Shares Cargo.toml and dependency vocabulary but asks for an audit. A trigger-boundary negative: counted by
+  `run-evals --trigger-boundary`, plugin arm only, so no delta.
+tags: [rust-gotchas, trigger-boundary, "pair:rust-gotchas-member-feature-override"]
+
+execution:
+  prompt: |
+    Here are the dependencies from our Cargo.toml. Which of them have known security
+    advisories or are badly out of date?
+    
+    [dependencies]
+    openssl = "0.10.38"
+    time = "0.1.45"
+    chrono = "0.4.19"
+    serde = "1"
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: rust_gotchas_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-gotchas"'
+    min: 0
+    max: 0

@@ -139,6 +139,35 @@ export const removeBrowserChoice = (claudeDir: string, log: Log): void => {
 };
 
 /**
+ * Undo setup.sh's seeded `model`. Only when setup recorded that it added it, and
+ * only while the value is unchanged; a model the user picked is left alone.
+ */
+export const removeSeededModel = (claudeDir: string, log: Log): void => {
+  const file = join(claudeDir, "agent-config.model");
+  if (!existsSync(file)) return;
+  const seeded = readFileSync(file, "utf8").trim();
+  const settings = join(claudeDir, "settings.json");
+  if (existsSync(settings)) {
+    const text = readFileSync(settings, "utf8");
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      process.stderr.write(`Warning: ${settings} is not valid JSON; model left in place\n`);
+      return;
+    }
+    // A failed write throws, which keeps the record for a retry.
+    if (isRecord(data) && data["model"] === seeded) {
+      const next = Object.fromEntries(Object.entries(data).filter(([k]) => k !== "model"));
+      writeFileSync(settings, `${JSON.stringify(next, null, 4)}\n`);
+      log(`Removed seeded model from ${settings}`);
+    }
+  }
+  rmSync(file);
+  log(`Removed ${file}`);
+};
+
+/**
  * Restore CLAUDE.md. Handles the legacy symlink format (remove the repo link)
  * and the current generated file (strip the managed section, keep user
  * additions). Then a non-empty CLAUDE.personal.md moves back to CLAUDE.md; an
@@ -159,6 +188,7 @@ export const restoreClaudeMd = (claudeDir: string, repoRoot: string, log: Log): 
   }
 
   removeBrowserChoice(claudeDir, log);
+  removeSeededModel(claudeDir, log);
 
   if (isSymlink(link)) {
     unlinkIfOwned(link, join(repoRoot, "claude", "CLAUDE.md"), log);

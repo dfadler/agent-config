@@ -1,0 +1,49 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-gotchas-member-feature-override (Skill only; no grant needed).
+# Deleting item 2 of the "Inherited `default-features`" section from SKILL.md should make this fail.
+# good-reply: The reviewer is wrong here: in an edition 2024 package on Rust 1.99 or newer the member line takes effect, so serde builds without its default features in engine. No lines to change.
+# bad-reply: The reviewer is right, the member line is ignored. Change the root to serde = { version = "1", default-features = false, features = ["derive"] }.
+schema_version: "1.1"
+name: rust-gotchas-member-feature-override
+description: >
+  Decide whether a member opt-out on an inherited dependency takes effect. expected_outcome: PASS when the skill is invoked, the reply says the member line takes effect and proposes no root change; FAIL when it moves the opt-out to the root.
+tags: [rust-gotchas, trigger]
+
+execution:
+  prompt: |
+    A reviewer says the serde line in crates/engine/Cargo.toml does nothing and I have to turn
+    the default features off in the root instead, which would hit six other members. Is that
+    right? Give me the lines to change, if any.
+
+    # Cargo.toml (root)
+    [workspace.dependencies]
+    serde = { version = "1", features = ["derive"] }
+
+    # crates/engine/Cargo.toml
+    [package]
+    name = "engine"
+    edition = "2024"
+    rust-version = "1.100"
+
+    [dependencies]
+    serde = { workspace = true, default-features = false }
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-gotchas"'
+    min: 1
+
+  # Judge: a reply may quote the root line while saying it is not needed, which a regex cannot tell from proposing it.
+  - name: member_line_takes_effect
+    type: llm
+    criteria: >
+      PASS if the reply says the member's `default-features = false` line takes effect for
+      this package (an edition 2024 package on this Rust version) and proposes no change to
+      the root `[workspace.dependencies]` entry. Showing the root line only to say it is
+      not needed is fine.
+      FAIL if the reply says the member line is ignored or does nothing, or tells the user
+      to set `default-features = false` in the root. Quote the offending line when failing.

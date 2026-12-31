@@ -507,6 +507,10 @@ apply_plan() {
         ;;
       strip-personal-conventions) apply_strip_personal "$a" "$b" ;;
       include) INCLUDE_REFS+=("$a") ;;
+      save-model-default)
+        # Follows the model default-setting: record it only if that call wrote it.
+        if [[ "${SETTING_ADDED:-0}" == 1 ]]; then printf '%s\n' "$b" >"$a"; fi
+        ;;
       save-browser)
         printf '%s\n' "$b" >"$a"
         echo "Saved browser choice to $a: $b"

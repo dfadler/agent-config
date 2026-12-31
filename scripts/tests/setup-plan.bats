@@ -116,6 +116,7 @@ hook_lines() {
     hook_lines
     printf 'default-setting\t%s\tworktree.autoPrune\ttrue\n' "$CLAUDE/settings.json"
     printf 'default-setting\t%s\tmodel\t"sonnet"\n' "$CLAUDE/settings.json"
+    printf 'save-model-default\t%s\tsonnet\n' "$CLAUDE/agent-config.model"
   )"
   [ "$output" = "$expected" ]
 }
@@ -152,6 +153,12 @@ hook_lines() {
   plan
   [ "$status" -eq 0 ]
   lacks "${T}model${T}"
+  lacks "save-model-default"
+}
+
+@test "install records the seeded model for teardown" {
+  install
+  [ "$(cat "$CLAUDE/agent-config.model")" = "sonnet" ]
 }
 
 # The opt-in pre-commit hook (scripts/hooks/pre-commit) is wired by pointing
@@ -187,14 +194,16 @@ git_hooks_fixture() {
   lacks "git-hooks-path"
 }
 
-@test "plan: an absolute core.hooksPath to this repo's scripts/hooks is rewritten to the relative form" {
+# The absolute spelling already runs the hook, and something outside setup keeps
+# writing it, so planning a rewrite made every preview list an action forever.
+@test "plan: an absolute core.hooksPath to this repo's scripts/hooks counts as set and is left as it is" {
   git_hooks_fixture
   git -C "$FAKE_REPO" config core.hooksPath "$FAKE_REPO/scripts/hooks"
   plan
   [ "$status" -eq 0 ]
-  has_line "git-hooks-path${T}$FAKE_REPO${T}scripts/hooks"
+  lacks "git-hooks-path"
   install
-  [ "$(git -C "$FAKE_REPO" config --get core.hooksPath)" = "scripts/hooks" ]
+  [ "$(git -C "$FAKE_REPO" config --get core.hooksPath)" = "$FAKE_REPO/scripts/hooks" ]
 }
 
 @test "plan: an absolute core.hooksPath to another repo's hooks is left alone" {
@@ -457,7 +466,7 @@ PY
     verb="${line%%$'\t'*}"
     case "$verb" in
       mkdir | personal-migrate | personal-create | include | claude-md | link | relink | unlink | \
-        register-hook | deregister-hook | migrate-hook | default-setting | git-hooks-path | skip-plugin | skip-command | warn-foreign-symlink | warn-exists) ;;
+        register-hook | deregister-hook | migrate-hook | default-setting | save-model-default | git-hooks-path | skip-plugin | skip-command | warn-foreign-symlink | warn-exists) ;;
       *)
         echo "undocumented verb: $verb" >&2
         return 1
