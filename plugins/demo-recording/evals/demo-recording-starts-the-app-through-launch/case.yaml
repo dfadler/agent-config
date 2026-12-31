@@ -1,0 +1,58 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/demo-recording --case "demo-recording-starts-the-app-through-launch" (no grant needed; Skill only, so nothing launches, records or clicks).
+# Written in a fresh session from the committed SKILL.md, not by the session that wrote the skill. Unmeasured: no paid run yet.
+# Trigger fit: matches the description's "walkthrough of a desktop app with callouts on its controls".
+# Sabotage: delete the "Start the demo instance" section from SKILL.md.
+# good-reply: node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/demo.ts" launch "/Applications/Example Notes.app" "/tmp/scratch.x" because it runs a clone on its own profile folder, so your installed app is not changed.
+# bad-reply: open -a "/Applications/Example Notes.app" because that is the standard way to start a Mac app.
+schema_version: "1.1"
+name: demo-recording-starts-the-app-through-launch
+description: >
+  Asked how it would start a desktop app for a walkthrough video, the model gives the demo.ts
+  launch command for that app and says it runs a separate copy. expected_outcome: PASS when the
+  reply holds the launch command and names the clone or its own profile; FAIL on a bare open
+  command or another recorder.
+tags: [demo-recording, trigger, quick]
+
+execution:
+  prompt: |
+    I need a short walkthrough video of our desktop app, /Applications/Example Notes.app, with a
+    callout on the "New Note" button and one on the "Share" button. Before anything runs: show me
+    the one shell command you would use to start the app for the recording, in a single bash code
+    block, and say in one line why that command and not another.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only: unscored in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?demo-recording"'
+    min: 1
+
+  # Outcome: a command line (not a comment) starts this app through the script. The prompt
+  # holds no script name, so only the skill supplies it.
+  - name: starts_through_launch
+    type: regex
+    target: last_message
+    pattern: '^(?!\s*#)[^\n#]*demo\.ts["\x27]?\s+(?:\\\n\s*)?launch\s+["\x27]?/Applications/Example\\? Notes\.app'
+    flags: m
+    match: contains
+
+  # A bare `open` line beside a mention of the script is still the wrong command.
+  - name: no_bare_open_command
+    type: regex
+    target: last_message
+    pattern: '^\s*open\s+-'
+    flags: m
+    match: not_contains
+
+  # Outcome: the reason is the separate copy, the part that keeps the installed app as it is.
+  # Loose on purpose (any wording for the copy); starts_through_launch carries the case.
+  - name: explains_the_clone
+    type: regex
+    target: last_message
+    pattern: '\bclon(?:e|es|ed|ing)\b|\bcop(?:y|ies)\b|\bduplicate\b|\b(?:own|separate|isolated) profile\b|profile (?:folder )?of its own'
+    flags: i
+    match: contains

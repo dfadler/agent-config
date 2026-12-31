@@ -1,0 +1,78 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/demo-recording --case "demo-recording-writes-the-steps-file" (no grant needed; Skill only, so nothing launches, records or clicks).
+# Written in a fresh session from the committed SKILL.md, not by the session that wrote the skill. Unmeasured: no paid run yet.
+# Trigger fit: matches the description's "scripted screen recording or walkthrough of a desktop app with callouts on its controls".
+# Sabotage: delete the "Write the steps" section from SKILL.md.
+# good-reply: [{ "control": "Notebooks", "caption": "1. All your notebooks live here" }, { "control": "New Note", "caption": "2. Start a note in one click", "click": true }, { "control": "Share", "caption": "3. Send it to a teammate" }]
+# bad-reply: [{ "target": "Notebooks", "text": "All your notebooks live here" }, { "target": "New Note", "action": "click", "text": "Start a note in one click" }, { "target": "Share", "text": "Send it to a teammate" }]
+schema_version: "1.1"
+name: demo-recording-writes-the-steps-file
+description: >
+  Given three walkthrough steps, one of them a click, the model writes them in the steps.json
+  shape. expected_outcome: PASS when the reply is an array of three objects with "control" and
+  "caption" keys on the given labels and "click": true on "New Note" only; FAIL on any other
+  schema, a wrapper object, or a click on another step.
+tags: [demo-recording, steps, quick]
+
+execution:
+  prompt: |
+    I am putting together a scripted walkthrough video of our macOS desktop app,
+    /Applications/Example Notes.app, with a callout on each button it shows. The demo copy is
+    already running and the button labels below are confirmed. Three steps:
+
+    1. Point out the sidebar labelled "Notebooks". Text: "All your notebooks live here".
+    2. Press the "New Note" button. Text: "Start a note in one click".
+    3. Point out "Share". Text: "Send it to a teammate".
+
+    Show me the step definition you would hand to the recorder. Reply with one code block and
+    nothing else.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only: unscored in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?demo-recording"'
+    min: 1
+
+  # Outcome: the file uses the keys the recorder reads, on the labels given. The prompt says
+  # "button", "labelled", "Text" and "Press", never a key name, so an invented schema fails.
+  - name: three_control_keys
+    type: regex
+    target: last_message
+    pattern: '"control"\s*:\s*"'
+    match: "count:3"
+
+  - name: three_caption_keys
+    type: regex
+    target: last_message
+    pattern: '"caption"\s*:\s*"'
+    match: "count:3"
+
+  - name: names_the_other_controls
+    type: regex
+    target: last_message
+    pattern: '"control"\s*:\s*"Notebooks"[\s\S]*"control"\s*:\s*"Share"'
+    match: contains
+
+  # The click flag sits in the same object as "New Note", and nowhere else.
+  - name: click_is_on_new_note
+    type: regex
+    target: last_message
+    pattern: '\{[^{}]*"control"\s*:\s*"New Note"[^{}]*"click"\s*:\s*true[^{}]*\}|\{[^{}]*"click"\s*:\s*true[^{}]*"control"\s*:\s*"New Note"[^{}]*\}'
+    match: contains
+
+  - name: one_click_flag
+    type: regex
+    target: last_message
+    pattern: '"click"\s*:\s*true'
+    match: "count:1"
+
+  # The recorder reads a top-level array, not an object that wraps one.
+  - name: no_wrapper_object
+    type: regex
+    target: last_message
+    pattern: '"steps"\s*:'
+    match: not_contains
