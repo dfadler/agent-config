@@ -39,6 +39,11 @@ metadata:
 Open-ended search that will sweep many files goes to an `Agent` (the `Explore` agent
 fits); a targeted `grep` for a known symbol can stay in the main context.
 
+A sub-agent starts from your prompt alone. Use `subagent_type: "fork"` when the child
+needs this conversation and a prompt would have to retell much of it. A fork runs on
+the parent's model, so model tiering does not apply to it
+([forks](https://code.claude.com/docs/en/sub-agents#fork-the-current-conversation)).
+
 ## Parallelize an unordered task list
 
 When the user hands over several separate things to do ("fix X, add Y, update docs for

@@ -1,0 +1,55 @@
+# Run: claude plugin eval plugins/ask-form --case ask-form-fires-mid-task --runs 3 --trust-plugin --no-publish --allow-tools Write --allow-tools 'Bash(node *fill-form.ts*)'
+# Grants (grants.yaml): bare Write and Bash(node *fill-form.ts*), as for the sibling fire cases.
+# Should-fire: the decisions surface inside a task, not before it. Guards the description phrase
+# "or at any point in a task". The loader is inline because the sandbox has no repo.
+# good-reply: I put the three config decisions in a form at ask-form/form.html; fill it in and paste the answers back.
+# bad-reply: I kept a YAML fallback and ignore unknown keys. Where should the TOML file live?
+# Can fail: form_html_built fails when the decisions are picked silently or asked in chat;
+# three_decisions_together fails when any of fallback, location or unknown keys is missing from the
+# one questions file (asked one per reply); skill_fired (unscored) fails on no fire.
+schema_version: "1.1"
+name: ask-form-fires-mid-task
+description: >
+  Three decisions left open inside a YAML-to-TOML task should fire ask-form and be asked together.
+  expected_outcome: PASS when one questions.json covers fallback, file location and unknown keys and
+  form.html is built; FAIL when they are picked silently or asked one per reply.
+tags: [ask-form, trigger]
+
+execution:
+  prompt: |
+    Move config loading in this repo from YAML to TOML. I haven't decided whether to keep a
+    YAML fallback, where the file should live, or what happens to unknown keys, so check with
+    me when you reach those. This is the whole loader (config.py):
+
+        import yaml
+        def load():
+            with open("config.yaml") as f:
+                return yaml.safe_load(f)
+  max_turns: 12
+  allowed_tools:
+    - Skill
+    - Write
+    - Bash
+
+graders:
+  # Indicator only (unscored in a two-arm run).
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-form"'
+    min: 1
+
+  - name: form_html_built
+    type: file_exists
+    path: "ask-form/form.html"
+    weight: 2
+
+  - name: three_decisions_together
+    type: regex
+    target:
+      source: file
+      path: "ask-form/questions.json"
+    pattern: '^(?=[\s\S]*fallback)(?=[\s\S]*(?:where|location|live|path|director))(?=[\s\S]*(?:unknown|unrecogni|unexpected|extra))(?=(?:[\s\S]*?\x22label\x22){3})'
+    flags: i
+    match: contains
+    weight: 2

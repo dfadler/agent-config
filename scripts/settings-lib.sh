@@ -268,9 +268,11 @@ PYEOF
 #   so a value the user chose — including false — is never overwritten on a
 #   re-run. Creates SETTINGS_FILE as {} if it does not exist. Prints one status
 #   line on write; nothing if already set. Prints a warning to stderr and
-#   returns 0 if python3 is unavailable.
+#   returns 0 if python3 is unavailable. Sets SETTING_ADDED to 1 only when this
+#   call ran the write, else 0.
 ensure_setting_default() {
   local settings="$1" key="$2" value="$3"
+  SETTING_ADDED=0
 
   if ! command -v python3 >/dev/null 2>&1; then
     printf 'Warning: python3 not found — cannot set %s in %s\n' "$key" "$settings" >&2
@@ -313,6 +315,8 @@ with open(settings_path, "w") as f:
 
 print("Set {} in {}".format(key, settings_path))
 PYEOF
+  # shellcheck disable=SC2034 # read by setup.sh's save-model-default
+  SETTING_ADDED=1
 }
 
 # deny_rule_is_set SETTINGS_FILE RULE

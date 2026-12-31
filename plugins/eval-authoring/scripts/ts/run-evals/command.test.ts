@@ -10,7 +10,6 @@ import { DEFAULT_JUDGE_MODEL, DEFAULT_MODEL, TIERS } from "./tiers.ts";
 const reporting = {
   outputDir: undefined,
   publishReport: false,
-  keepTemp: false,
 };
 
 const spec = (over: Partial<RunSpec> = {}): RunSpec => ({
@@ -147,7 +146,6 @@ describe("buildCliArgs", () => {
         reporting: {
           outputDir: "o",
           publishReport: true,
-          keepTemp: true,
         },
       }),
     );
@@ -163,7 +161,6 @@ describe("buildCliArgs", () => {
         reporting: {
           outputDir: "out",
           publishReport: false,
-          keepTemp: true,
         },
       }),
     ).join(" ");

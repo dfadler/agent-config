@@ -148,7 +148,7 @@ Node (installs node_modules on demand; the work is a package.json script):
   node-modules      pnpm install --frozen-lockfile
   lint-set-flags lint-claude-md lint-ts typecheck-ts check-skills
   lint-plugin-evals check-vitest-flags check-vitest-v3-names test-ts
-  coverage-ts check-links
+  coverage-ts check-links check-secrets
 Aggregates:
   lint-sh           shellcheck + shfmt + set-flags + CLAUDE.md size
   lint test         lint-sh + lint-py; test-sh + test-py
@@ -266,7 +266,12 @@ coverage() {
     return 0
   fi
   rm -rf "$COVERAGE_DIR"
-  kcov --include-path="$KCOV_INCLUDE" --exclude-pattern="$KCOV_EXCLUDE" \
+  # --bash-dont-parse-binary-dir: at startup kcov scans the directory holding
+  # the command it runs for other bash scripts, reading every file there in
+  # full. For bats that is /usr/local/bin, and bats blocks until the scan is
+  # done. Nothing there is under --include-path, so the scan adds no coverage.
+  kcov --bash-dont-parse-binary-dir \
+    --include-path="$KCOV_INCLUDE" --exclude-pattern="$KCOV_EXCLUDE" \
     "$COVERAGE_DIR" bats scripts/tests
   bash scripts/check-shell-coverage.sh \
     "$(find "$COVERAGE_DIR" -maxdepth 2 -name coverage.json -print -quit)" "$COVERAGE_MIN"
@@ -296,6 +301,7 @@ coverage_py() {
 #                  check-links, check-skills, lint-plugin-evals,
 #                  check-vitest-flags, check-vitest-v3-names, test-ts, coverage-ts
 #   actionlint.yml lint-actions
+#   secret-scan.yml check-secrets
 #
 # Each workflow calls its own subset rather than `check` — shell.yml has no
 # Python installed, and pointing it at an aggregate that had grown a pytest
@@ -304,7 +310,7 @@ check() {
   local t
   for t in lint-sh lint-py structure validate-plugins typecheck test-sh test-py lint-actions coverage coverage-py \
     lint-ts typecheck-ts check-skills lint-plugin-evals check-vitest-flags check-vitest-v3-names \
-    test-ts coverage-ts; do
+    test-ts coverage-ts check-secrets; do
     echo "==> $t"
     run_target "$t"
   done
@@ -319,7 +325,7 @@ pnpm_name() {
     test-ts) echo test ;;
     coverage-ts) echo coverage ;;
     structure) echo check-plugin-structure ;;
-    lint-set-flags | lint-claude-md | check-skills | lint-plugin-evals | check-vitest-flags | check-vitest-v3-names | check-links) echo "$1" ;;
+    lint-set-flags | lint-claude-md | check-skills | lint-plugin-evals | check-vitest-flags | check-vitest-v3-names | check-links | check-secrets) echo "$1" ;;
     *) return 1 ;;
   esac
 }

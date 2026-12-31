@@ -115,10 +115,10 @@ worth avoiding on those grounds even before the mechanism question above.
 
 ## Checks
 
-New scripts are TypeScript (`node script.ts`; see [`testing.md`](testing.md)). Two documented
+New scripts are TypeScript (`node script.ts`; see [`testing.md`](testing.md)). Three documented
 exceptions stay: the bootstrap bash that runs before Node exists or manages the user's `~/.claude`
 (`setup.sh`, `doctor.sh`, `scripts/check-companions.sh` and the libs they source,
-`scripts/session-sync.sh`, which must still work when Node is missing or too old after a pull), and `detached-terminal`'s `agent_term.py` (Node has no stdlib PTY).
+`scripts/session-sync.sh`, which must still work when Node is missing or too old after a pull), `detached-terminal`'s `agent_term.py` (Node has no stdlib PTY), and `demo-recording`'s `ax.swift` (Node cannot call the macOS accessibility API; no gate covers it, so it stays a thin helper and the logic lives in `demo.ts`).
 Those keep the shellcheck/shfmt/bats/kcov and ruff/mypy/pytest gates below
 ([#441](https://github.com/dfadler/agent-config/issues/441)).
 
@@ -143,6 +143,7 @@ bash scripts/ci.sh check   # lint + structure + typecheck + test + actionlint + 
 | `coverage-py` | Re-runs `pytest` under `pytest-cov` and enforces its floor |
 | `lint-ts` / `typecheck-ts` / `test-ts` / `coverage-ts` (`pnpm run lint` / `typecheck` / `test` / `coverage`) | `eslint`, `tsc --noEmit`, Vitest, and its coverage floor over `scripts/ts/` (see [`testing.md`](testing.md)) |
 | `check-skills` (`pnpm run check-skills`) | A skill another skill references must have a `## Contract` (Input/Output), and references must resolve ([`docs/skill-composition.md`](./skill-composition.md)); the `tier-policy` paragraph in `docker` and `linux-administration` must be identical |
+| `check-secrets` (`pnpm run check-secrets`) | No secret, private-network hostname, carrier-grade NAT address, real home path or non-reserved email in any tracked file (see [Secret scan](#secret-scan)) |
 | `fmt` | Rewrites sources to the repo's `shfmt` / `ruff` style |
 | `lint-actions` | `actionlint` over `.github/workflows/` |
 
@@ -191,6 +192,44 @@ binaries are shimmed to fail loudly, so a test can never touch your real `~/.cla
 even though `setup.sh`'s whole job is writing symlinks into it. The `pytest` suite
 forks real PTYs, with `AGENT_TERM_STATE` redirected per test and every session torn
 down in a fixture, so it can't collide with a live session either.
+
+### Secret scan
+
+This repo is public, so every pull request (and every push to `main`) is scanned by
+`secret-scan.yml`, part of the required `all-checks` gate. Run the same scan locally (Node only,
+nothing else to install):
+
+```bash
+pnpm run check-secrets                             # every tracked file
+pnpm run check-secrets --commits origin/main..HEAD # plus every line your commits add
+```
+
+It fails on a secret (private key block, provider token, bearer token, a password in a URL, a
+long literal assigned to a `key`/`token`/`secret`/`password` name) and on a string that names a
+person or a machine: a private-network hostname, a carrier-grade NAT address (`100.64.0.0/10`), a
+home path with a real name, a non-reserved email. The report is `file:line: rule` and never the
+value, because CI logs are public too.
+
+A path is checked too (every rule but `email`, plus `unsafe-path` for one that could act on a CI
+log: control or format characters, `::` or `##[`), and a path that matches a rule is never printed:
+the report shows `(tracked file with blob <id>, name withheld)`, which
+`git ls-files -s | grep <id>` resolves, or for a commit `git show --stat <commit>`. With
+`--commits`, the range needs a revision on both sides and at least one commit; otherwise the scan
+exits 2 instead of reporting clean.
+
+Write examples with reserved values, which pass: `example.com`, `host.tail0000.ts.net`,
+`/Users/you`, `/home/runner`, `<token>`. For a real false positive (a scanner's own test
+fixture, say), add a `<rule> <path>` line to `.secret-scan-allow` with a comment saying why; the
+path is exact and `*` allows every rule in that file. A comment is a whole line that starts
+with `#`; a `#` after a rule and path is part of the path. A real secret is not a false positive:
+rotate it, since the commit stays readable after the line is removed.
+
+It exits 1 when it finds something, and 2 when a file or git could not be read, because the scan
+is then incomplete.
+
+It scans the tree and, on a pull request, that pull request's commits; it does not scan older
+history or commit messages. GitHub secret scanning and push protection run alongside it. Deny
+terms and the opt-in pre-commit hook remain `pnpm run check-pii` (`plugins/pii-cleanup`).
 
 ## Plugin evals
 

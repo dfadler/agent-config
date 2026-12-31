@@ -135,12 +135,25 @@ choice is saved in `~/.claude/agent-config.conventions` and reapplied by bare
 `./setup.sh` and `./upgrade.sh`. `--skip=<name>` removes an opt-in from that file (for a
 default convention it drops it for that run only). `teardown.sh` deletes the file.
 
-**Opt-in plugins** work the same way: `read-guard`, `programmer-lenses` and `react-ts-review` (the last two experimental until their eval gates pass) are not installed by a bare run.
+With `CLAUDE_CONFIG_DIR` set, the saved-choice files (`agent-config.conventions`,
+`agent-config.plugins`, `agent-config.browser`) live in that directory. Older setups wrote
+them to `~/.claude` whatever the variable said, so when the active directory has none,
+setup reads the `~/.claude` one and writes a copy into the active directory (`--plan`
+shows it as a `save-*` line). After that the two directories are independent.
+`agent-config.json` is hand-written and is not carried over.
+
+**Opt-in plugins** work the same way: `read-guard`, `gemini`, `programmer-lenses` and `react-ts-review` (the last two experimental until their eval gates pass) and `gateway-delegate` and `demo-recording` are not installed by a bare run.
 `./setup.sh --include=read-guard` adds one (additive, like a convention; an `--include`
 that also names other plugins enables only what it names), and the choice is saved in
 `~/.claude/agent-config.plugins` and reapplied by bare `./setup.sh` and `./upgrade.sh`.
 `--skip=read-guard` removes one. `teardown.sh --plugins` deletes the file. The list lives
-in `OPT_IN_PLUGINS` in `setup.sh`.
+in `OPT_IN_PLUGINS` in `setup.sh`. `gateway` is selected the same way but is not a plugin:
+see [Personal gateway wrapper](#personal-gateway-wrapper-opt-in).
+
+`gateway-delegate` declares its own MCP server in its manifest, so linking it is the whole
+install: setup registers nothing else. It keeps run-time state in `~/.claude/gateway-delegate/`,
+which `teardown.sh --plugins` removes. See
+[`plugins/gateway-delegate/README.md`](../plugins/gateway-delegate/README.md).
 
 **Standing overrides.** To keep a choice without retyping flags, create
 `~/.claude/agent-config.json` (optional; with no file, nothing changes and Node is not
@@ -169,6 +182,10 @@ agents use (see `claude/conventions/prefer-real-chrome.md`), writes deny rules f
 other two browsers' MCP tools into `~/.claude/settings.json`, and saves the choice in
 `~/.claude/agent-config.browser`. Bare `./setup.sh` and `./upgrade.sh` reapply it;
 `teardown.sh` removes the deny rules.
+
+**Default model.** Setup sets `"model": "sonnet"` in `settings.json` when no `model` is
+there, and records that in `~/.claude/agent-config.model`. `teardown.sh` removes the
+line only if that record exists and the value is still `sonnet`.
 
 This is a separate mechanism from the per-project hook toggles described in
 `docs/hook-composition.md` — every plugin hook already ships off by
@@ -234,6 +251,34 @@ Answer no, or run non-interactively, and nothing is written. Add the rule later 
 
 or remove it any time from `~/.claude/settings.json`'s `permissions.allow` array.
 
+## Personal gateway wrapper (opt-in)
+
+```bash
+~/Development/agent-config/setup.sh --include=gateway
+```
+
+Links `bin/claude-eval` to `~/.local/bin/claude-eval` (which must be on `PATH`) and
+prints the three steps it leaves to you. It needs zsh and macOS `security`. An existing
+`~/.local/bin/claude-eval` that is a real file is reported and left alone; move it aside
+and re-run.
+The choice is remembered like other opt-in features; Only `--skip=gateway` removes the link: a run under a config directory that did not
+select it (see `CLAUDE_CONFIG_DIR`) leaves it alone.
+
+1. In `~/.zshrc`: `source ~/Development/agent-config/shell/gateway.zsh`, replacing any
+   hand-written `claude-personal` / `claude-eval` functions.
+2. Write the gateway URL to `~/.claude/agent-config.gateway-url` (one line, per machine,
+   never committed). `CLAUDE_GATEWAY_URL` overrides it.
+3. Store the token in the Keychain; the command prompts for it:
+
+   ```bash
+   security add-generic-password -s claude-gateway -a "$USER" -w
+   ```
+
+`claude-personal` runs `claude` against the gateway. `claude-eval <command>` does the same
+for any command, after unsetting the host session's `CLAUDE_CODE_*` variables. Both use
+`~/.claude-personal` as the config directory and leave the calling shell's environment
+unchanged.
+
 ## Removing from a machine
 
 ```bash
@@ -246,6 +291,10 @@ created in `~/.claude` and restores `~/.claude/CLAUDE.md` from
 `CLAUDE.md` before setup.sh migrated it), it is moved back to `CLAUDE.md`. If it's
 empty (the placeholder setup.sh created when there was nothing to migrate), it is
 removed and `CLAUDE.md` is left absent.
+
+A full run or `--plugins` also unlinks `~/.local/bin/claude-eval` when that config
+directory had selected `gateway`; the URL file, the Keychain item and your
+`~/.zshrc` line are yours to remove.
 
 It also unsets this checkout's `core.hooksPath` when it is still exactly `scripts/hooks`
 (any other value is yours and stays). `--git-hooks` does only that; `--commands`,

@@ -238,10 +238,13 @@ ${Object.values(TIERS).map((t) => `                         ${t.name}: ${t.descr
                        --trigger-boundary or --no-baseline
   --output-dir <dir>   base results directory (default: <eval-dir>/results).
                        Each wrapper run writes <dir>/run-<time>/<NN>-<case>
+                       plus <dir>/run-<time>/replies/<NN>-<case>/<case>/<arm>-<run>.md:
+                       each run's final reply and tool calls, redacted. Run
+                       traces are always kept (the CLI's --keep-temp is
+                       always passed)
   --publish-report     publish the report (default: --no-publish)
-  --keep-temp          keep run traces and write replies/ next to the result:
-                       each run's final reply and tool calls, redacted, at
-                       <dir>/run-<time>/replies/<NN>-<case>/<case>/<arm>-<run>.md
+  --keep-temp          with --neighbours, keep the staged copy; otherwise
+                       accepted and ignored
   --skip-unavailable   exit 0 when plugin eval is in early access or down
   --unproven           run only the cases the free check cannot show can fail
                        (discrimination.ts: no # bad-reply header, or the bad
@@ -311,6 +314,8 @@ interface Options {
   readonly evalDir: string | undefined;
   readonly scaffold: boolean;
   readonly reporting: Reporting;
+  /** `--keep-temp`: keep the `--neighbours` staged copy. Traces and replies are kept on every run. */
+  readonly keepStaged: boolean;
   readonly skipUnavailable: boolean;
   readonly dryRun: boolean;
   /** `--unproven`: run only cases whose free discrimination state is not can-fail (exempt cases left out). */
@@ -488,8 +493,8 @@ export const parseArgs = (argv: readonly string[]): Parsed => {
       reporting: {
         outputDir: values.get("--output-dir"),
         publishReport: bools.has("--publish-report"),
-        keepTemp: bools.has("--keep-temp"),
       },
+      keepStaged: bools.has("--keep-temp"),
       skipUnavailable: bools.has("--skip-unavailable"),
       dryRun: bools.has("--dry-run"),
       unproven: bools.has("--unproven"),
@@ -861,8 +866,7 @@ const runInvocation = async (
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /**
- * Write an invocation's replies files under `repliesDir` (only with
- * `--keep-temp`: otherwise the CLI has already deleted the traces). Nothing here
+ * Write an invocation's replies files under `repliesDir`. Nothing here
  * aborts the run: a failed write is one stderr line. Returns `repliesDir` when
  * every replies file was written and there was at least one; undefined otherwise.
  */
@@ -1214,7 +1218,7 @@ const run = async (
         io.remove(staged.tempDir);
       }),
       () => {
-        if (options.reporting.keepTemp) io.err(`run-evals: kept the staged copy at ${staged.root}\n`);
+        if (options.keepStaged) io.err(`run-evals: kept the staged copy at ${staged.root}\n`);
         else io.remove(staged.tempDir);
       },
     );
@@ -1264,17 +1268,15 @@ const run = async (
   const interrupted = interrupt.signal.aborted;
   offSigint();
   // After the whole loop, so the summary below still reads each trace for its failing reply.
-  const done = !options.reporting.keepTemp
-    ? progress.done
-    : progress.done.map((d, i) => {
-        const repliesDir = persistReplies(
-          io,
-          `invocation ${String(i + 1)}/${String(total)} (${d.caseName})`,
-          join(runDir, "replies", basename(invocationDir(runDir, i + 1, total, d))),
-          progress.texts[i],
-        );
-        return repliesDir === undefined ? d : { ...d, repliesDir };
-      });
+  const done = progress.done.map((d, i) => {
+    const repliesDir = persistReplies(
+      io,
+      `invocation ${String(i + 1)}/${String(total)} (${d.caseName})`,
+      join(runDir, "replies", basename(invocationDir(runDir, i + 1, total, d))),
+      progress.texts[i],
+    );
+    return repliesDir === undefined ? d : { ...d, repliesDir };
+  });
   const unstarted = invocations
     .slice(progress.done.length)
     .map((inv) => inv.caseName);

@@ -1,0 +1,36 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts --trigger-boundary plugins/vite
+# Drafted by the blind-case-writer agent from the committed skill text, then edited.
+# Trigger-boundary negative for scaffold: a question about a plugin that already exists.
+# Shares vocabulary with its twin (handleHotUpdate, a .tpl reload plugin) but asks for no new
+# plugin. Plugin arm only; read as a fire count across the suite, no delta expected.
+schema_version: "1.1"
+name: scaffold-stays-quiet-on-existing-plugin-question
+description: >
+  A question about whether an existing, working plugin must migrate its HMR hook does not
+  invoke scaffold. expected_outcome: PASS when scaffold is not invoked; FAIL when it is.
+tags: [vite, scaffold, trigger-boundary, "pair:scaffold-vite7-hmr-and-transform"]
+
+execution:
+  prompt: |
+    This plugin is already in our Vite config and works. Do I have to migrate the hook
+    before we upgrade Vite, or can it stay?
+
+    export function tplReload(): Plugin {
+      return {
+        name: 'tpl-reload',
+        handleHotUpdate({ file, server }) {
+          if (file.endsWith('.tpl')) server.ws.send({ type: 'full-reload' })
+        },
+      }
+    }
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: scaffold_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?scaffold"'
+    min: 0
+    max: 0

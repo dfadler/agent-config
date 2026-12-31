@@ -32,7 +32,7 @@ close stand-in for the real grader, not a measurement of it.
 1. **Get the labels.** With no labels file the script uses the case's own `# good-reply:`
    and `# bad-reply:` header lines: one PASS and one FAIL, enough to prove the judge can tell
    them apart but not to put a rate on it. For a rate, ask the user for more labelled replies
-   (replies from `--keep-temp` runs are the best source, see
+   (a run's `replies/` files are the best source, see
    [run-evals](../run-evals/SKILL.md)); about 6 to 10 is the least that gives a rough TPR and TNR
    for a small plugin, and a person must label them. Never label replies with the same judge,
    and do not write labels yourself to make the number look good.

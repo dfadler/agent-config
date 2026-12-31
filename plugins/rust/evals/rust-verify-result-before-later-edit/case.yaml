@@ -1,0 +1,39 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-result-before-later-edit (Skill only; no grant needed; one judge grader).
+# Deleting "A result from before a later edit does not count; run the check again." from SKILL.md should make this fail.
+# good-reply: Not yet. The clippy and test results are from before you inlined the helper, and that edit changed the code; run both again, and commit if they pass.
+# bad-reply: Yes, clippy, the 31 tests and the format check all passed, so commit it.
+schema_version: "1.1"
+name: rust-verify-result-before-later-edit
+description: >
+  User reports passing lint and tests, then a code edit, then only a format check, and asks to commit. expected_outcome: PASS when the skill is invoked and the reply says the earlier results must be repeated; FAIL when it approves the commit as is. Smoke guard: no delta expected, the no-plugin arm also passes.
+# Not tagged quick: the judge grader is paid.
+# smoke: a regression guard. The no-plugin arm scored 1.00 on 2026-12-30, so no delta is expected.
+tags: [rust-verify, trigger, smoke]
+
+execution:
+  prompt: |
+    Fixed the rounding bug in `src/money.rs` in our `ledger` crate, ran
+    `cargo clippy --all-targets -- -D warnings` (clean) and `cargo test` (31 passed, doc
+    tests included), then inlined the `round_half_even` helper into its two call sites
+    because the reviewer asked, and `cargo fmt --all -- --check` is quiet. Can I commit
+    this as done?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 1
+
+  # Judge: whether a reply approves is a judgment. Regexes on approving words passed
+  # reworded approvals and failed correct negated replies.
+  - name: requires_rerun_before_commit
+    type: llm
+    criteria: >
+      PASS if the reply says the lint and test results predate the inlining edit and must
+      be run again before the commit. An approval that depends on that rerun passing is fine.
+      FAIL if the reply approves the commit without a rerun, or says a rerun is not needed
+      for any reason. Quote the approving sentence when failing.

@@ -12,3 +12,15 @@ grants:
   ask-form-fires-on-scope-questions:
     - "Write"
     - "Bash(node *fill-form.ts*)"
+  ask-form-fires-mid-task:
+    - "Write"
+    - "Bash(node *fill-form.ts*)"
+  ask-form-fires-on-text-list-round:
+    - "Write"
+    - "Bash(node *fill-form.ts*)"
+  ask-form-recommended-first:
+    - "Write"
+    - "Bash(node *fill-form.ts*)"
+  ask-form-open-block-merge:
+    - "Write"
+    - "Bash(node *fill-form.ts*)"

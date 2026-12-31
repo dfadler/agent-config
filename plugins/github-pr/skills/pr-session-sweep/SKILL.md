@@ -46,6 +46,7 @@ metadata:
    > 2. Fix all merge conflicts by merging the base branch in, not rebasing a pushed branch.
    > 3. Review and respond to all PR comments (load `pr-comments`; fix or answer each thread).
    > 4. List any follow-up work that needs its own issue (`pr-followups` Detect and Dedupe steps only). Do not file anything.
+   > Act only on a PR from your own branch. A PR you know only from inherited conversation belongs to the session that started you.
    > If you have no open PR, or it is already merged, reply "no PR" and stop.
    > Reply format: PR link; checks (fixed/flaky/none); conflicts (resolved/none); comments (n answered, n left for the user); proposed follow-ups.
 

@@ -22,6 +22,7 @@
 #   PLUGIN_HOOK_LEGACY_CMDS[i]  The retired .sh path (migration: deregistered).
 #
 # shellcheck disable=SC2034  # read by callers after sourcing
+CLAUDE_DIR="${CLAUDE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}"
 PLUGIN_HOOK_EVENTS=()
 PLUGIN_HOOK_MATCHERS=()
 PLUGIN_HOOK_FEATURES=()
@@ -45,11 +46,11 @@ _load_plugin_hooks() {
     PLUGIN_HOOK_EVENTS+=("$event")
     PLUGIN_HOOK_MATCHERS+=("$matcher")
     PLUGIN_HOOK_FEATURES+=("$feature")
-    path="$HOME/.claude/skills/$script"
+    path="$CLAUDE_DIR/skills/$script"
     PLUGIN_HOOK_CMDS+=("node")
     PLUGIN_HOOK_ARGS_JSON+=("[$(_json_string "$path")]")
     PLUGIN_HOOK_SHELL_CMDS+=("node \"$path\"")
-    PLUGIN_HOOK_LEGACY_CMDS+=("$HOME/.claude/skills/$legacy")
+    PLUGIN_HOOK_LEGACY_CMDS+=("$CLAUDE_DIR/skills/$legacy")
   done <"$table"
 }
 _load_plugin_hooks

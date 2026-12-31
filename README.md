@@ -28,6 +28,9 @@ automatically, with no per-project copy to keep in sync.
   - `code-review/` — `review-branch` skill: an adversarial review of the checked-out
     branch with serious findings re-checked before reporting. Needs
     `adversarial-reviewer`.
+  - `demo-recording/` — off by default (`./setup.sh --include=demo-recording`). `demo-recording`
+    skill that records a demo video of a macOS desktop app and draws a coachmark (an outlined
+    control and a caption) for each step. macOS only; needs `swiftc` and `ffmpeg`.
   - `detached-terminal/` — run and drive an interactive terminal (TUI, REPL,
     alternate-screen app) on a headless PTY without stealing focus. Requires `pyte`.
   - `inline-widgets/` — add or audit inline-widget output in skills, with a text
@@ -43,6 +46,9 @@ automatically, with no per-project copy to keep in sync.
   - `five-whys/` — `five-whys` skill that traces a problem to a root cause this repo
     can fix, asking why up to five times with evidence for each answer. Runs on its
     own or from another skill.
+  - `gemini/` — off by default (`./setup.sh --include=gemini`). `ask-gemini` skill that asks
+    Google's Gemini through the Antigravity CLI (`agy`) from Claude Code, on the account each
+    Claude instance is set up with (`scripts/ts/gemini.ts setup`). Sends the prompt to Google.
   - `gh-attach-image/` — upload local images and videos to GitHub's
     user-attachments endpoint so they render inline in PR/issue bodies.
   - `gh-untrusted/` — read GitHub issues, PRs and review threads as labeled JSON
@@ -78,6 +84,9 @@ automatically, with no per-project copy to keep in sync.
     `react-state` skill for writing and reviewing React component and hook state:
     derived instead of mirrored state, status unions over boolean flags, state
     placement, and memoization that depends on whether the React Compiler is on.
+  - `rust/` — the checks to run after a Rust change (format, lint, tests, doc
+    tests, minimum Rust version) and the Cargo rule for `default-features` on a workspace-inherited
+    dependency.
   - `screen-capture/` — screenshot (PNG) and walkthrough video (MP4) capture,
     before/after comparison, Lighthouse, and attach skills for PR/issue visual
     verification. Uses `gh-attach-image` to upload results.
@@ -102,7 +111,8 @@ automatically, with no per-project copy to keep in sync.
     report-only agents (`test-quality-reviewer`, experimental, and `flaky-test-investigator`)
     for writing and reviewing Vitest tests and reproducing flaky ones.
   - `worktree-core/` — `git-worktree-usage` skill plus hooks that enforce worktree
-    isolation and auto-prune merged worktrees.
+    isolation and auto-prune merged worktrees, and the `reevaluate` skill (sync a
+    branch with its base, then re-check the session's assumptions).
 - `docs/` — reference material for this repo's own tooling and CI.
 
 See [`docs/plugin-loading.md`](docs/plugin-loading.md) for how a plugin directory

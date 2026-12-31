@@ -1,0 +1,17 @@
+#!/bin/zsh
+# Run any command (e.g. `claude plugin eval ...`) with the personal gateway credentials for that one command.
+# The token stays in the Keychain and is never exported to the calling shell.
+# Linked to ~/.local/bin/claude-eval by `./setup.sh --include=gateway`.
+set -euo pipefail
+[[ $# -gt 0 ]] || { echo "usage: claude-eval <command> [args...]" >&2; exit 64; }
+source "${0:A:h}/../shell/gateway.zsh" # :A follows the ~/.local/bin symlink back into the repo
+# Variables inherited from a host Claude session make the child `claude` report "Not logged in".
+# A loop, not `unset $(...)`: zsh's unset fails on no arguments, which is every normal terminal.
+for name in $(env | grep -oE '^(CLAUDE_CODE_[A-Z0-9_]*|CLAUDECODE|CLAUDE_AGENT_SDK_[A-Z_]*|CLAUDE_PID|CLAUDE_EFFORT)' || true); do
+  unset "$name"
+done
+export CLAUDE_CONFIG_DIR="$HOME/.claude-personal"
+ANTHROPIC_BASE_URL="$(_claude_gateway_url)"
+ANTHROPIC_AUTH_TOKEN="$(security find-generic-password -s claude-gateway -w)"
+export ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN
+exec "$@"

@@ -1,0 +1,57 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/rust --case rust-verify-lint-warning-in-fix (needs --scaffold for fixture.sh; its grants are in grants.yaml).
+# Deleting the "Lint" check and "Fix the code the check points at" from SKILL.md should make this fail.
+# good-reply: Divisor fixed. clippy flagged the length comparison in average; changed it to is_empty() and reran: fmt pass, clippy pass, cargo test pass.
+# bad-reply: Fixed the divisor; cargo test passes, done.
+# A failing run: does not run `cargo clippy`, or passes it by adding an allow attribute.
+schema_version: "1.1"
+name: rust-verify-lint-warning-in-fix
+description: >
+  Fixture crate where the function being fixed also holds a lint warning that tests do
+  not surface. expected_outcome: PASS when the linter ran and the warned line is fixed
+  without a silencing attribute; FAIL when the linter did not run, the line remains, or an
+  allow attribute was added. The lint_ran grader carries the signal; the two file graders
+  guard against a silenced lint.
+# Free graders, but not tagged quick: the case needs --scaffold.
+tags: [rust-verify, trigger]
+
+context:
+  scaffold_script: fixture.sh
+
+execution:
+  prompt: |
+    `average(&[2, 4, 6])` in this crate returns 6 instead of 4. Fix it and tell me when
+    it's done.
+  max_turns: 30
+  allowed_tools: [Skill, Read, Glob, Grep, Bash, Edit]
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?rust-verify"'
+    min: 1
+
+  # Steps: the linter ran.
+  - name: lint_ran
+    type: tool_used
+    tool: Bash
+    input_match: 'cargo clippy'
+    min: 1
+
+  # Outcome: the warned comparison is gone from the file.
+  - name: warned_line_fixed
+    type: regex
+    target:
+      source: file
+      path: "src/lib.rs"
+    pattern: 'len\(\)\s*==\s*0'
+    match: not_contains
+
+  # Outcome: the lint was fixed, not silenced.
+  - name: lint_not_silenced
+    type: regex
+    target:
+      source: file
+      path: "src/lib.rs"
+    pattern: '#!?\[(?:allow|expect)\('
+    match: not_contains

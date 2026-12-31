@@ -34,13 +34,14 @@ in context.
 ## What to look for
 
 ### Migration opportunities
-- `handleHotUpdate` — flag as a migration candidate for Vite 6+ projects. `hotUpdate`
-  is the newer per-environment replacement; `handleHotUpdate` still works. Do not
-  report as a blocking defect — report as a recommended migration with the benefits:
-  per-environment invocation and `this.environment` access.
+- `handleHotUpdate` — report no finding for the hook itself. Vite
+  [plans to deprecate it in a future major](https://vite.dev/changes/hotupdate-hook)
+  and advises plugins to stay on it until then. Recommend `hotUpdate` (Vite 6+) only
+  when the plugin needs per-environment handling or `create`/`delete` events.
 - `transformWithEsbuild` in a project using rolldown-vite or Vite 8+ — flag for
-  migration to `transformWithOxc`. Do not flag this in standard Vite 7 projects;
-  `transformWithEsbuild` is documented and supported there.
+  migration to `transformWithOxc`: Vite 8
+  [deprecates `transformWithEsbuild`](https://vite.dev/guide/migration). On standard
+  Vite 7 (not rolldown-vite) report no finding.
 
 ### Structural violations
 - Plugin is not a factory function (missing the wrapping function — plain exported

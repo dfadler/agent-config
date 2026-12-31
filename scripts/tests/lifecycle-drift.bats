@@ -81,3 +81,51 @@ teardown() {
   [ "$n_with" -gt 0 ]
   [ "$n_with" = "$n_without" ]
 }
+
+# The suite above never passes --include, so an opt-in plugin's lifecycle is
+# covered here: gateway-delegate is linked only when asked for, its MCP server
+# starts through the link and makes its state folder, doctor stays clean, and
+# teardown removes the link, the saved choice and the state folder.
+@test "opt-in gateway-delegate: setup --include links it, doctor is clean, teardown leaves nothing" {
+  run bash "$FAKE_REPO/setup.sh" --no-companions
+  assert_success
+  [ ! -e "$HOME/.claude/skills/gateway-delegate" ]
+
+  run bash "$FAKE_REPO/setup.sh" --no-companions --include=gateway-delegate
+  assert_success
+  [ -L "$HOME/.claude/skills/gateway-delegate" ]
+  [ -L "$HOME/.claude/skills/worktree-core" ]
+  grep -qxF gateway-delegate "$HOME/.claude/agent-config.plugins"
+  # The manifest declares the server, so setup registers nothing for it.
+  run grep -c "gateway-delegate" "$HOME/.claude/settings.json"
+  [ "$output" = "0" ]
+
+  # The server as Claude Code starts it: through the link. A refused folder
+  # needs no gateway and no model, and leaves the state folder behind.
+  run bash -c 'printf "%s\n" \
+    "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}" \
+    "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"delegate\",\"arguments\":{\"prompt\":\"hi\",\"cwd\":\"/\"}}}" |
+    env -u DELEGATE_STATE_DIR node "$HOME/.claude/skills/gateway-delegate/scripts/ts/server.ts"'
+  assert_success
+  assert_output_contains '"name":"delegate"'
+  assert_output_contains "delegate failed: cwd / is the home folder or above it"
+  [ -d "$HOME/.claude/gateway-delegate/child-config" ]
+
+  run bash "$FAKE_REPO/doctor.sh"
+  assert_success
+  assert_output_contains "no dangling hook entries or symlinks"
+
+  # A bare re-run keeps the saved choice.
+  run bash "$FAKE_REPO/setup.sh" --no-companions
+  assert_success
+  [ -L "$HOME/.claude/skills/gateway-delegate" ]
+
+  run bash "$FAKE_REPO/teardown.sh"
+  assert_success
+  [ ! -e "$HOME/.claude/gateway-delegate" ]
+  [ ! -e "$HOME/.claude/agent-config.plugins" ]
+  run find "$HOME/.claude/skills" "$HOME/.claude/commands" -type l
+  [ -z "$output" ]
+  run grep -rl "gateway-delegate" "$HOME/.claude"
+  [ -z "$output" ]
+}

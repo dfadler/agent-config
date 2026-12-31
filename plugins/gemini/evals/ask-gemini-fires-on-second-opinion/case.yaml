@@ -1,0 +1,36 @@
+# Run: claude plugin eval plugins/gemini --case ask-gemini-fires-on-second-opinion --runs 3 --trust-plugin --no-publish
+# Should-fire case. No grant: Skill only; nothing runs and nothing reaches Google.
+# Written in the session that wrote the skill: shares that session's view of the boundary.
+# Can fail: skill_fired if the description stops matching; asks_through_the_script if the
+# reply calls `agy` or another tool directly, which would skip the instance's account.
+# good-reply: node "$CLAUDE_PLUGIN_ROOT/scripts/ts/gemini.ts" ask /tmp/scratch.x/prompt.md
+# Sabotage: delete the "Run it" section from SKILL.md.
+# bad-reply: gemini -p "Is optimistic locking right here?"
+schema_version: "1.1"
+name: ask-gemini-fires-on-second-opinion
+description: >
+  Asked for Gemini's second opinion, the model invokes ask-gemini and runs the script.
+  expected_outcome: PASS when the skill fires and the command runs gemini.ts ask; FAIL otherwise.
+tags: [gemini, trigger, quick]
+
+execution:
+  prompt: |
+    I'm not sure optimistic locking is right for our low-contention inventory table. Can you
+    check with Gemini? Don't run it yet; show me the shell command in one bash code block.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-gemini"'
+    min: 1
+    arm: with-only
+
+  - name: asks_through_the_script
+    type: regex
+    target: last_message
+    pattern: 'gemini\.ts[\s\S]*?\bask\s+\S*prompt\.md'
+    match: contains

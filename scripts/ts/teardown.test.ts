@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -14,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
+import { removeDelegateState,
   MANAGED_BEGIN,
   MANAGED_END,
   parseArgs,
@@ -46,7 +47,7 @@ const isLink = (p: string): boolean => {
 const run = (flags: readonly string[] = []): number => {
   const o = parseArgs(flags);
   if (typeof o === "string" || "bad" in o) throw new Error("bad flags");
-  return teardown(o, home, repo, (l) => lines.push(l));
+  return teardown(o, home, claude(), repo, (l) => lines.push(l));
 };
 const managed = (extra = ""): string =>
   `${MANAGED_BEGIN}\n@CLAUDE.personal.md\n@${repo}/claude/CLAUDE.md\n${MANAGED_END}\n${extra}`;
@@ -148,6 +149,27 @@ describe("CLAUDE.md", () => {
     expect(lines).toContain(`Removed ${claude("agent-config.conventions")}`);
   });
 
+  it.each([
+    ["removes the model setup seeded", true, "sonnet", false],
+    ["keeps a model the user changed", true, "opus", true],
+    ["keeps a sonnet that setup did not add", false, "sonnet", true],
+  ])("%s", (_name, seeded, model, kept) => {
+    write(claude("settings.json"), JSON.stringify({ model, theme: "dark" }));
+    if (seeded) write(claude("agent-config.model"), "sonnet\n");
+    run(["--claude-md"]);
+    const settings: unknown = JSON.parse(readFileSync(claude("settings.json"), "utf8"));
+    expect(settings).toEqual(kept ? { model, theme: "dark" } : { theme: "dark" });
+    expect(existsSync(claude("agent-config.model"))).toBe(false);
+  });
+
+  it("fails and keeps the record when settings.json cannot be written", () => {
+    write(claude("settings.json"), JSON.stringify({ model: "sonnet" }));
+    write(claude("agent-config.model"), "sonnet\n");
+    chmodSync(claude("settings.json"), 0o444);
+    expect(() => run(["--claude-md"])).toThrow(/EACCES|EPERM/);
+    expect(existsSync(claude("agent-config.model"))).toBe(true);
+  });
+
   it("preserves user additions below the managed section", () => {
     write(claude("CLAUDE.md"), managed("\nUser-added: custom\n"));
     run();
@@ -223,6 +245,46 @@ describe("symlinks", () => {
     run();
     expect(existsSync(claude("agent-config.plugins"))).toBe(false);
     expect(lines).toContain(`Removed ${claude("agent-config.plugins")}`);
+  });
+
+  it("removes the gateway-delegate state folder with the plugin links", () => {
+    installLinks();
+    write(claude("gateway-delegate/child-config/projects/session.jsonl"), "{}\n");
+    mkdirSync(claude("gateway-delegate/empty-cwd"));
+    write(claude("gateway-delegate-notes/mine.txt"), "keep\n");
+    run(["--plugins"]);
+    expect(existsSync(claude("gateway-delegate"))).toBe(false);
+    expect(lines).toContain(`Removed ${claude("gateway-delegate")}`);
+    expect(readFileSync(claude("gateway-delegate-notes/mine.txt"), "utf8")).toBe("keep\n");
+  });
+
+  it("leaves a gateway-delegate symlink or file alone, and what the link points at", () => {
+    installLinks();
+    write(join(sandbox, "elsewhere", "precious.txt"), "keep\n");
+    symlinkSync(join(sandbox, "elsewhere"), claude("gateway-delegate"));
+    run();
+    expect(isLink(claude("gateway-delegate"))).toBe(true);
+    expect(existsSync(join(sandbox, "elsewhere", "precious.txt"))).toBe(true);
+    rmSync(claude("gateway-delegate"));
+    write(claude("gateway-delegate"), "a file\n");
+    run();
+    expect(readFileSync(claude("gateway-delegate"), "utf8")).toBe("a file\n");
+  });
+
+  it("leaves the default install's state alone when tearing down another config folder", () => {
+    const other = join(sandbox, "claude-other");
+    mkdirSync(join(other, "gateway-delegate"), { recursive: true });
+    mkdirSync(claude("gateway-delegate"), { recursive: true });
+    removeDelegateState(other, () => undefined);
+    expect(existsSync(join(other, "gateway-delegate"))).toBe(false);
+    expect(existsSync(claude("gateway-delegate"))).toBe(true);
+  });
+
+  it("keeps the gateway-delegate state folder when plugins are not torn down", () => {
+    installLinks();
+    mkdirSync(claude("gateway-delegate"), { recursive: true });
+    run(["--commands", "--claude-md"]);
+    expect(existsSync(claude("gateway-delegate"))).toBe(true);
   });
 
   it("is idempotent: a second run reports nothing but Done.", () => {
@@ -449,5 +511,50 @@ describe("./teardown.sh end to end (spawns the shim)", () => {
     });
     expect(r.status).toBe(4);
     expect(r.stderr).toContain("Node 22.18 or newer is required");
+  });
+});
+
+describe("a separate config dir", () => {
+  it("removes the gateway wrapper only when that dir had selected it", () => {
+    const dest = join(home, ".local", "bin", "claude-eval");
+    mkdirSync(join(dest, ".."), { recursive: true });
+    symlinkSync(join(repo, "bin", "claude-eval"), dest);
+    const o = { commands: false, plugins: true, claudeMd: false, gitHooks: false };
+    const run = (dir: string): number => teardown(o, home, dir, repo, (l) => lines.push(l));
+    run(join(home, ".claude-other"));
+    expect(isLink(dest)).toBe(true);
+    write(claude("agent-config.plugins"), "# saved\ngateway\n");
+    run(claude());
+    expect(isLink(dest)).toBe(false);
+  });
+  it("unlinks and restores under claudeDir and leaves HOME/.claude alone", () => {
+    const other = join(sandbox, "other-config");
+    write(join(other, "CLAUDE.personal.md"), "mine\n");
+    write(join(other, "agent-config.conventions"), "x\n");
+    write(claude("agent-config.conventions"), "x\n");
+    const skills = join(other, "skills");
+    mkdirSync(skills, { recursive: true });
+    mkdirSync(join(repo, "plugins", "demo"), { recursive: true });
+    symlinkSync(join(repo, "plugins", "demo"), join(skills, "demo"));
+    const o = parseArgs([]);
+    if (typeof o === "string" || "bad" in o) throw new Error("bad flags");
+    expect(teardown(o, home, other, repo, (l) => lines.push(l))).toBe(0);
+    expect(isLink(join(skills, "demo"))).toBe(false);
+    expect(existsSync(join(other, "agent-config.conventions"))).toBe(false);
+    expect(readFileSync(join(other, "CLAUDE.md"), "utf8")).toBe("mine\n");
+    expect(existsSync(claude("agent-config.conventions"))).toBe(true);
+  });
+
+  it("./teardown.sh reads CLAUDE_CONFIG_DIR", () => {
+    const other = join(sandbox, "other-config");
+    write(join(other, "agent-config.conventions"), "x\n");
+    write(claude("agent-config.conventions"), "x\n");
+    const r = spawnSync("bash", [join(REAL_ROOT, "teardown.sh"), "--claude-md"], {
+      encoding: "utf8",
+      env: { PATH: process.env["PATH"] ?? "", HOME: home, CLAUDE_CONFIG_DIR: other },
+    });
+    expect(r.status).toBe(0);
+    expect(existsSync(join(other, "agent-config.conventions"))).toBe(false);
+    expect(existsSync(claude("agent-config.conventions"))).toBe(true);
   });
 });

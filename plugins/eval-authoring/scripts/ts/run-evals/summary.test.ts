@@ -375,34 +375,27 @@ describe("replies files", () => {
   const summaryOf = (s: ReturnType<typeof setup>): unknown =>
     JSON.parse(s.written.get(join(s.root, "evals", "results", STAMP, "run-evals-summary.json")) ?? "null");
   const PRINTED_REPLY = "- reply: `here it is: token=[REDACTED]";
-  it("with --keep-temp passes it through and writes each run's redacted reply and tool calls beside the results; the summary still quotes the failing reply", async () => {
-    const s = setup();
-    expect(await main([s.root, "--case", "alpha", "--keep-temp"], deps(s))).toBe(EXIT_OK);
-    const cli = s.calls.find((c) => c.args[0] === "plugin");
-    expect(cli?.args).toContain("--keep-temp");
-    const dir = join(s.root, "evals", "results", STAMP, "replies", "01-alpha");
-    const file = s.written.get(join(dir, "alpha", "with-1.md")) ?? "";
-    expect(file).toContain("# alpha: with arm, run 1");
-    expect(file).toContain("failed graders: g");
-    expect(file).toContain("token=[REDACTED]");
-    expect(file).not.toContain(FAKE_TOKEN);
-    expect(s.written.has(join(dir, "alpha", "without-1.md"))).toBe(false);
-    expect(summaryOf(s)).toMatchObject({ invocations: [{ caseName: "alpha", repliesDir: dir }] });
-    expect(s.err.join("")).toContain(`1 run replies in ${dir}`);
-    expect(s.out.join("")).toContain(PRINTED_REPLY);
-  });
-  it("without --keep-temp writes no replies, passes no --keep-temp and prints nothing extra", async () => {
-    const s = setup();
-    expect(await main([s.root, "--case", "alpha"], deps(s))).toBe(EXIT_OK);
-    expect(s.calls.find((c) => c.args[0] === "plugin")?.args).not.toContain("--keep-temp");
-    expect([...s.written.keys()].some((k) => k.includes("/replies/"))).toBe(false);
-    expect(JSON.stringify(summaryOf(s))).not.toContain("repliesDir");
-    expect(s.err.join("")).not.toMatch(/replies|trace/);
-    expect(s.out.join("")).toContain(PRINTED_REPLY);
+  it("passes --keep-temp and writes each run's redacted reply and tool calls beside the results on every run, flag or not; the summary still quotes the failing reply", async () => {
+    for (const flag of [[], ["--keep-temp"]]) {
+      const s = setup();
+      expect(await main([s.root, "--case", "alpha", ...flag], deps(s))).toBe(EXIT_OK);
+      const cli = s.calls.find((c) => c.args[0] === "plugin");
+      expect(cli?.args.filter((a) => a === "--keep-temp")).toHaveLength(1);
+      const dir = join(s.root, "evals", "results", STAMP, "replies", "01-alpha");
+      const file = s.written.get(join(dir, "alpha", "with-1.md")) ?? "";
+      expect(file).toContain("# alpha: with arm, run 1");
+      expect(file).toContain("failed graders: g");
+      expect(file).toContain("token=[REDACTED]");
+      expect(file).not.toContain(FAKE_TOKEN);
+      expect(s.written.has(join(dir, "alpha", "without-1.md"))).toBe(false);
+      expect(summaryOf(s)).toMatchObject({ invocations: [{ caseName: "alpha", repliesDir: dir }] });
+      expect(s.err.join("")).toContain(`1 run replies in ${dir}`);
+      expect(s.out.join("")).toContain(PRINTED_REPLY);
+    }
   });
   it("leaves repliesDir unset and says so when no trace is readable", async () => {
     const s = setup({ files: {} });
-    expect(await main([s.root, "--case", "alpha", "--keep-temp"], deps(s))).toBe(EXIT_OK);
+    expect(await main([s.root, "--case", "alpha"], deps(s))).toBe(EXIT_OK);
     expect([...s.written.keys()].some((k) => k.includes("/replies/"))).toBe(false);
     expect(summaryOf(s)).toMatchObject({ invocations: [{ caseName: "alpha" }] });
     expect(JSON.stringify(summaryOf(s))).not.toContain("repliesDir");
@@ -410,7 +403,7 @@ describe("replies files", () => {
   });
   it("warns once, drops repliesDir and goes on with the run and the summary when a replies file cannot be written", async () => {
     const s = setup({ onWrite: (p) => { if (p.includes("/replies/")) throw new Error("ENOSPC"); } });
-    expect(await main([s.root, "--case", "al*", "--keep-temp"], deps(s))).toBe(EXIT_OK);
+    expect(await main([s.root, "--case", "al*"], deps(s))).toBe(EXIT_OK);
     expect(s.calls.filter((c) => c.args[0] === "plugin")).toHaveLength(2);
     expect([...s.written.keys()].some((k) => k.includes("/replies/"))).toBe(false);
     expect(summaryOf(s)).toMatchObject({ invocations: [{ caseName: "alpha", exit: EXIT_OK }, { caseName: "alpine", exit: EXIT_OK }] });
@@ -517,7 +510,7 @@ describe("--pr", () => {
     const body = ghCalls(s.calls).find((c) => c.args[1] === "edit")?.args[4] ?? "";
     expect(body).toContain(`## Eval results\n\n${subset}\n\n`);
     expect(s.out.join("")).toContain(subset);
-    expect(JSON.parse([...s.written.values()][0] ?? "{}")).toMatchObject({ changedSince: "base", subset });
+    expect(JSON.parse([...s.written].find(([k]) => k.endsWith("run-evals-summary.json"))?.[1] ?? "{}")).toMatchObject({ changedSince: "base", subset });
     expect(s.err.join("")).not.toContain("holds a full run");
   });
 

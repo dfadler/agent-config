@@ -115,6 +115,8 @@ hook_lines() {
     printf 'link\t%s\t%s\n' "$FAKE_REPO/plugins/worktree-core" "$CLAUDE/skills/worktree-core"
     hook_lines
     printf 'default-setting\t%s\tworktree.autoPrune\ttrue\n' "$CLAUDE/settings.json"
+    printf 'default-setting\t%s\tmodel\t"sonnet"\n' "$CLAUDE/settings.json"
+    printf 'save-model-default\t%s\tsonnet\n' "$CLAUDE/agent-config.model"
   )"
   [ "$output" = "$expected" ]
 }
@@ -130,13 +132,33 @@ hook_lines() {
   printf '{"worktree":{"autoPrune":false}}\n' >"$CLAUDE/settings.json"
   plan
   [ "$status" -eq 0 ]
-  lacks "default-setting"
+  lacks "worktree.autoPrune"
 }
 
 @test "plan: --skip=worktree-core leaves worktree.autoPrune alone" {
   plan --skip=worktree-core
   [ "$status" -eq 0 ]
-  lacks "default-setting"
+  lacks "worktree.autoPrune"
+}
+
+@test "plan: model is seeded to sonnet when absent" {
+  plan
+  [ "$status" -eq 0 ]
+  has "default-setting${T}$CLAUDE/settings.json${T}model${T}\"sonnet\""
+}
+
+@test "plan: a user's model value is never planned over" {
+  mkdir -p "$CLAUDE"
+  printf '{"model":"opus"}\n' >"$CLAUDE/settings.json"
+  plan
+  [ "$status" -eq 0 ]
+  lacks "${T}model${T}"
+  lacks "save-model-default"
+}
+
+@test "install records the seeded model for teardown" {
+  install
+  [ "$(cat "$CLAUDE/agent-config.model")" = "sonnet" ]
 }
 
 # The opt-in pre-commit hook (scripts/hooks/pre-commit) is wired by pointing
@@ -172,14 +194,16 @@ git_hooks_fixture() {
   lacks "git-hooks-path"
 }
 
-@test "plan: an absolute core.hooksPath to this repo's scripts/hooks is rewritten to the relative form" {
+# The absolute spelling already runs the hook, and something outside setup keeps
+# writing it, so planning a rewrite made every preview list an action forever.
+@test "plan: an absolute core.hooksPath to this repo's scripts/hooks counts as set and is left as it is" {
   git_hooks_fixture
   git -C "$FAKE_REPO" config core.hooksPath "$FAKE_REPO/scripts/hooks"
   plan
   [ "$status" -eq 0 ]
-  has_line "git-hooks-path${T}$FAKE_REPO${T}scripts/hooks"
+  lacks "git-hooks-path"
   install
-  [ "$(git -C "$FAKE_REPO" config --get core.hooksPath)" = "scripts/hooks" ]
+  [ "$(git -C "$FAKE_REPO" config --get core.hooksPath)" = "$FAKE_REPO/scripts/hooks" ]
 }
 
 @test "plan: an absolute core.hooksPath to another repo's hooks is left alone" {
@@ -442,7 +466,7 @@ PY
     verb="${line%%$'\t'*}"
     case "$verb" in
       mkdir | personal-migrate | personal-create | include | claude-md | link | relink | unlink | \
-        register-hook | deregister-hook | migrate-hook | default-setting | git-hooks-path | skip-plugin | skip-command | warn-foreign-symlink | warn-exists) ;;
+        register-hook | deregister-hook | migrate-hook | default-setting | save-model-default | git-hooks-path | skip-plugin | skip-command | warn-foreign-symlink | warn-exists) ;;
       *)
         echo "undocumented verb: $verb" >&2
         return 1
@@ -497,6 +521,17 @@ has_line() {
   [ "$status" -eq 0 ]
   lacks "conventions/two.md"
   lacks "save-conventions"
+}
+
+@test "plan: a convention saved under HOME/.claude is carried into CLAUDE_CONFIG_DIR" {
+  mkdir -p "$HOME/.claude"
+  printf 'two.md\n' >"$HOME/.claude/agent-config.conventions"
+  export CLAUDE_CONFIG_DIR="$SANDBOX/other-config"
+  plan
+  [ "$status" -eq 0 ]
+  has_line "save-conventions${T}$CLAUDE_CONFIG_DIR/agent-config.conventions${T}two"
+  has_line "include${T}$FAKE_REPO/claude/conventions/two.md"
+  [ ! -e "$CLAUDE_CONFIG_DIR/agent-config.conventions" ]
 }
 
 @test "plan: --include=<opt-in convention> saves it and plans its @include" {
@@ -613,6 +648,21 @@ has_line() {
   [ "$status" -eq 0 ]
   has "unlink${T}superseded${T}$CLAUDE/skills/read-guard"
   lacks "save-plugins"
+}
+
+# A list written slowly: a reader that stops at its first match then breaks the
+# pipe, which pipefail turns into "not selected". The shim makes that certain.
+@test "plan: a saved opt-in plugin is not missed when the list is still being written" {
+  mkdir -p "$FAKE_REPO/plugins/gemini/.claude-plugin" "$SANDBOX/slow-bin" "$CLAUDE"
+  echo '{}' >"$FAKE_REPO/plugins/gemini/.claude-plugin/plugin.json"
+  printf 'gemini\nread-guard\n' >"$CLAUDE/agent-config.plugins"
+  printf '#!/bin/sh\n%s "$@" | while IFS= read -r l; do echo "$l"; sleep 0.2; done\n' \
+    "$(command -v sort)" >"$SANDBOX/slow-bin/sort"
+  chmod +x "$SANDBOX/slow-bin/sort"
+  PATH="$SANDBOX/slow-bin:$PATH" plan
+  [ "$status" -eq 0 ]
+  has "link${T}$FAKE_REPO/plugins/gemini"
+  has "link${T}$FAKE_REPO/plugins/read-guard"
 }
 
 @test "plan: --skip=<opt-in plugin> after install unlinks it, deregisters its hook and clears the saved file" {

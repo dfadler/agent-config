@@ -116,6 +116,8 @@ if [[ -n "$SKIP_LIST" && "$INCLUDE_SET" == 1 ]]; then
 fi
 
 REPO_ROOT="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Claude config dir: CLAUDE_CONFIG_DIR when set (e.g. a second account), else ~/.claude.
+CLAUDE_DIR="${CLAUDE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}"
 
 # --skip's and --include's values, each split on commas into an array.
 # Declared even when empty so `set -u` never trips on ${arr[@]} below —
@@ -188,7 +190,9 @@ for entry in "$REPO_ROOT"/claude/conventions/*.md; do
 done
 
 # Plugins that a bare run leaves out; see the opt-in plugin split below.
-OPT_IN_PLUGINS=(read-guard programmer-lenses react-ts-review)
+# "gateway" is not a plugin directory: it is the claude-eval wrapper (plan_gateway),
+# selected and remembered the same way.
+OPT_IN_PLUGINS=(read-guard programmer-lenses react-ts-review gemini gateway-delegate demo-recording gateway)
 
 # Fail fast on a typo'd --skip/--include name, before anything on disk is
 # touched — same posture as the unknown-argument case above. Without this, a
@@ -205,7 +209,7 @@ fi
 unknown_selected=()
 for name in ${selected[@]+"${selected[@]}"}; do
   found=0
-  for known in ${COMMAND_NAMES[@]+"${COMMAND_NAMES[@]}"} ${PLUGIN_ALL_NAMES[@]+"${PLUGIN_ALL_NAMES[@]}"} ${CONVENTION_NAMES[@]+"${CONVENTION_NAMES[@]}"}; do
+  for known in ${COMMAND_NAMES[@]+"${COMMAND_NAMES[@]}"} ${PLUGIN_ALL_NAMES[@]+"${PLUGIN_ALL_NAMES[@]}"} ${CONVENTION_NAMES[@]+"${CONVENTION_NAMES[@]}"} gateway; do
     [[ "$known" == "$name" ]] && found=1 && break
   done
   [[ "$found" == 1 ]] || unknown_selected+=("$name")
@@ -292,7 +296,7 @@ esac
 # --include replaces the plugin/command overrides below, and a convention named
 # on the command line is left alone. Without the file this block does nothing
 # and Node is not needed.
-FEATURES_FILE="$HOME/.claude/agent-config.json"
+FEATURES_FILE="$CLAUDE_DIR/agent-config.json"
 JSON_SKIPPED=()
 if [[ -f "$FEATURES_FILE" ]]; then
   if ! command -v node >/dev/null 2>&1 ||
@@ -376,11 +380,14 @@ for name in ${SKIP_FEATURES[@]+"${SKIP_FEATURES[@]}"}; do
 done
 SKIP_FEATURES=(${rest[@]+"${rest[@]}"})
 OPT_IN_ACTIVE=()
+# Read the list whole before searching it: piped into grep -q, a match can break
+# the pipe while the list is still being written, and pipefail reports a miss.
+opt_in_listed="$(plan_opt_in_plugins)"
 for name in "${OPT_IN_PLUGINS[@]}"; do
   if [[ "$INCLUDE_SET" == 1 ]]; then
     in_list "$name" ${PLUG_INCLUDE[@]+"${PLUG_INCLUDE[@]}"} && OPT_IN_ACTIVE+=("$name")
   else
-    plan_opt_in_plugins | grep -qxF "$name" && OPT_IN_ACTIVE+=("$name")
+    grep -qxF "$name" <<<"$opt_in_listed" && OPT_IN_ACTIVE+=("$name")
   fi
 done
 for name in "${OPT_IN_PLUGINS[@]}"; do
@@ -500,6 +507,10 @@ apply_plan() {
         ;;
       strip-personal-conventions) apply_strip_personal "$a" "$b" ;;
       include) INCLUDE_REFS+=("$a") ;;
+      save-model-default)
+        # Follows the model default-setting: record it only if that call wrote it.
+        if [[ "${SETTING_ADDED:-0}" == 1 ]]; then printf '%s\n' "$b" >"$a"; fi
+        ;;
       save-browser)
         printf '%s\n' "$b" >"$a"
         echo "Saved browser choice to $a: $b"
@@ -510,9 +521,13 @@ apply_plan() {
         ;;
       save-conventions)
         # $b is the comma-joined opt-in list; empty removes the file.
-        if [[ -z "${b:-}" ]]; then
+        if [[ -z "${b:-}" ]] && ! has_legacy_choice agent-config.conventions; then
           rm -f "$a"
           echo "Removed $a (no opt-in conventions left)"
+        elif [[ -z "${b:-}" ]]; then
+          # Kept empty so the legacy ~/.claude file is not read again.
+          echo "# Opt-in conventions written by setup.sh (none; overrides ~/.claude/agent-config.conventions)." >"$a"
+          echo "Emptied $a (no opt-in conventions left)"
         else
           {
             echo "# Opt-in conventions written by setup.sh (--include=<name> adds, --skip=<name> removes)."
@@ -524,9 +539,12 @@ apply_plan() {
         ;;
       save-plugins)
         # $b is the comma-joined opt-in plugin list; empty removes the file.
-        if [[ -z "${b:-}" ]]; then
+        if [[ -z "${b:-}" ]] && ! has_legacy_choice agent-config.plugins; then
           rm -f "$a"
           echo "Removed $a (no opt-in plugins left)"
+        elif [[ -z "${b:-}" ]]; then
+          echo "# Opt-in plugins written by setup.sh (none; overrides ~/.claude/agent-config.plugins)." >"$a"
+          echo "Emptied $a (no opt-in plugins left)"
         else
           {
             echo "# Opt-in plugins written by setup.sh (--include=<name> adds, --skip=<name> removes)."
@@ -561,13 +579,13 @@ apply_plan() {
         esac
         ;;
       register-hook)
-        ensure_hook_registered "$a" "${d:-}" "$b" "$HOME/.claude/settings.json" "$c"
+        ensure_hook_registered "$a" "${d:-}" "$b" "$CLAUDE_DIR/settings.json" "$c"
         ;;
       deregister-hook)
-        ensure_hook_deregistered "$a" "$b" "$HOME/.claude/settings.json" "${c:-}"
+        ensure_hook_deregistered "$a" "$b" "$CLAUDE_DIR/settings.json" "${c:-}"
         ;;
       migrate-hook)
-        migrate_hook_to_exec_form "$a" "$b" "$c" "$d" "$HOME/.claude/settings.json"
+        migrate_hook_to_exec_form "$a" "$b" "$c" "$d" "$CLAUDE_DIR/settings.json"
         ;;
       default-setting)
         ensure_setting_default "$a" "$b" "$c"
@@ -603,6 +621,8 @@ if [[ "$LIST_FEATURES" == "1" ]]; then
   print_state ${COMMAND_NAMES[@]+"${COMMAND_NAMES[@]}"}
   echo "Plugins:"
   print_state ${PLUGIN_ALL_NAMES[@]+"${PLUGIN_ALL_NAMES[@]}"}
+  echo "Other:"
+  print_state gateway
   echo "Conventions (on by default if listed in claude/conventions/DEFAULT_ENABLED; --include=<name> enables the rest):"
   conv_on="$({
     plan_default_conventions
@@ -642,6 +662,16 @@ if [[ "$NO_COMPANIONS" != "1" ]]; then
   [[ "$INSTALL_DEPS" == "1" ]] && COMPANION_ARGS+=(--install-deps)
   [[ "$FIX" == "1" ]] && COMPANION_ARGS+=(--fix)
   "$REPO_ROOT/scripts/check-companions.sh" ${COMPANION_ARGS[@]+"${COMPANION_ARGS[@]}"}
+fi
+
+if in_list gateway ${PLUG_INCLUDE[@]+"${PLUG_INCLUDE[@]}"}; then
+  cat <<NOTE
+
+Gateway wrapper: finish by hand (details in docs/setup.md):
+  1. Add to ~/.zshrc:  source $REPO_ROOT/shell/gateway.zsh
+  2. Put the gateway URL in ~/.claude/agent-config.gateway-url
+  3. Store the token:  security add-generic-password -s claude-gateway -a "\$USER" -w
+NOTE
 fi
 
 # Echo the selection flag back so the run is reproducible without the user

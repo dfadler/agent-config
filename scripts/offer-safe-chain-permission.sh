@@ -17,7 +17,7 @@
 
 set -uo pipefail
 
-SETTINGS_FILE="${HOME:-}/.claude/settings.json"
+SETTINGS_FILE="${CLAUDE_DIR:-${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}}/settings.json"
 ANSWER=""
 
 usage() {
@@ -27,7 +27,7 @@ Usage: offer-safe-chain-permission.sh [--settings-file PATH] [--yes|--no]
 Offers to add a Bash permission rule to Claude Code's settings.json that
 pre-approves Aikido Safe Chain's pinned, checksum-verified installer command.
 
-  --settings-file PATH   Settings file to update (default: ~/.claude/settings.json)
+  --settings-file PATH   Settings file to update (default: $CLAUDE_CONFIG_DIR or ~/.claude, /settings.json)
   --yes                  Add the rule without prompting
   --no                   Skip without prompting
   -h, --help             Show this message and exit

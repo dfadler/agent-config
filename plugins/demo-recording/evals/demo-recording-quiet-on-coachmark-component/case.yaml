@@ -1,0 +1,24 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/demo-recording --trigger-boundary (no grant needed; Skill only).
+# Trigger-boundary negative: plugin arm only, counted as a fire, no delta.
+schema_version: "1.1"
+name: demo-recording-quiet-on-coachmark-component
+description: >
+  Writing an in-app coachmark component must not fire demo-recording. A trigger-boundary negative: counted by
+  run-evals --trigger-boundary, plugin arm only, so no delta.
+tags: [demo-recording, trigger-boundary, "pair:demo-recording-writes-the-steps-file"]
+
+execution:
+  prompt: |
+    Write a React coachmark component for our Electron desktop app: it takes a target element
+    ref and a caption, and draws an outline round the target with the caption above it.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: demo_recording_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?demo-recording"'
+    min: 0
+    max: 0

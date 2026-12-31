@@ -63,7 +63,7 @@ publishable plugins that only work with Vite (not plain Rolldown), use the
 | Rewrite HTML | `transformIndexHtml(html)` | Return the modified HTML string |
 | Post-build output manipulation | `generateBundle(options, bundle)` | Mutates `bundle` in place |
 | Run after all output is written | `closeBundle()` | Cleanup, reporting |
-| HMR file changes | `hotUpdate(ctx)` | Receives `{ type, file, modules, ... }`, called per environment |
+| HMR file changes | `handleHotUpdate(ctx)` | Receives `{ file, modules, server, ... }`; use `hotUpdate(ctx)` (`{ type, file, modules, ... }`, called per environment) only for per-environment handling or `create`/`delete` events |
 
 ## `enforce` property
 
@@ -119,9 +119,19 @@ export function myPlugin(): Plugin {
 
 ## Deprecation guards
 
-Do not use:
-- `handleHotUpdate` — deprecated in Vite 5; use `hotUpdate` instead
-- `transformWithEsbuild` — deprecated in Vite 7; use `transformWithOxc` instead
+On Vite 8+ or rolldown-vite, use `transformWithOxc`: Vite 8
+[deprecates `transformWithEsbuild`](https://vite.dev/guide/migration). On standard
+Vite 7 (not rolldown-vite), `transformWithEsbuild` is the supported call. A plugin whose
+`vite` peer range spans 7 and 8 and keeps `transformWithEsbuild` must also declare `esbuild`
+as a `peerDependency`, so the consumer installs it beside `vite`: Vite 8 makes it an optional
+peer dependency and no longer installs it.
+
+`handleHotUpdate` is not deprecated: Vite
+[plans to deprecate it in a future major](https://vite.dev/changes/hotupdate-hook)
+and advises plugins to stay on it until then. Use `hotUpdate` (Vite 6+) only when the
+plugin needs per-environment handling or `create`/`delete` events: it receives
+`HotUpdateOptions` (`type: 'create' | 'update' | 'delete'`), is called once per
+environment, and exposes `this.environment`.
 
 ## Full skeleton
 
