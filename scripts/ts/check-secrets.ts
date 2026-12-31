@@ -135,8 +135,11 @@ export type Added = { readonly commit: string; readonly file: string; readonly l
  * bytes in quotes with C escapes (octal for non-ASCII), and ends an unquoted path that holds a
  * space with a tab.
  */
-const patchPath = (raw: string): string => {
-  let path = raw.replace(/\t$/, "");
+const patchPath = (raw: string): string => unquote(raw.replace(/\t$/, "")).replace(/^b\//, "");
+
+/** A path as git prints it outside `-z`: unusual bytes are quoted with C escapes. */
+const unquote = (raw: string): string => {
+  let path = raw;
   if (path.startsWith('"') && path.endsWith('"') && path.length >= 2) {
     const named: Readonly<Record<string, number>> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
     const bytes: number[] = [];
@@ -161,7 +164,24 @@ const patchPath = (raw: string): string => {
     }
     path = Buffer.from(bytes).toString("utf8");
   }
-  return path.replace(/^b\//, "");
+  return path;
+};
+
+export type Changed = { readonly commit: string; readonly path: string };
+
+/**
+ * Each path the commits change, with the newest commit that touches it, from
+ * `git log --name-only --format=%x00%H`. Not `-z`: there a path and a commit id look alike,
+ * while here a quoted path can never start a line with a NUL.
+ */
+export const changedPaths = (log: string): Changed[] => {
+  const out = new Map<string, Changed>();
+  let commit = "";
+  for (const l of log.split("\n")) {
+    if (l.startsWith("\0")) commit = l.slice(1, 8);
+    else if (l !== "" && !out.has(unquote(l))) out.set(unquote(l), { commit, path: unquote(l) });
+  }
+  return [...out.values()];
 };
 
 /** The lines each commit adds, from `git log -p -U0 --format=%x00%H`. */
@@ -207,6 +227,9 @@ export const addedBlocks = (lines: readonly Added[]): Added[] => {
   return out;
 };
 
+/** The rule a path is reported under when it could act on a CI log. */
+const UNSAFE_PATH = "unsafe-path";
+
 const USAGE = `Usage: check-secrets.ts [-h|--help] [--commits <range>]
 
 Fail when a tracked file holds a secret (private key, provider token, bearer token, URL
@@ -217,7 +240,11 @@ name, non-reserved email).
 removed again inside one pull request is still reported. Merge commits are not expanded.
 Allow a false positive with a "<rule> <path>" line in ${ALLOW_FILE} ("*" for every rule).
 Prints file:line: rule. Never prints a matched value.
-Exit codes: 0 clean, 1 something found, 2 bad arguments, no file to scan, or a file or
+A path that itself matches a rule, or that could act on a CI log (rule "${UNSAFE_PATH}":
+control or format characters, "::" or "##["), is reported as "(name)" and never printed; find
+a withheld tracked file with "git ls-files -s | grep <blob id>", one in a commit with
+"git show --stat <commit>".
+Exit codes: 0 clean, 1 something found, 2 bad arguments, no file to scan, an empty range, or a file or
 git that could not be read (the scan is then incomplete).
 `;
 
@@ -246,6 +273,10 @@ export type Deps = {
   /** The file's bytes. Throws with `code: "ENOENT"` when it is tracked but not on disk. */
   readonly read: (file: string) => Buffer;
   readonly log: (range: string) => string;
+  /** Every path a commit in the range adds, changes or deletes (renames as both). */
+  readonly names: (range: string) => readonly Changed[];
+  /** The id the index holds for each tracked path: what `git ls-files -s` prints. */
+  readonly ids: () => ReadonlyMap<string, string>;
 };
 
 // Git calls a file binary when a NUL is among its first 8000 bytes; later NULs do not count.
@@ -268,7 +299,48 @@ const real: Deps = {
   // ponytail: a merge commit's own changes are skipped (git log shows no diff for it); the
   // tree scan still sees whatever of them survives. Add --diff-merges if that gap matters.
   log: (range) => gitText(["log", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=%x00%H", range, "--"]),
+  // Not taken from the patch: an empty or binary file, or a pure rename, has no hunk there.
+  names: (range) => changedPaths(gitText(["log", "--name-only", "--no-renames", "--format=%x00%H", range, "--"])),
+  // Each entry is "<mode> <id> <stage>\t<path>".
+  ids: () =>
+    new Map(
+      gitText(["ls-files", "-s", "-z"])
+        .split("\0")
+        .filter((e) => e !== "")
+        .map((e) => [e.slice(e.indexOf("\t") + 1), e.split(" ")[1] ?? ""]),
+    ),
 };
+
+/**
+ * How a path, or any other caller-supplied string, is printed. A path is content too: one
+ * that matches a rule, or that could be read as a log command or hide text (control, format
+ * or line-separator characters, "::" or "##[" anywhere), is never printed. `label` says
+ * what is meant instead.
+ */
+const UNSAFE_NAME = /::|##\[|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+export const printable = (text: string, label: string): string =>
+  findSecrets(text).length > 0 || UNSAFE_NAME.test(text) ? `(${label})` : text;
+
+// An "@" in a path is common (a 2x image asset, a versioned package archive) and such a path cannot be
+// allowlisted without the allow file then holding it, so a path is not held to this rule.
+const NOT_FOR_NAMES = new Set(["email"]);
+const nameHits = (path: string): Hit[] => [
+  ...findSecrets(path).filter((h) => !NOT_FOR_NAMES.has(h.rule)),
+  ...(UNSAFE_NAME.test(path) ? [{ rule: UNSAFE_PATH, line: 1 }] : []),
+];
+
+// The allow file's lines with the path column blanked where it names a known file, keeping
+// line numbers. Any other text there is still scanned, and so is a line whose first word is
+// not a rule: it allows nothing, so it has no path to excuse.
+const ALLOW_RULES: ReadonlySet<string> = new Set(["*", UNSAFE_PATH, ...RULES.map(([rule]) => rule)]);
+const withoutKnownPaths = (text: string, known: ReadonlySet<string>): string =>
+  text.replace(/^(\S+[ \t]+)(.+)$/gmu, (line, rule: string, path: string) =>
+    ALLOW_RULES.has(rule.trim()) && known.has(path.trim()) ? rule : line,
+  );
+
+// A..B or A...B with a revision on both sides. An empty side is what a CI variable that did
+// not expand leaves behind, and git reads ".." as an empty range, not as an error.
+const RANGE = /^[^\s.-][^\s]*?\.{2,3}[^\s.][^\s]*$/u;
 
 export function main(argv: readonly string[], out: (s: string) => void, deps: Deps = real): number {
   try {
@@ -281,12 +353,13 @@ export function main(argv: readonly string[], out: (s: string) => void, deps: De
 }
 
 function scan(argv: readonly string[], out: (s: string) => void, deps: Deps): number {
-  if (argv.includes("-h") || argv.includes("--help")) {
+  // Only as the sole argument: "--commits --help" is a bad range, not a clean scan.
+  if (argv.length === 1 && (argv[0] === "-h" || argv[0] === "--help")) {
     out(USAGE);
     return 0;
   }
   const range = argv[0] === "--commits" ? argv[1] : undefined;
-  if (argv.length > 0 && (range === undefined || range.startsWith("-") || argv.length > 2)) {
+  if (argv.length > 0 && (range === undefined || !RANGE.test(range) || argv.length > 2)) {
     out(USAGE);
     return 2;
   }
@@ -298,13 +371,13 @@ function scan(argv: readonly string[], out: (s: string) => void, deps: Deps): nu
   let unreadable = 0;
   // The file's bytes, or undefined when it is not on disk. Any other failure is reported and
   // fails the run: a file that could not be read was not scanned.
-  const read = (file: string): Buffer | undefined => {
+  const read = (file: string, shown = file): Buffer | undefined => {
     try {
       return deps.read(file);
     } catch (e) {
       if (errorCode(e) === "ENOENT") return undefined;
       unreadable++;
-      out(`${file}: cannot be read (${errorCode(e)})`);
+      out(`${shown}: cannot be read (${errorCode(e)})`);
       return undefined;
     }
   };
@@ -318,16 +391,46 @@ function scan(argv: readonly string[], out: (s: string) => void, deps: Deps): nu
       out(`${where}:${String(firstLine + h.line - 1)}: ${h.rule}`);
     }
   };
+  // A finding in a path itself is reported at "<shown> (name)", with no line number.
+  const reportName = (shown: string, file: string): void => {
+    for (const h of nameHits(file)) {
+      if (allowed(allow, h.rule, file)) continue;
+      hits++;
+      out(`${shown} (name): ${h.rule}`);
+    }
+  };
+  const tracked = new Set(files);
+  // A withheld name is replaced by the id the index holds for the file, so it can be found
+  // with `git ls-files -s | grep <id>`. Not a hash of the bytes on disk: line-ending
+  // conversion, an unstaged edit or a SHA-256 repository each make that a different id.
+  const ids = deps.ids();
   for (const f of files) {
+    const id = ids.get(f)?.slice(0, 12);
+    const shown = printable(f, id === undefined ? "a tracked file, name withheld" : `tracked file with blob ${id}, name withheld`);
     // Undefined: tracked but deleted from the working tree, so nothing there to leak.
-    const bytes = read(f);
+    const bytes = read(f, shown);
+    reportName(shown, f);
     if (bytes === undefined || bytes.subarray(0, BINARY_WINDOW).includes(0)) continue;
-    report(f, f, findSecrets(bytes.toString("utf8")));
+    let text = bytes.toString("utf8");
+    // The allow file names paths, and a path may match a rule (it is reported above, under
+    // its own name). Only the path of a tracked file is blanked, so nothing else hides here.
+    if (f === ALLOW_FILE) text = withoutKnownPaths(text, tracked);
+    report(shown, f, findSecrets(text));
   }
-  if (range !== undefined)
-    for (const a of addedBlocks(addedLines(deps.log(range))))
-      report(`${a.commit} ${a.file}`, a.file, findSecrets(a.text), a.line);
-  const scope = `${String(files.length)} files${range === undefined ? "" : ` and commits ${range}`}`;
+  if (range !== undefined) {
+    const log = deps.log(range);
+    // Each commit prints a NUL-led header even when it changes nothing. None at all means the
+    // range is empty or reversed: nothing was scanned, which must not read as clean.
+    if (!/^\0/mu.test(log)) throw new ScanError("the commit range holds no commits, so nothing was scanned");
+    const names = deps.names(range);
+    for (const n of names) reportName(`${n.commit} (a path in this commit, name withheld)`, n.path);
+    const known = new Set([...tracked, ...names.map((n) => n.path)]);
+    for (const a of addedBlocks(addedLines(log))) {
+      const text = a.file === ALLOW_FILE ? withoutKnownPaths(a.text, known) : a.text;
+      report(`${a.commit} ${printable(a.file, "a file in this commit, name withheld")}`, a.file, findSecrets(text), a.line);
+    }
+  }
+  const scope = `${String(files.length)} files${range === undefined ? "" : ` and commits ${printable(range, "the given range")}`}`;
   if (unreadable > 0) {
     out(`${String(unreadable)} file${unreadable === 1 ? "" : "s"} could not be read, so the scan is incomplete.`);
     return 2;

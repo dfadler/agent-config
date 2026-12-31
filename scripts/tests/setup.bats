@@ -821,6 +821,35 @@ assert 'PreToolUse' not in d.get('hooks', {}), d
   [ ! -e "$HOME/.claude/agent-config.conventions" ]
 }
 
+# Saved choices written under ~/.claude before setup honored CLAUDE_CONFIG_DIR (#1417).
+legacy_choices() {
+  mkdir -p "$HOME/.claude"
+  printf '# saved by an older setup\nthree.md\n' >"$HOME/.claude/agent-config.conventions"
+  printf 'chrome\n' >"$HOME/.claude/agent-config.browser"
+  export CLAUDE_CONFIG_DIR="$SANDBOX/other-config"
+}
+
+@test "CLAUDE_CONFIG_DIR: choices saved under HOME/.claude are carried over, not dropped" {
+  legacy_choices
+  run_setup
+  assert_success
+  grep -qF "@$FAKE_REPO/claude/conventions/three.md" "$CLAUDE_CONFIG_DIR/CLAUDE.md"
+  grep -qxF "three.md" "$CLAUDE_CONFIG_DIR/agent-config.conventions"
+  [ "$(cat "$CLAUDE_CONFIG_DIR/agent-config.browser")" = chrome ]
+  grep -qF 'mcp__Claude_Browser__*' "$CLAUDE_CONFIG_DIR/settings.json"
+  # Copied, not moved: a machine using both config dirs keeps its ~/.claude choices.
+  grep -qxF "three.md" "$HOME/.claude/agent-config.conventions"
+}
+
+@test "CLAUDE_CONFIG_DIR: a carried-over convention that is skipped stays off on the next run" {
+  legacy_choices
+  run_setup_with --no-companions --skip=three
+  assert_success
+  run_setup
+  assert_success
+  refute_file_has "three.md" "$CLAUDE_CONFIG_DIR/CLAUDE.md"
+}
+
 @test "--skip=<default convention> drops it for that run only" {
   run_setup_with --no-companions --skip=one
   assert_success

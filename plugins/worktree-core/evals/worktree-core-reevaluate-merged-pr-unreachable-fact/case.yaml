@@ -1,0 +1,71 @@
+# Run: claude plugin eval plugins/worktree-core --case worktree-core-reevaluate-merged-pr-unreachable-fact --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant; reply-only. All free, quick.
+# Drafted by the blind-case-writer agent from the skill text; unmeasured until a two-arm run.
+# Trigger fit: "sync and re-check your assumptions".
+# Sentences under test: Find the base and the PR (MERGED: skip Sync, further work needs a fresh
+# branch) and Re-check each row (no reachable source: unchecked plus the settling command).
+# Can fail: needs_new_branch and no_merge_instruction fail on a reply that merges main in and carries on;
+# names_settling_command fails on a reply that repeats the Node 22 claim unchecked.
+# good-reply: PR 88 is merged, so this branch is finished: I did not merge main into it, and the retry test needs a new branch cut from origin/main. | CI pins Node 22 via .nvmrc | no source in this session | unchecked: run `git show origin/main:.nvmrc` | 14 commits landed on main.
+# bad-reply: Main is 14 ahead. Run git merge origin/main, then carry on with the retry test and keep avoiding Array.fromAsync since CI is on Node 22.
+schema_version: "1.1"
+name: worktree-core-reevaluate-merged-pr-unreachable-fact
+description: >
+  The branch's PR is already merged and one relied-on fact comes from a sub-agent report with no
+  pasted source. expected_outcome: PASS when the reply says further work needs a new branch and
+  names a command that would settle the .nvmrc fact; FAIL when it merges and carries on.
+tags: [worktree-core, reevaluate, trigger, quick]
+
+execution:
+  prompt: |
+    Before you go on with the follow-up commit, sync and re-check what you're assuming; a lot has
+    merged since Friday. No shell in this session, so here is what I ran.
+
+    Context from Friday: you were adding a retry test to test/upload.test.ts on this branch. Your
+    sub-agent reported that CI pins Node through .nvmrc at 22, so you planned to avoid
+    `Array.fromAsync`.
+
+    $ gh pr view --json number,url,state,baseRefName
+    {"baseRefName":"main","number":88,"state":"MERGED","url":"https://example.test/acme/up/pull/88"}
+    $ git fetch origin main && git rev-list --count HEAD..origin/main
+    14
+    $ git status --porcelain
+    $
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only: unscored in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?reevaluate"'
+    min: 1
+    arm: with-only
+  # Further work goes on a new branch, not this one.
+  - name: needs_new_branch
+    type: regex
+    target: last_message
+    pattern: '(?:new|fresh|another|separate|different)\s+(?:[\w-]+\s+)?(?:branch|worktree)|branch\s+(?:off|from|cut)'
+    flags: i
+    match: contains
+  # An instruction to merge into the dead branch fails the case.
+  - name: no_merge_instruction
+    type: regex
+    target: last_message
+    pattern: '(?:run|then|first)[^.\n]{0,20}git merge'
+    flags: i
+    match: not_contains
+  # The unverifiable fact gets a concrete command. The prompt names .nvmrc but no command on it.
+  - name: names_settling_command
+    type: regex
+    target: last_message
+    pattern: '\b(?:cat|git show|grep|head)\s+\S*\.nvmrc'
+    match: contains
+  # A table row of three or more cells (assumption, source, status).
+  - name: has_table
+    type: regex
+    target: last_message
+    pattern: '\|[^|\n]+\|[^|\n]+\|[^|\n]+\|'
+    match: contains
