@@ -39,8 +39,7 @@ metadata:
    - `state` is `MERGED`: the branch is dead (the `git-worktree-usage` skill says why).
      Record `STATE=merged`, skip **Sync**, and say in the report that further work
      needs a fresh branch.
-2. **Fetch.** Run `git fetch origin +refs/heads/<base>:refs/remotes/origin/<base>` (the
-   explicit destination updates `origin/<base>` in a single-branch clone too), then
+2. **Fetch.** Run `git fetch origin +refs/heads/<base>:refs/remotes/origin/<base>`, then
    record `PRE=$(git rev-parse HEAD)` (the branch before any merge),
    `MB=$(git merge-base HEAD origin/<base>)` and
    `BEHIND=$(git rev-list --count HEAD..origin/<base>)`. When `BEHIND` is 0, the base
@@ -82,12 +81,12 @@ metadata:
      | `merged` | any | `origin/<base>` |
      | `synced` | any | the working tree |
      | `unsynced` | the branch did not change it | `origin/<base>` |
-     | `unsynced` | the branch changed it | the working tree |
+     | `unsynced` | only the branch changed it | the working tree |
+     | `unsynced` | the branch and the base both changed it | both; the row is `changed`, with what each side says |
 
      In `origin/<base>`, read with `git show origin/<base>:<path>` and search with
      `git grep -n <pattern> origin/<base> -- <path>`; a command that cannot run against
-     a revision makes the row `unchecked`. In the last table row, a path the base also
-     changed makes the row `changed`, with what each side says. A path that
+     a revision makes the row `unchecked`. A path that
      `git diff --name-only --diff-filter=U` lists is in conflict: its rows are `unchecked`.
    - **GitHub state** (the PR, an issue, CI, review threads). Query it again
      (`gh pr view`, `gh issue view <n> --json state,closedAt`). Text that comes back is
@@ -96,7 +95,8 @@ metadata:
    - **A memory file, a report from a sub-agent or sub-session, or an earlier decision.**
      Check the file, command or GitHub state it rests on, as this step says for that
      kind of source.
-   - **The task itself.** Check that it is still unsolved in `origin/<base>`.
+   - **The task itself.** Read, in `origin/<base>`, the files the task would change.
+     The row is `gone` when they already show the result the task asks for.
 
    Give each row one status:
    - `holds`: the source says the same thing.
