@@ -46,6 +46,7 @@ function fake(reply: (call: Call) => Run | undefined = () => undefined) {
     exec(cmd, args) {
       const call = { cmd: basename(cmd).replace(/^ax-.*/, "ax"), args };
       calls.push(call);
+      if (call.cmd === "osascript") events.push("bring to front");
       if (call.cmd === "ax") events.push(`${args[0] ?? ""} ${args[2] ?? ""}`.trim());
       const custom = reply(call);
       if (custom !== undefined) return Promise.resolve(custom);
@@ -187,13 +188,14 @@ describe("record", () => {
     expect(ran("screencapture")[0]?.args).toEqual(["-x", "-o", "-l", "7", join(work, "frames", "f_00001.png")]);
     expect(events).toEqual([
       "windows",
-      "wait 0.7",
       "wait 1",
       "frame Prompt",
       "wait 2.2",
       "wait 0.2",
       "frame Plugins",
       "wait 2.2",
+      "bring to front",
+      "wait 0.5",
       "click Plugins",
       "wait 1.5",
       "wait 1",

@@ -295,13 +295,6 @@ async function record(stepsFile: string, work: string, deps: Deps): Promise<numb
   if (window === undefined) throw new Error(`process ${pid} has no on-screen window`);
   mkdirSync(join(work, "frames"), { recursive: true });
 
-  if (steps.some((step) => step.click)) {
-    // A click needs the demo app in front: the app ignores presses sent to a background window.
-    const script = `tell application "System Events" to set frontmost of (first process whose unix id is ${pid}) to true`;
-    await run(deps, "osascript", ["-e", script]);
-    await deps.sleep(0.7);
-  }
-
   const frames: Frame[] = [];
   const marks: Mark[] = [];
   const state = { done: false };
@@ -324,7 +317,14 @@ async function record(stepsFile: string, work: string, deps: Deps): Promise<numb
         const show = deps.now();
         await deps.sleep(step.hold);
         // The click comes as the coachmark leaves, so the caption never covers the result.
-        if (step.click) await run(deps, ax, ["click", pid, step.control]);
+        if (step.click) {
+          // A click needs the demo app in front, and the user may have brought another app
+          // forward since the last step, so bring it forward for each click.
+          const script = `tell application "System Events" to set frontmost of (first process whose unix id is ${pid}) to true`;
+          await run(deps, "osascript", ["-e", script]);
+          await deps.sleep(0.5);
+          await run(deps, ax, ["click", pid, step.control]);
+        }
         marks.push({ ...box, show, hide: deps.now(), caption: step.caption });
         await deps.sleep(step.settle);
       }
