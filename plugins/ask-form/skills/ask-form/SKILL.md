@@ -2,12 +2,11 @@
 name: ask-form
 description: |
   Use whenever you are about to put two or more decisions, open questions or a set of options
-  to the user and a chat reply would bury them: before starting or at any point in a task,
-  including a question round another skill lays out as text, and when they ask you to gather
-  everything in one go. Shows them as a form (a native question dialog or an inline form where
-  the host has one, otherwise a local HTML page whose answers the user pastes back) and tracks
-  the block until it is answered. Not for a single yes/no or format pick, which stays in chat, or for
-  questions written for someone else to answer.
+  to the user and a chat reply would bury them: at any point in a task, including a question
+  round another skill lays out as text, or when asked to gather everything in one go. Shows
+  them as one form (native dialog, inline form or local HTML page, as the host allows) and
+  tracks the block until answered. Not for a single yes/no or format pick, which stays in
+  chat, or for questions written for someone else to answer.
 metadata:
   version: "1.3.0"
 ---
@@ -42,9 +41,8 @@ syntax and targets") and keep exactly one open:
 ## Native dialog
 
 Try this first. Use it when a tool whose name ends in `AskUserQuestion` is in your tool list
-and the block fits that tool's schema (observed: at most 4 questions, each with 2 to 4
-options). A block fits when it has at most 4 questions and every one is `single` or `multi`
-(the Question schema section) with 2 to 4 options. A block that does not fit goes whole to
+and the block fits. A block fits when it has at most 4 questions and every one is `single` or
+`multi` (the Question schema section) with 2 to 4 options. A block that does not fit goes whole to
 the Inline form section: keep its questions together and its option lists complete.
 
 1. Call the tool once with every question in the block. Put your recommended option first
@@ -87,14 +85,15 @@ form did not show.
    any other shell command first to look for them: go straight to Write, and the only shell
    command you run is the fill script in step 2 of this list. If either file already existed it is left
    over from an interrupted run: it is overwritten, and you tell the user it was there.
-   Never add `ask-form/` to the project's `.gitignore` or other config; do not `git add` it.
+   Leave the project's `.gitignore`, its other config and the git index as they are:
+   `ask-form/` stays unignored and unstaged.
 2. Build the page with the fill script (current Node per `.nvmrc`), which validates the
    questions and exits non-zero with a readable error if one is malformed:
    `node <skill base dir>/../../scripts/ts/fill-form.ts ask-form/questions.json ask-form/form.html`
 3. Open it in the integrated browser: `mcp__Claude_Browser__navigate` to
    `file://<project>/ask-form/form.html` (in T3 Code use its preview tools, e.g.
    `preview_open`; see `docs/host-differences.md`). Do not use an external browser. If that browser tool
-   is not available, do not skip steps 1-2 of this list or fall back yet: the form is still built, so give
+   is not available, still do steps 1-2 of this list: the form is built either way, so give
    the user the full `file://` path to open themselves.
    The page also shows the answers in a text box, so if **Copy answers** does
    nothing the user can select-all and copy.
