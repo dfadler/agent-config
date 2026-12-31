@@ -35,12 +35,19 @@ Make the work directory: a new, empty directory in the session scratchpad (or
 node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/demo.ts" launch "<App.app>" "<work-dir>"
 ```
 
-The demo instance opens behind the user's windows. Always start the
-instance through `launch`: it runs a clone of the app on its own profile folder, so an update
-or a setting the instance changes lands on the clone and the installed app stays as it is.
-`launch` stops the instance and fails when the app wrote nothing to that profile folder: such
-an app ignores `--user-data-dir` and would share the installed app's data, so report that the
-app is not supported.
+The demo instance opens behind the user's windows. Always start the instance through
+`launch`: it runs a clone of the app, so an update the instance applies replaces the clone and
+leaves the installed bundle alone, and it passes `--user-data-dir` so that an app which
+honours that flag keeps its profile in the work directory.
+
+The clone is not a sandbox. It runs as the user and can read and write anything the installed
+app can: files outside the profile folder, the keychain, accounts it is signed in to. Before
+the first `launch` of an app, tell the user this and wait for their yes. In a demo, show
+controls and click only what the user approved.
+
+`launch` stops the instance and fails when the app wrote nothing to the profile folder: such
+an app ignores `--user-data-dir`, so report that the app is not supported. A profile folder
+with files in it shows the flag was honoured, not that all of the app's data is separate.
 
 If the instance opens on a sign-in screen, stop and ask the user to sign in in that window;
 never type a password or a key into it.

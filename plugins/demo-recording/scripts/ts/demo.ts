@@ -10,8 +10,9 @@
  * Every command finds the instance by its work-dir, because an app can restart itself under a
  * new pid during first-run setup.
  *
- * The demo runs from a clone in <work-dir> with its own profile folder, so an update or a
- * setting the instance changes lands on the clone and the installed app stays as it is.
+ * The demo runs from a clone in <work-dir>, so an update the instance applies replaces the
+ * clone, and with --user-data-dir so an app that honours the flag keeps its profile there.
+ * The clone is not a sandbox: it runs as the user and can reach whatever the installed app can.
  * Needs macOS, swiftc, ffmpeg, and Accessibility and Screen Recording permission.
  * Exit codes: 0 ok, 1 failed, 2 usage.
  */
@@ -278,7 +279,8 @@ async function launch(app: string, work: string, deps: Deps): Promise<number> {
     steady = shown && pid === last ? steady + 1 : 0;
     last = pid;
     if (pid !== undefined && steady >= 8) {
-      // An app that ignores --user-data-dir would read and write the installed app's data.
+      // An app that ignores --user-data-dir would use the installed app's profile. A non-empty
+      // folder shows only that the flag was honoured, not that all of the app's data is separate.
       if (!existsSync(profile) || readdirSync(profile).length === 0) {
         await stop(work, deps);
         throw new Error(
