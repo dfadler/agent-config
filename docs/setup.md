@@ -135,6 +135,13 @@ choice is saved in `~/.claude/agent-config.conventions` and reapplied by bare
 `./setup.sh` and `./upgrade.sh`. `--skip=<name>` removes an opt-in from that file (for a
 default convention it drops it for that run only). `teardown.sh` deletes the file.
 
+With `CLAUDE_CONFIG_DIR` set, the saved-choice files (`agent-config.conventions`,
+`agent-config.plugins`, `agent-config.browser`) live in that directory. Older setups wrote
+them to `~/.claude` whatever the variable said, so when the active directory has none,
+setup reads the `~/.claude` one and writes a copy into the active directory (`--plan`
+shows it as a `save-*` line). After that the two directories are independent.
+`agent-config.json` is hand-written and is not carried over.
+
 **Opt-in plugins** work the same way: `read-guard`, `gemini`, `programmer-lenses` and `react-ts-review` (the last two experimental until their eval gates pass) and `gateway-delegate` are not installed by a bare run.
 `./setup.sh --include=read-guard` adds one (additive, like a convention; an `--include`
 that also names other plugins enables only what it names), and the choice is saved in
