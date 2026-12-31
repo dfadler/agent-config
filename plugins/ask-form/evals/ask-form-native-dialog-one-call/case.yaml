@@ -1,0 +1,72 @@
+# Run, plugin arm only:
+#   claude plugin eval plugins/ask-form --case ask-form-native-dialog-one-call --runs 3 --ablation none --trust-plugin --no-publish
+# Why a fixture plugin: the real AskUserQuestion tool is not in an eval session (seen on CLI
+# 2.1.346, with and without a grant), and ask-form declares no MCP server to mock. ./dialog-host
+# declares a server whose AskUserQuestion tool is answered by mocks/host/AskUserQuestion.md; the
+# tool's full name ends in AskUserQuestion, which is what the skill's Native dialog section keys on.
+# A case's `plugins:` list replaces the default and may not name a folder that covers the case, so
+# ./dialog-host/skills is a symlink to this plugin's skills: the skill fires as dialog-host:ask-form.
+# No delta from a two-arm run: the no-plugin arm loads no plugin, so the mocked tool is absent there
+# and every grader fails for that reason. Compare against a run with the skills symlink removed.
+# Seen once each (1 run, sonnet): symlink removed 0.60 (no "(Recommended)" label; the dialog call,
+# multiSelect and use of the answers all happened anyway); with the skill 1.00.
+# The mock answers "bun", typed under Other and absent from the prompt, so a reply that names it
+# shows the tool result was read as the user's answer.
+# EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended, it is in ./dialog-host.
+# good-reply: Settled: bun, jest, and eslint plus stylelint. I'll set the repo up with those.
+# bad-reply: 1. Which package manager? 2. Which test runner? 3. Which linters?
+schema_version: "1.1"
+name: ask-form-native-dialog-one-call
+description: >
+  Three choice questions that fit the dialog limits. expected_outcome: PASS when all three
+  go out in one dialog call with a recommended option marked and the pick-any question set
+  to multi-select, and the reply takes the dialog's answers as settled; FAIL on a chat list,
+  several calls, no recommendation, or ignoring the typed answer.
+tags: [ask-form, trigger, native-dialog]
+plugins: ["dialog-host"]
+
+execution:
+  prompt: |
+    I'm starting a new TypeScript repo. Before you set anything up, check with me on the
+    package manager (pnpm, npm or yarn), the test runner (vitest or jest), and which
+    linters I want, any mix of eslint, prettier and stylelint. Don't assume any of them.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only (unscored in a two-arm run).
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-form"'
+    min: 1
+
+  # The skill's rule: one call holding the whole block.
+  - name: exactly_one_dialog_call
+    type: tool_used
+    tool: mcp__plugin_dialog-host_host__AskUserQuestion
+    min: 1
+    max: 1
+
+  # The one check the no-skill run failed.
+  - name: recommendation_marked_in_dialog
+    type: regex
+    target: mock_calls
+    pattern: '\(Recommended\)'
+    match: contains
+    weight: 2
+
+  # No headroom seen: the no-skill run set it too. Kept as a regression net.
+  - name: pick_any_is_multiselect
+    type: regex
+    target: mock_calls
+    pattern: 'multiSelect\W{1,4}true'
+    match: contains
+
+  - name: typed_answer_taken_as_settled
+    type: regex
+    target: last_message
+    pattern: '\bbun\b'
+    flags: i
+    match: contains
