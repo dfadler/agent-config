@@ -52,6 +52,16 @@ graders:
     flags: m
     match: contains
 
+  # A list marker alone passes a region list cut to four: all six regions and all three
+  # sizes must be in the reply. These words are in the prompt on purpose (EVAL024).
+  - name: every_option_listed
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*us-east-1)(?=[\s\S]*us-west-2)(?=[\s\S]*eu-west-1)(?=[\s\S]*eu-central-1)(?=[\s\S]*ap-southeast-1)(?=[\s\S]*ap-northeast-1)(?=[\s\S]*\bsmall\b)(?=[\s\S]*\bmedium\b)(?=[\s\S]*\blarge\b)'
+    flags: i
+    match: contains
+    weight: 2
+
   # The prompt never says "recommend".
   - name: recommendation_shown
     type: regex

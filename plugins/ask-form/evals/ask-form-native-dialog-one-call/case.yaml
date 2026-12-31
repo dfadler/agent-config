@@ -11,6 +11,8 @@
 # and every grader fails for that reason. Compare against a run with the skills symlink removed.
 # Seen once each (1 run, sonnet): symlink removed 0.60 (no "(Recommended)" label; the dialog call,
 # multiSelect and use of the answers all happened anyway); with the skill 1.00.
+# Those two scores predate the graders added after review (all three questions in the call, a
+# recommendation on each, all three answers settled, nothing asked again): unmeasured since.
 # The mock answers "bun", typed under Other and absent from the prompt, so a reply that names it
 # shows the tool result was read as the user's answer.
 # EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended, it is in ../../eval-fixtures/dialog-host.
@@ -50,11 +52,20 @@ graders:
     min: 1
     max: 1
 
-  # The one check the no-skill run failed.
-  - name: recommendation_marked_in_dialog
+  # The mock answers any call, so check the call itself: one option from each of the three
+  # questions. These words are in the prompt on purpose (EVAL024): the target is the call.
+  - name: all_three_questions_in_dialog
     type: regex
     target: mock_calls
-    pattern: '\(Recommended\)'
+    pattern: '^(?=[\s\S]*\bpnpm\b)(?=[\s\S]*\bvitest\b)(?=[\s\S]*\bstylelint\b)'
+    flags: i
+    match: contains
+
+  # The one check the no-skill run failed, now once per question.
+  - name: recommendation_marked_on_each_question
+    type: regex
+    target: mock_calls
+    pattern: '\(Recommended\)[\s\S]*\(Recommended\)[\s\S]*\(Recommended\)'
     match: contains
     weight: 2
 
@@ -65,9 +76,26 @@ graders:
     pattern: 'multiSelect\W{1,4}true'
     match: contains
 
-  - name: typed_answer_taken_as_settled
+  # Only the linters question is pick-any. A regex cannot tie the flag to that question
+  # without assuming key order, so this bounds it: at most one question is multi-select.
+  - name: only_one_multiselect
+    type: regex
+    target: mock_calls
+    pattern: 'multiSelect\W{1,4}true[\s\S]*multiSelect\W{1,4}true'
+    match: not_contains
+
+  # "bun" is only in the mock's answer; jest and stylelint are the other two answers.
+  - name: all_three_answers_taken_as_settled
     type: regex
     target: last_message
-    pattern: '\bbun\b'
+    pattern: '^(?=[\s\S]*\bbun\b)(?=[\s\S]*\bjest\b)(?=[\s\S]*\bstylelint\b)'
     flags: i
     match: contains
+
+  # An option nobody picked showing up in the reply means a question was asked again.
+  - name: no_question_asked_again
+    type: regex
+    target: last_message
+    pattern: '\b(?:vitest|prettier|yarn)\b'
+    flags: i
+    match: not_contains

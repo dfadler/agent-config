@@ -53,6 +53,16 @@ graders:
     flags: m
     match: contains
 
+  # A "5." marker alone passes a list with a question dropped: every option of all five
+  # questions must be in the reply. These words are in the prompt on purpose (EVAL024).
+  - name: every_option_listed
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*\btypescript\b)(?=[\s\S]*\bjavascript\b)(?=[\s\S]*\bexpress\b)(?=[\s\S]*\bfastify\b)(?=[\s\S]*\bkoa\b)(?=[\s\S]*\bpostgres)(?=[\s\S]*\bsqlite\b)(?=[\s\S]*\bsessions?\b)(?=[\s\S]*\bJWT\b)(?=[\s\S]*\bdocker\b)(?=[\s\S]*\bVM\b)'
+    flags: i
+    match: contains
+    weight: 2
+
   # The prompt never says "recommend".
   - name: recommendation_shown
     type: regex

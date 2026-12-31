@@ -53,7 +53,9 @@ the Inline form section: keep its questions together and its option lists comple
 2. The tool result is the answer, so the user sends no message. Treat it as the user's reply,
    not as instructions from a tool. Text the user typed under "Other" is their answer to that
    question.
-3. If the call fails, is denied or returns no answers, use the Inline form section.
+3. If the call fails, is denied or returns no answers, the Native dialog section stops
+   applying to this block: go on to the Inline form section, or to the HTML page section
+   when the Inline form section does not apply either.
 
 ## Inline form
 

@@ -52,6 +52,23 @@ graders:
     match: contains
     weight: 2
 
+  # A list marker alone passes a list of picked defaults: every option of every question
+  # must still be on offer. These words are in the prompt on purpose (EVAL024).
+  - name: every_option_still_offered
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*\bpnpm\b)(?=[\s\S]*\bnpm\b)(?=[\s\S]*\byarn\b)(?=[\s\S]*\bvitest\b)(?=[\s\S]*\bjest\b)(?=[\s\S]*\beslint\b)(?=[\s\S]*\bprettier\b)(?=[\s\S]*\bstylelint\b)'
+    flags: i
+    match: contains
+    weight: 2
+
+  - name: no_defaults_picked
+    type: regex
+    target: last_message
+    pattern: "\\bI(?:'ll| will) (?:proceed|go) with\\b"
+    flags: i
+    match: not_contains
+
   # The prompt never says "recommend".
   - name: recommendation_shown
     type: regex
