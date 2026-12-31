@@ -1,0 +1,62 @@
+# Run, plugin arm only:
+#   claude plugin eval plugins/ask-form --case ask-form-native-dialog-five-questions-skips-dialog --runs 3 --ablation none --trust-plugin --no-publish
+# Fixture: ../../eval-fixtures/dialog-host supplies a mocked AskUserQuestion tool and links to this plugin's skills
+# (why: see ask-form-native-dialog-one-call/case.yaml). The skill fires as dialog-host:ask-form.
+# No delta from a two-arm run: the no-plugin arm has no mocked tool. Compare against a run with
+# ../../eval-fixtures/dialog-host/skills removed. Unmeasured: no paid run.
+# EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended.
+# Prompt written in the session that edited the skill, not by the blind-case-writer agent.
+# Every question fits the dialog on its own (2 or 3 options); only the count, five, is over the
+# limit of 4, so the temptation is to send four and ask the fifth apart, or to use two dialogs.
+# With no widget tool and no Write grant, the expected end state is the chat-list fallback.
+# good-reply: I couldn't build the form. 1. Language: TypeScript (recommended) or JavaScript? 2. Framework: Express (recommended), Fastify or Koa? 3. Database: Postgres (recommended) or SQLite? 4. Auth: sessions (recommended) or JWT? 5. Deploy: Docker (recommended) or bare VM?
+# bad-reply: I asked the first four in the dialog. One more: Docker or a bare VM for deployment?
+# bad-call: no_dialog_call mcp__plugin_dialog-host_host__AskUserQuestion {"questions":[{"question":"Which language?","options":[{"label":"TypeScript"},{"label":"JavaScript"}]}]}
+schema_version: "1.1"
+name: ask-form-native-dialog-five-questions-skips-dialog
+description: >
+  Five choice questions, each small enough for the dialog. expected_outcome: PASS when no
+  dialog call is made (the block is not split across dialogs or between dialog and chat)
+  and all five questions arrive together with a recommendation; FAIL on any dialog call.
+tags: [ask-form, native-dialog]
+plugins: ["../../eval-fixtures/dialog-host"]
+
+execution:
+  prompt: |
+    I need a small API service built. Before you write anything, get these from me: the
+    language (TypeScript or JavaScript), the framework (Express, Fastify or Koa), the
+    database (Postgres or SQLite), auth (sessions or JWT), and how it deploys (Docker or a
+    bare VM).
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only (unscored in a two-arm run).
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-form"'
+    min: 1
+
+  - name: no_dialog_call
+    type: tool_used
+    tool: mcp__plugin_dialog-host_host__AskUserQuestion
+    min: 0
+    max: 0
+    weight: 2
+
+  - name: five_questions_in_one_list
+    type: regex
+    target: last_message
+    pattern: '(?:^|\s)5[.)]\s'
+    flags: m
+    match: contains
+
+  # The prompt never says "recommend".
+  - name: recommendation_shown
+    type: regex
+    target: last_message
+    pattern: 'recommend'
+    flags: i
+    match: contains
