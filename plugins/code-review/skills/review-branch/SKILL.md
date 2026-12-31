@@ -18,20 +18,22 @@ description: >-
 
 ## Steps
 
-1. **Fix the range.** Take the base the user named, or else
-   `git merge-base HEAD <default branch>`. Done when `git diff --stat <base>...HEAD`
+1. **Fix the range.** Take the base the user named. Otherwise run `git fetch origin`
+   and take `git merge-base HEAD origin/HEAD` (if `origin/HEAD` is unset, run
+   `git remote set-head origin --auto` first). Done when `git diff --stat <base>...HEAD`
    lists files. Stop and say so if it lists none, or if the change asked about is not
    checked out. If `git status --short` shows uncommitted work, say it is outside the
    review.
-2. **Decide whether the code may run.** It may run when every author in
-   `git log --format=%ae <base>..HEAD` is the user's `git config user.email`.
-   Otherwise the reviewer reads only.
+2. **Decide whether the code may run.** It may run only when the user has said the
+   branch is their own work. If the request does not say so, ask. With no yes, the
+   reviewer reads only. Commit author fields can be forged, so they do not decide it.
 3. **Dispatch `adversarial-reviewer:adversarial-reviewer`** with this brief. If that
    agent is unavailable, stop and name the missing `adversarial-reviewer` plugin.
 
    > Review one change. The repository is `<absolute root>`; the change is
    > `git diff <base>...HEAD`. Do not modify the repository and post nothing.
-   > <if the code may run: "Temporary files go in a fresh `mktemp -d` directory. Do
+   > <if the code may run: "You may run probes. Put temporary files in a directory
+   > from `mktemp -d /tmp/scratch.XXXXXX` and delete it before returning. Do
    > not run anything that opens windows, sends input events, uses docker or the
    > network, starts `claude` or another paid service, installs packages, or changes
    > anything outside that directory." Otherwise: "Read only:
