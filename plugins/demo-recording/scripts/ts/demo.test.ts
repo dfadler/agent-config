@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -299,6 +299,49 @@ describe("record", () => {
     expect(ran("ffprobe")).toHaveLength(0);
   });
 
+  it("fails without rendering when the limit is reached during the last step's wait", async () => {
+    const { deps, lines, ran } = fake();
+    const steps = stepsFile([{ control: "Prompt", caption: "1", hold: 0, settle: 0 }]);
+    // The capture pauses after its one frame until the driver reaches its closing wait (the
+    // second one-second wait), so the limit is reached after the driver's last check.
+    let closing: () => void = () => undefined;
+    const reachedClosingWait = new Promise<void>((done) => {
+      closing = done;
+    });
+    let waits = 0;
+    const gated: typeof deps = {
+      ...deps,
+      maxFrames: 1,
+      sleep(seconds) {
+        if (seconds === 0.05) return reachedClosingWait;
+        if (seconds !== 1) return Promise.resolve();
+        waits += 1;
+        if (waits < 2) return Promise.resolve();
+        closing();
+        return new Promise((done) => setTimeout(done, 20));
+      },
+    };
+    expect(await main(["record", steps, join(root, "work")], gated)).toBe(EXIT.failed);
+    expect(lines.at(-1)).toContain("reached its limit of 1 frames");
+    // The step itself ran; only the render was refused.
+    expect(ran("ax", "frame")).toHaveLength(1);
+    expect(ran("ffprobe")).toHaveLength(0);
+  });
+
+  it("does not bring the app forward for a click once the limit is reached", async () => {
+    const { deps, ran } = fake();
+    const steps = stepsFile([{ control: "Plugins", caption: "1", click: true }]);
+    // The hold is the only real wait, so the one-frame capture is over before the click.
+    const slow: typeof deps = {
+      ...deps,
+      maxFrames: 1,
+      sleep: (seconds) => (seconds === 2.2 ? new Promise((done) => setTimeout(done, 20)) : Promise.resolve()),
+    };
+    expect(await main(["record", steps, join(root, "work")], slow)).toBe(EXIT.failed);
+    expect(ran("osascript")).toHaveLength(0);
+    expect(ran("ax", "click")).toHaveLength(0);
+  });
+
   it("refuses a work-dir path that would break the ffmpeg filter", async () => {
     const { deps, lines, calls } = fake();
     const steps = stepsFile([{ control: "Prompt", caption: "c" }]);
@@ -370,6 +413,20 @@ describe("launch and stop", () => {
     expect(await main(["launch", app, join(root, "work")], deps)).toBe(EXIT.failed);
     expect(lines.at(-1)).toContain("would share the installed app's data");
     expect(ran("kill")[0]?.args).toEqual(["321"]);
+  });
+
+  it("does not count a profile file left by an earlier run", async () => {
+    const work = join(root, "work");
+    const old = join(work, "profile", "Preferences");
+    mkdirSync(join(work, "profile"), { recursive: true });
+    writeFileSync(old, "{}");
+    utimesSync(old, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
+    // This open writes nothing, as an app that ignores --user-data-dir would.
+    const { deps, lines } = fake((call) => (call.cmd === "open" ? ok() : undefined));
+    const app = join(root, "Demo.app");
+    mkdirSync(app);
+    expect(await main(["launch", app, work], deps)).toBe(EXIT.failed);
+    expect(lines.at(-1)).toContain("wrote nothing");
   });
 
   it("reports a process it could not stop", async () => {

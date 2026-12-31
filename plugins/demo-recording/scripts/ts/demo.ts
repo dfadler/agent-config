@@ -26,6 +26,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -266,6 +267,7 @@ async function launch(app: string, work: string, deps: Deps): Promise<number> {
     await run(deps, "cp", ["-Rc", app, partial]);
     renameSync(partial, clone);
   }
+  const started = Date.now();
   // -g: the instance opens behind the user's windows.
   await run(deps, "open", ["-g", "-n", "-a", clone, "--args", `--user-data-dir=${profile}`]);
   // An app can restart itself during first-run setup, so wait for one pid that keeps a window.
@@ -281,10 +283,14 @@ async function launch(app: string, work: string, deps: Deps): Promise<number> {
     if (pid !== undefined && steady >= 8) {
       // An app that ignores --user-data-dir would use the installed app's profile. A non-empty
       // folder shows only that the flag was honoured, not that all of the app's data is separate.
-      if (!existsSync(profile) || readdirSync(profile).length === 0) {
+      // Count only what this launch wrote: a work-dir can hold a profile from an earlier run.
+      const written =
+        existsSync(profile) &&
+        readdirSync(profile).some((name) => statSync(join(profile, name)).mtimeMs >= started - 2000);
+      if (!written) {
         await stop(work, deps);
         throw new Error(
-          `${basename(app)} wrote nothing to ${profile}, so it would share the installed app's data; ` +
+          `${basename(app)} wrote nothing to ${profile} during this launch, so it would share the installed app's data; ` +
             "demo-recording needs an app that keeps its data in the folder --user-data-dir names",
         );
       }
@@ -380,6 +386,7 @@ async function record(stepsFile: string, work: string, deps: Deps): Promise<numb
         if (step.click) {
           // A click needs the demo app in front, and the user may have brought another app
           // forward since the last step, so bring it forward for each click.
+          checkLimit();
           const script = `tell application "System Events" to set frontmost of (first process whose unix id is ${pid}) to true`;
           await run(deps, "osascript", ["-e", script]);
           await deps.sleep(0.5);
@@ -395,6 +402,8 @@ async function record(stepsFile: string, work: string, deps: Deps): Promise<numb
     }
   };
   await Promise.all([capture(), drive()]);
+  // The limit can also be reached during the last step's wait, after the driver's last check.
+  checkLimit();
   await render(frames, marks, work, deps);
   return EXIT.ok;
 }

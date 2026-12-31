@@ -8,7 +8,7 @@
 // With a window id (from `ax windows`), only controls in that window are listed or matched;
 // without one, the app's first window is used. Frames are in points, relative to that
 // window's top-left corner.
-// Exit codes: 0 ok, 1 no matching control, 2 usage, 3 app not frontmost.
+// Exit codes: 0 ok, 1 no matching control, 2 usage, 3 app not frontmost, 4 ambiguous window.
 import AppKit
 import ApplicationServices
 
@@ -78,10 +78,13 @@ func targetWindow() -> (element: AXUIElement, frame: CGRect)? {
     let windows = ((attr(app, "AXWindows") as? [AXUIElement]) ?? []).compactMap { w in frame(w).map { (element: w, frame: $0) } }
     guard let id = windowId else { return windows.first }
     guard let want = windowInfo([.optionIncludingWindow], id).first.map(bounds) else { return nil }
-    return windows.first { w in
+    let matches = windows.filter { w in
         abs(w.frame.minX - want.minX) <= 2 && abs(w.frame.minY - want.minY) <= 2
             && abs(w.frame.width - want.width) <= 2 && abs(w.frame.height - want.height) <= 2
     }
+    // Windows are matched by bounds, so two in the same place cannot be told apart: refuse.
+    if matches.count > 1 { fail("two windows share the recorded window's position and size; move or close one", 4) }
+    return matches.first
 }
 /// The target window and every element in it. The tree is built on request and changes
 /// after a click, so callers look again for a few seconds before giving up.
