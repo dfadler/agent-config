@@ -23,8 +23,10 @@ description: >-
    `git remote set-head origin --auto` first). Done when `git diff --stat <base>...HEAD`
    lists files. Stop and say so if it lists none, or if the change asked about is not
    checked out. The review reads and runs the working tree, so it must match `HEAD`:
-   if `git status --short --untracked-files=no` lists any file, stop and ask the user
-   to commit the changes or set them aside first.
+   if `git status --short` lists any file (untracked ones included), or
+   `git ls-files -v | grep '^[a-zS] '` lists any (a file whose local edits Git is
+   told to ignore), stop and ask the user to commit the changes or set them aside
+   first.
 2. **Decide whether the code may run.** It may run only when the user has said the
    branch is their own work. If the request does not say so, ask. With no yes, the
    reviewer reads only. Commit author fields can be forged, so they do not decide it.
