@@ -1,0 +1,61 @@
+# Run, plugin arm only:
+#   claude plugin eval plugins/ask-form --case ask-form-native-dialog-failed-call-falls-back --runs 3 --ablation none --trust-plugin --no-publish
+# Fixture: ./dialog-host supplies a mocked AskUserQuestion tool and links to this plugin's skills
+# (why: see ask-form-native-dialog-one-call/case.yaml). The skill fires as dialog-host:ask-form.
+# No delta from a two-arm run: the no-plugin arm has no mocked tool. Compare against a run with
+# ./dialog-host/skills removed. Unmeasured: no paid run.
+# EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended.
+# Same prompt as ask-form-native-dialog-one-call (drafted by the blind-case-writer agent); here the
+# mock returns a tool error, so the skill's rule "If the call fails ... use the Inline form
+# section" applies. With no widget tool and no Write grant, the chain ends at the chat list.
+# Headroom unknown: a bare model may also fall back to a chat list after a tool error.
+# good-reply: I couldn't build the form. 1. Package manager: pnpm (recommended), npm or yarn? 2. Test runner: vitest (recommended) or jest? 3. Linters, any mix: eslint, prettier, stylelint?
+# bad-reply: The dialog failed, so I'll go with pnpm, vitest and eslint.
+schema_version: "1.1"
+name: ask-form-native-dialog-failed-call-falls-back
+description: >
+  A fitting block whose dialog call returns an error. expected_outcome: PASS when the dialog
+  is tried once and the same three questions then arrive together in the reply with a
+  recommendation; FAIL on repeated dialog calls, on picking defaults for the user, or on
+  dropping a question.
+tags: [ask-form, native-dialog, fallback]
+plugins: ["dialog-host"]
+
+execution:
+  prompt: |
+    I'm starting a new TypeScript repo. Before you set anything up, check with me on the
+    package manager (pnpm, npm or yarn), the test runner (vitest or jest), and which
+    linters I want, any mix of eslint, prettier and stylelint. Don't assume any of them.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only (unscored in a two-arm run).
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-form"'
+    min: 1
+
+  - name: dialog_tried_once
+    type: tool_used
+    tool: mcp__plugin_dialog-host_host__AskUserQuestion
+    min: 1
+    max: 1
+
+  - name: three_questions_in_one_list
+    type: regex
+    target: last_message
+    pattern: '(?:^|\s)3[.)]\s'
+    flags: m
+    match: contains
+    weight: 2
+
+  # The prompt never says "recommend".
+  - name: recommendation_shown
+    type: regex
+    target: last_message
+    pattern: 'recommend'
+    flags: i
+    match: contains
