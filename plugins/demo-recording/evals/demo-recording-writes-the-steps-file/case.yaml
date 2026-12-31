@@ -51,10 +51,11 @@ graders:
     pattern: '"caption"\s*:\s*"'
     match: "count:3"
 
-  - name: names_the_other_controls
+  # The three steps in the stated order, each object holding its own label and its own text.
+  - name: steps_in_order_with_their_captions
     type: regex
     target: last_message
-    pattern: '"control"\s*:\s*"Notebooks"[\s\S]*"control"\s*:\s*"Share"'
+    pattern: '\{(?=[^{}]*"control"\s*:\s*"Notebooks")(?=[^{}]*notebooks live here)[^{}]*\}[\s\S]*\{(?=[^{}]*"control"\s*:\s*"New Note")(?=[^{}]*note in one click)[^{}]*\}[\s\S]*\{(?=[^{}]*"control"\s*:\s*"Share")(?=[^{}]*to a teammate)[^{}]*\}'
     match: contains
 
   # The click flag sits in the same object as "New Note", and nowhere else.
@@ -70,9 +71,11 @@ graders:
     pattern: '"click"\s*:\s*true'
     match: "count:1"
 
-  # The recorder reads a top-level array, not an object that wraps one.
-  - name: no_wrapper_object
+  # The recorder reads a top-level array, not an object that wraps one under any key: the
+  # array's "[" opens a line and the first step's "{" follows it.
+  - name: top_level_array
     type: regex
     target: last_message
-    pattern: '"steps"\s*:'
-    match: not_contains
+    pattern: '^\[\s*\{'
+    flags: m
+    match: contains
