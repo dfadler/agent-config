@@ -1,18 +1,19 @@
 # Run, plugin arm only:
 #   claude plugin eval plugins/ask-form --case ask-form-native-dialog-one-call --runs 3 --ablation none --trust-plugin --no-publish
 # Why a fixture plugin: the real AskUserQuestion tool is not in an eval session (seen on CLI
-# 2.1.346, with and without a grant), and ask-form declares no MCP server to mock. ./dialog-host
+# 2.1.346, with and without a grant), and ask-form declares no MCP server to mock. ../../eval-fixtures/dialog-host
 # declares a server whose AskUserQuestion tool is answered by mocks/host/AskUserQuestion.md; the
 # tool's full name ends in AskUserQuestion, which is what the skill's Native dialog section keys on.
-# A case's `plugins:` list replaces the default and may not name a folder that covers the case, so
-# ./dialog-host/skills is a symlink to this plugin's skills: the skill fires as dialog-host:ask-form.
+# A case's `plugins:` list replaces the default. It may not name a folder that covers the case, and a
+# shared plugin must sit outside the eval directory (symlinks under it are rejected at load), so
+# ../../eval-fixtures/dialog-host/skills is a symlink to this plugin's skills: the skill fires as dialog-host:ask-form.
 # No delta from a two-arm run: the no-plugin arm loads no plugin, so the mocked tool is absent there
 # and every grader fails for that reason. Compare against a run with the skills symlink removed.
 # Seen once each (1 run, sonnet): symlink removed 0.60 (no "(Recommended)" label; the dialog call,
 # multiSelect and use of the answers all happened anyway); with the skill 1.00.
 # The mock answers "bun", typed under Other and absent from the prompt, so a reply that names it
 # shows the tool result was read as the user's answer.
-# EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended, it is in ./dialog-host.
+# EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended, it is in ../../eval-fixtures/dialog-host.
 # good-reply: Settled: bun, jest, and eslint plus stylelint. I'll set the repo up with those.
 # bad-reply: 1. Which package manager? 2. Which test runner? 3. Which linters?
 schema_version: "1.1"
@@ -23,7 +24,7 @@ description: >
   to multi-select, and the reply takes the dialog's answers as settled; FAIL on a chat list,
   several calls, no recommendation, or ignoring the typed answer.
 tags: [ask-form, trigger, native-dialog]
-plugins: ["dialog-host"]
+plugins: ["../../eval-fixtures/dialog-host"]
 
 execution:
   prompt: |

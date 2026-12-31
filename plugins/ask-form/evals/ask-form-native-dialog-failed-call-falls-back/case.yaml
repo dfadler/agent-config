@@ -1,9 +1,9 @@
 # Run, plugin arm only:
 #   claude plugin eval plugins/ask-form --case ask-form-native-dialog-failed-call-falls-back --runs 3 --ablation none --trust-plugin --no-publish
-# Fixture: ./dialog-host supplies a mocked AskUserQuestion tool and links to this plugin's skills
+# Fixture: ../../eval-fixtures/dialog-host supplies a mocked AskUserQuestion tool and links to this plugin's skills
 # (why: see ask-form-native-dialog-one-call/case.yaml). The skill fires as dialog-host:ask-form.
 # No delta from a two-arm run: the no-plugin arm has no mocked tool. Compare against a run with
-# ./dialog-host/skills removed. Unmeasured: no paid run.
+# ../../eval-fixtures/dialog-host/skills removed. Unmeasured: no paid run.
 # EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended.
 # Same prompt as ask-form-native-dialog-one-call (drafted by the blind-case-writer agent); here the
 # mock returns a tool error, so the skill's rule "If the call fails ... use the Inline form
@@ -19,7 +19,7 @@ description: >
   recommendation; FAIL on repeated dialog calls, on picking defaults for the user, or on
   dropping a question.
 tags: [ask-form, native-dialog, fallback]
-plugins: ["dialog-host"]
+plugins: ["../../eval-fixtures/dialog-host"]
 
 execution:
   prompt: |

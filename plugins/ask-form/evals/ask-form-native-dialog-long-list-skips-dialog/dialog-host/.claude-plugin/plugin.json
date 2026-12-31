@@ -1,5 +1,0 @@
-{
-  "name": "dialog-host",
-  "version": "0.0.1",
-  "description": "Eval fixture only: declares a mocked question-dialog tool so ask-form's native-dialog route can run in an eval. Never installed."
-}

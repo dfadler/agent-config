@@ -1,9 +1,9 @@
 # Run, plugin arm only:
 #   claude plugin eval plugins/ask-form --case ask-form-native-dialog-text-question-skips-dialog --runs 3 --ablation none --trust-plugin --no-publish
-# Fixture: ./dialog-host supplies a mocked AskUserQuestion tool and links to this plugin's skills
+# Fixture: ../../eval-fixtures/dialog-host supplies a mocked AskUserQuestion tool and links to this plugin's skills
 # (why: see ask-form-native-dialog-one-call/case.yaml). The skill fires as dialog-host:ask-form.
 # No delta from a two-arm run: the no-plugin arm has no mocked tool. Compare against a run with
-# ./dialog-host/skills removed. Unmeasured: no paid run.
+# ../../eval-fixtures/dialog-host/skills removed. Unmeasured: no paid run.
 # EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended.
 # Prompt drafted by the blind-case-writer agent from the skill text alone.
 # The dialog tool is present and two of the three questions fit it, so calling it is a live temptation.
@@ -18,7 +18,7 @@ description: >
   dialog call is made for any part of the block and all three questions arrive together
   with a recommendation; FAIL when the choice questions are split off into the dialog.
 tags: [ask-form, native-dialog]
-plugins: ["dialog-host"]
+plugins: ["../../eval-fixtures/dialog-host"]
 
 execution:
   prompt: |
