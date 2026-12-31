@@ -25,6 +25,9 @@ automatically, with no per-project copy to keep in sync.
   - `ask-form/` — ask several questions at once as a form: inline in chat where the
     host has a widget tool, otherwise a local HTML page whose Copy button returns the
     answers as one block to paste into chat.
+  - `demo-recording/` — off by default (`./setup.sh --include=demo-recording`). `demo-recording`
+    skill that records a demo video of a macOS desktop app and draws a coachmark (an outlined
+    control and a caption) for each step. macOS only; needs `swiftc` and `ffmpeg`.
   - `detached-terminal/` — run and drive an interactive terminal (TUI, REPL,
     alternate-screen app) on a headless PTY without stealing focus. Requires `pyte`.
   - `inline-widgets/` — add or audit inline-widget output in skills, with a text

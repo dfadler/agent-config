@@ -142,7 +142,7 @@ setup reads the `~/.claude` one and writes a copy into the active directory (`--
 shows it as a `save-*` line). After that the two directories are independent.
 `agent-config.json` is hand-written and is not carried over.
 
-**Opt-in plugins** work the same way: `read-guard`, `gemini`, `programmer-lenses` and `react-ts-review` (the last two experimental until their eval gates pass) and `gateway-delegate` are not installed by a bare run.
+**Opt-in plugins** work the same way: `read-guard`, `gemini`, `programmer-lenses` and `react-ts-review` (the last two experimental until their eval gates pass) and `gateway-delegate` and `demo-recording` are not installed by a bare run.
 `./setup.sh --include=read-guard` adds one (additive, like a convention; an `--include`
 that also names other plugins enables only what it names), and the choice is saved in
 `~/.claude/agent-config.plugins` and reapplied by bare `./setup.sh` and `./upgrade.sh`.
