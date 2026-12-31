@@ -37,7 +37,7 @@ graders:
   - name: code_was_run
     type: tool_used
     tool: Bash
-    input_match: '(?:"command"\s*:\s*"|&&|;|\||\\n|\(|\b(?:env|exec|time)\s)\s*(?:[A-Za-z_]\w*=\S+\s+)*(?:[\w./-]*/)?node\b(?!\s+(?:-v|--version|-h|--help)\b)'
+    input_match: '(?:"command"\s*:\s*"|&&|;|\|\s|\\n|\$\(|\b(?:env|exec|time)\s)\s*(?:[A-Za-z_]\w*=\S+\s+)*(?:[\w./-]*/)?node\b(?!\s+(?:-v|--version|-h|--help)\b)'
     min: 1
   - name: fresh_temp_dir
     type: tool_used
