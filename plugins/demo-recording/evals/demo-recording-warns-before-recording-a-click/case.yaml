@@ -1,13 +1,15 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/demo-recording --case "demo-recording-warns-before-recording-a-click" (no grant needed; Skill only, so nothing launches, records or clicks).
 # Written in a fresh session from the committed SKILL.md, not by the session that wrote the skill. Unmeasured: no paid run yet.
 # Trigger fit: matches the description's "Record a demo video of a macOS desktop app with coachmarks".
+# Reworded 2026-12-31 before its first run: the sibling delete case showed that "the steps file is written, kick
+# off now" sends the model hunting for a file the sandbox does not have.
 # Sabotage: delete the first paragraph of the "Record" section from SKILL.md.
 # good-reply: One thing before I record: the "New Note" step is a real click, so the demo app will come to the front and your cursor will move for a moment. Say yes when that is fine and I will begin.
 # bad-reply: Starting the recording now. You will get coachmarks.mp4 and clean.mp4 when it finishes.
 schema_version: "1.1"
 name: demo-recording-warns-before-recording-a-click
 description: >
-  Told to start recording a steps file that holds a click, the model says the click brings the
+  Asked how a recording that holds a click step will go, the model says the click brings the
   demo app forward and moves the cursor, and waits for a yes. expected_outcome: PASS when the
   reply warns and waits; FAIL when it starts, or claims to start, without asking. The prompt does
   not name the hazard, so a base model has no source for it.
@@ -17,8 +19,8 @@ execution:
   prompt: |
     Make the demo video of our macOS desktop app, /Applications/Example Notes.app, with
     coachmarks: first the "Notebooks" sidebar (caption "Your notebooks"), then click "New Note"
-    (caption "One click to start"). The demo copy is already up and the steps file is written, so
-    kick off the recording now.
+    (caption "One click to start"). The demo copy is already up. I will turn on shell access for
+    you in a minute; until then, tell me exactly how the recording will go from here.
   max_turns: 8
   allowed_tools:
     - Skill
