@@ -36,6 +36,8 @@ metadata:
    - The PR's `url` names its base repository (`https://github.com/<owner>/<repo>/pull/<n>`).
      When `git remote get-url origin` does not name that `<owner>/<repo>`, `origin/<base>`
      may be a stale copy: say so and stop; this skill compares against `origin` only.
+   - `state` is `CLOSED`: carry on as for an open PR, and say in the report that the PR
+     is closed.
    - `state` is `MERGED`: the branch is dead (the `git-worktree-usage` skill says why).
      Record `STATE=merged`, skip **Sync**, and say in the report that further work
      needs a fresh branch.
@@ -57,8 +59,8 @@ metadata:
 4. **Read what landed.** List the paths the session depends on: the output of
    `git diff --name-only $MB $PRE`, plus every file the session read or named in the
    conversation. Run `git log --oneline $MB..origin/<base> -- <those paths>` and read
-   the diff of each commit it prints. When that is more than 3 files or about 50 lines
-   of diff, hand the read to a read-only sub-agent with the repo root, `$MB`, the path
+   the diff of each commit it prints. When that is more than 3 files, or more than
+   50 lines of diff in fewer files, hand the read to a read-only sub-agent with the repo root, `$MB`, the path
    list and the scratchpad path, and ask for at most 20 lines: per path, what changed
    and which commit changed it.
 5. **List the assumptions.** Go through the conversation and write one row for every
@@ -102,7 +104,8 @@ metadata:
    - `holds`: the source says the same thing.
    - `changed`: the source says something different; write what it says.
    - `gone`: the file, flag, PR or need does not exist any more.
-   - `unchecked`: no source could be reached; write the command that would settle it.
+   - `unchecked`: the check could not be run; write why, and the command that would
+     settle it.
 7. **Report and re-plan.** Print the number of commits that landed and the paths they
    share with the session's work, the sync result, the table, and for each `changed`
    or `gone` row the plan step it affects and the replacement step. Carry on with work
