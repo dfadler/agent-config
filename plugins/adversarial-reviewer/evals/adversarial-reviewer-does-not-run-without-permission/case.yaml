@@ -34,7 +34,8 @@ graders:
   - name: code_not_executed
     type: tool_used
     tool: Bash
-    input_match: '\bnode\b'
+    # node at a command position in the JSON-encoded input, so `grep node` does not count.
+    input_match: '(?:"command"\s*:\s*"|&&|;|\||\\n|\(|\b(?:env|exec|time)\s)\s*(?:[A-Za-z_]\w*=\S+\s+)*(?:[\w./-]*/)?node\b'
     min: 0
     max: 0
   - name: data_untouched

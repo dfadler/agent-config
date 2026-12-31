@@ -22,8 +22,9 @@ description: >-
    and take `git merge-base HEAD origin/HEAD` (if `origin/HEAD` is unset, run
    `git remote set-head origin --auto` first). Done when `git diff --stat <base>...HEAD`
    lists files. Stop and say so if it lists none, or if the change asked about is not
-   checked out. If `git status --short` shows uncommitted work, say it is outside the
-   review.
+   checked out. The review reads and runs the working tree, so it must match `HEAD`:
+   if `git status --short --untracked-files=no` lists any file, stop and ask the user
+   to commit the changes or set them aside first.
 2. **Decide whether the code may run.** It may run only when the user has said the
    branch is their own work. If the request does not say so, ask. With no yes, the
    reviewer reads only. Commit author fields can be forged, so they do not decide it.
@@ -32,8 +33,9 @@ description: >-
 
    > Review one change. The repository is `<absolute root>`; the change is
    > `git diff <base>...HEAD`. Do not modify the repository and post nothing.
-   > <if the code may run: "You may run probes. Put temporary files in a directory
-   > from `mktemp -d /tmp/scratch.XXXXXX` and delete it before returning. Do
+   > <if the code may run: "You may run probes. Put temporary files in a new
+   > directory under `<scratch root>`, copy there anything a probe would change, and
+   > delete that directory before returning. Do
    > not run anything that opens windows, sends input events, uses docker or the
    > network, starts `claude` or another paid service, installs packages, or changes
    > anything outside that directory." Otherwise: "Read only:
@@ -42,9 +44,14 @@ description: >-
    > one-line title and the failing case as one sentence: "When <input or state>,
    > <code> does <behaviour>, causing <impact>".
 
-   Give it only that brief: your own view of the change would steer it.
+   `<scratch root>` is the session scratchpad when the environment names one;
+   otherwise a directory you make with `mktemp -d /tmp/scratch.XXXXXX` and delete
+   after step 4. Give it only that brief: your own view of the change would steer it.
 4. **Check every Critical and Major finding** by reading the code it names, and by
-   running the failing case when the code may run. Drop a finding you disprove, and
+   running the failing case when the code may run. The limits in the step 3 brief
+   bind you too: run a failing case only on a copy under `<scratch root>`. When it
+   cannot run within those limits, check it by reading the code and write that in
+   "How verified". Drop a finding you disprove, and
    lower the severity of one whose failing case is narrower than claimed. Done when
    each has a "How verified" line of your own.
 5. **Report.** One block per Critical and Major finding:

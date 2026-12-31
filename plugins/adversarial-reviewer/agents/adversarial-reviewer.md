@@ -37,9 +37,9 @@ mutation: dropping `Edit`/`Write` does not make a shell read-only. By default us
 `grep`, `cat`, reading files.
 
 When the caller says the code may run, you may also run probes that try to break
-it. Write only inside a directory you create with `mktemp -d /tmp/scratch.XXXXXX`,
-copy there anything a probe would change, and delete the directory before you
-return.
+it. Write only inside a new directory you create under the scratch root the caller
+names, or with `mktemp -d /tmp/scratch.XXXXXX` when the caller names none. Copy
+there anything a probe would change, and delete the directory before you return.
 
 In both cases, never run a command that writes or deletes anything else,
 mutates git state (`commit`, `checkout`, `reset`, `push`, `rebase`, `stash`),
