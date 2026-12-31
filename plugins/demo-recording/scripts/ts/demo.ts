@@ -369,7 +369,9 @@ async function record(stepsFile: string, work: string, deps: Deps): Promise<numb
       await deps.sleep(1);
       for (const step of steps) {
         checkLimit();
-        const box = parseBox(await run(deps, ax, ["frame", pid, step.control, String(window)]));
+        // A click step is outlined on the control the click will press.
+        const lookup = step.click ? "target" : "frame";
+        const box = parseBox(await run(deps, ax, [lookup, pid, step.control, String(window)]));
         const show = deps.now();
         await deps.sleep(step.hold);
         // The click comes as the coachmark leaves, so the caption never covers the result.

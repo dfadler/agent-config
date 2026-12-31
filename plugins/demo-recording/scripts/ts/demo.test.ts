@@ -211,7 +211,7 @@ describe("record", () => {
       "frame Prompt",
       "wait 2.2",
       "wait 0.2",
-      "frame Plugins",
+      "target Plugins",
       "wait 2.2",
       "bring to front",
       "wait 0.5",
@@ -225,6 +225,8 @@ describe("record", () => {
     expect(ran("ffmpeg")[1]?.args.join(" ")).toContain("pad=ceil(iw/2)*2:ceil(ih/2)*2");
     // Each step is looked up in the captured window (id 7), not anywhere in the app.
     expect(ran("ax", "frame")[0]?.args).toEqual(["frame", "321", "Prompt", "7"]);
+    // A click step is outlined on the control the click presses: same lookup, headings excluded.
+    expect(ran("ax", "target")[0]?.args).toEqual(["target", "321", "Plugins", "7"]);
     expect(ran("ax", "click")[0]?.args).toEqual(["click", "321", "Plugins", "7"]);
     const filter = ran("ffmpeg")[2]?.args.join(" ") ?? "";
     // 2400 capture pixels over a 1200-point window: scale 2.

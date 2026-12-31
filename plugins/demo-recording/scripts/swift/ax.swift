@@ -2,7 +2,9 @@
 //   ax windows <pid>                    one JSON line per window: id, bounds, onscreen
 //   ax dump <pid> [window-id]           labelled controls with their frames, one per line
 //   ax frame <pid> <text> [window-id]   JSON frame of the first control whose label contains <text>
-//   ax click <pid> <text> [window-id]   same, then a real click at its centre (the app must be frontmost)
+//   ax target <pid> <text> [window-id]  frame of the control `click` would press (headings excluded)
+//   ax click <pid> <text> [window-id]   that control's frame, then a real click at its centre
+//                                       (the app must be frontmost)
 // With a window id (from `ax windows`), only controls in that window are listed or matched;
 // without one, the app's first window is used. Frames are in points, relative to that
 // window's top-left corner.
@@ -47,7 +49,7 @@ func bounds(_ w: [String: Any]) -> CGRect {
 }
 
 let args = CommandLine.arguments
-guard args.count >= 3, let pid = Int32(args[2]) else { fail("usage: ax <windows|dump|frame|click> <pid> [text] [window-id]", 2) }
+guard args.count >= 3, let pid = Int32(args[2]) else { fail("usage: ax <windows|dump|frame|target|click> <pid> [text] [window-id]", 2) }
 let cmd = args[1]
 
 if cmd == "windows" {
@@ -60,8 +62,8 @@ if cmd == "windows" {
     exit(0)
 }
 
-let textCommand = cmd == "frame" || cmd == "click"
-guard cmd == "dump" || textCommand, args.count >= (textCommand ? 4 : 3) else { fail("usage: ax <dump|frame|click> <pid> [text] [window-id]", 2) }
+let textCommand = cmd == "frame" || cmd == "target" || cmd == "click"
+guard cmd == "dump" || textCommand, args.count >= (textCommand ? 4 : 3) else { fail("usage: ax <dump|frame|target|click> <pid> [text] [window-id]", 2) }
 let windowArg = textCommand ? (args.count >= 5 ? args[4] : nil) : (args.count >= 4 ? args[3] : nil)
 let windowId: CGWindowID? = windowArg.flatMap { CGWindowID($0) }
 if windowArg != nil && windowId == nil { fail("window-id must be a number", 2) }
@@ -94,9 +96,10 @@ let clickable: Set<String> = ["AXButton", "AXLink", "AXMenuButton", "AXPopUpButt
 // A heading can carry a coachmark but cannot be clicked.
 let listed = clickable.union(["AXHeading"])
 /// A control `dump` lists and `frame` accepts: a listed role, a label, and a visible size.
+/// More than one point each way: a control scrolled out of view can report a one-point sliver.
 func shown(_ e: AXUIElement) -> Bool {
     guard listed.contains(str(e, "AXRole")), !label(e).isEmpty, let f = frame(e) else { return false }
-    return f.width > 0 && f.height > 0
+    return f.width > 1 && f.height > 1
 }
 
 if cmd == "dump" {
@@ -115,7 +118,8 @@ if cmd == "dump" {
 }
 
 let want = args[3].lowercased()
-let roles = cmd == "click" ? clickable : listed
+// `target` and `click` share one role set, so the outline is drawn on the control that gets pressed.
+let roles = cmd == "frame" ? listed : clickable
 func find(_ s: (frame: CGRect, all: [AXUIElement])?) -> AXUIElement? {
     s?.all.first(where: { shown($0) && roles.contains(str($0, "AXRole")) && label($0).lowercased().contains(want) })
 }
