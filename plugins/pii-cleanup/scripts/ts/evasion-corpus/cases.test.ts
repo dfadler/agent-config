@@ -35,12 +35,49 @@ const treeBytes = (at: Materialised): Buffer => {
     }),
   );
 };
+/**
+ * The added lines of a `git log -p` output, and nothing else: not a deleted line, context or a
+ * commit message. Each hunk header gives its line counts, so a line is read by its place in the
+ * hunk and added content that starts with "+++" is still content.
+ */
+export const addedBytes = (log: Buffer): Buffer => {
+  const out: Buffer[] = [];
+  let [oldLeft, newLeft] = [0, 0];
+  for (let at = 0; at < log.length; ) {
+    const nl = log.indexOf(0x0a, at);
+    const end = nl === -1 ? log.length : nl + 1;
+    const line = log.subarray(at, end);
+    at = end;
+    if (oldLeft + newLeft === 0) {
+      const m = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line.toString("latin1"));
+      if (m !== null) [oldLeft, newLeft] = [Number(m[1] ?? "1"), Number(m[2] ?? "1")];
+    } else if (line[0] === 0x2b) {
+      newLeft--;
+      out.push(line.subarray(1));
+    } else if (line[0] === 0x2d) oldLeft--;
+    else if (line[0] === 0x20) [oldLeft, newLeft] = [oldLeft - 1, newLeft - 1];
+  }
+  return Buffer.concat(out);
+};
 /** Every line the range added, read the thorough way: text forced, merges included, no drivers, no colour. */
 const rangeBytes = (at: Materialised): Buffer =>
-  git(at, "log", "-p", "-m", "--text", "--no-textconv", "--no-ext-diff", "--no-color", at.range ?? "").stdout;
+  addedBytes(git(at, "log", "-p", "-m", "--text", "--no-textconv", "--no-ext-diff", "--no-color", at.range ?? "").stdout);
 
 const holds = (haystack: Buffer, needle: string): boolean =>
   haystack.includes(Buffer.from(needle)) || haystack.includes(Buffer.from(needle, "utf16le"));
+
+describe("addedBytes", () => {
+  const patch = (...hunk: string[]): Buffer =>
+    Buffer.from(["commit abc", "", "    needle in the message", "", "diff --git a/x b/x", "--- a/x", "+++ b/x", ...hunk, ""].join("\n"));
+  it("keeps added lines only, also one that looks like a file header", () => {
+    const log = patch("@@ -1,2 +1,3 @@", " needle as context", "-needle deleted", "+added", "+++ b/lookalike", "\\ No newline at end of file");
+    expect(addedBytes(log).toString()).toBe("added\n++ b/lookalike\n");
+  });
+  it("does not see a value the range only deletes", () => {
+    expect(holds(addedBytes(patch("@@ -1 +0,0 @@", "-needle")), "needle")).toBe(false);
+    expect(holds(addedBytes(patch("@@ -0,0 +1 @@", "+needle")), "needle")).toBe(true);
+  });
+});
 
 describe("the corpus as data", () => {
   it("has 30 to 80 cases with unique kebab-case ids", () => {
@@ -100,9 +137,9 @@ describe("generated values", () => {
     expect(g.privateHost().endsWith(TAILNET_SUFFIX)).toBe(true);
     expect(g.userName()).toMatch(/^[a-z]{8}$/);
     expect(g.homePath("name")).toBe(`${HOME_ROOT}/name/work/notes.txt`);
-    const { block, core } = g.privateKey();
+    const { block, body } = g.privateKey();
     expect(block.split("\n")).toHaveLength(6);
-    expect(block).toContain(core);
+    expect(block.split("\n").slice(1, 4)).toEqual(body);
   });
 
   it("keep generated addresses inside 100.64.0.0/10", () => {

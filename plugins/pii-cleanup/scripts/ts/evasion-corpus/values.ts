@@ -72,8 +72,8 @@ export interface Gen {
   readonly hostingToken: () => string;
   readonly chatToken: () => string;
   readonly registryToken: () => string;
-  /** A PEM private key block around random base64 lines; `core` is one body line. */
-  readonly privateKey: (eol?: string) => { readonly block: string; readonly core: string };
+  /** A PEM private key block around random base64 lines; `body` is those lines. */
+  readonly privateKey: (eol?: string) => { readonly block: string; readonly body: readonly string[] };
   /** A pronounceable lowercase name that is not a placeholder. */
   readonly userName: () => string;
   readonly homePath: (name: string) => string;
@@ -106,7 +106,7 @@ export const makeGen = (seed: string): Gen => {
     privateKey: (eol = "\n") => {
       const body = Array.from({ length: 3 }, () => chars(64));
       const block = [`-----BEGIN ${KEY_KIND}-----`, ...body, `-----END ${KEY_KIND}-----`, ""].join(eol);
-      return { block, core: body[0] ?? "" };
+      return { block, body };
     },
     userName,
     homePath: (name) => `${HOME_ROOT}/${name}/work/notes.txt`,

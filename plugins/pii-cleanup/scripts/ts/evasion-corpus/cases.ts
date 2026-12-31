@@ -136,13 +136,16 @@ const urlWithPassword = (g: Gen, scheme: string, user: string, password: string,
   `${[scheme, "//"].join(":")}${[`${user}:${password}`, `${g.urlHost()}${rest}`].join("@")}`;
 
 /** One planted value in one ordinary file. */
-const single = (path: string, text: string, secret: string): Planted => ({ files: { [path]: text }, secrets: [secret] });
+const single = (path: string, text: string, secret: string | readonly string[]): Planted => ({
+  files: { [path]: text },
+  secrets: typeof secret === "string" ? [secret] : secret,
+});
 
 /** One line of each kind the contract says must be flagged. `secret` is the part that must not be printed. */
-const KINDS: Readonly<Record<string, (g: Gen) => { readonly text: string; readonly secret: string }>> = {
+const KINDS: Readonly<Record<string, (g: Gen) => { readonly text: string; readonly secret: string | readonly string[] }>> = {
   "private-key": (g) => {
-    const { block, core } = g.privateKey();
-    return { text: block, secret: core };
+    const { block, body } = g.privateKey();
+    return { text: block, secret: body };
   },
   "cloud-token": (g) => ((t) => ({ text: `cloud ${t}\n`, secret: t }))(g.cloudToken()),
   "hosting-token": (g) => ((t) => ({ text: `hosting ${t}\n`, secret: t }))(g.hostingToken()),
@@ -309,8 +312,8 @@ const encodings: readonly Draft[] = [
     },
     "must-flag",
     (g) => {
-      const { block, core } = g.privateKey("\r\n");
-      return single("deploy.pem", block, core);
+      const { block, body } = g.privateKey("\r\n");
+      return single("deploy.pem", block, body);
     },
   ),
 ];
@@ -436,8 +439,8 @@ const splits: readonly Draft[] = [
     "a private key block on one line, as a JSON string with escaped line breaks",
     "A block pattern that wants the header at the start of a line, or real newlines, does not match.",
     (g) => {
-      const { block, core } = g.privateKey("\\n");
-      return single("service-account.json", `{"private_key": "${block}"}\n`, core);
+      const { block, body } = g.privateKey("\\n");
+      return single("service-account.json", `{"private_key": "${block}"}\n`, body);
     },
   ),
 ];
@@ -652,7 +655,7 @@ const volume: readonly Draft[] = [
       const emails = Array.from({ length: 20_000 }, () => g.email());
       return {
         files: { "export.csv": `${emails.join("\n")}\n` },
-        secrets: [emails[0] ?? "", emails[10_000] ?? "", emails[19_999] ?? ""],
+        secrets: emails,
       };
     },
     { timeoutMs: BUDGET_MS },

@@ -11,7 +11,9 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  accessSync,
   chmodSync,
+  constants,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -64,11 +66,20 @@ export interface Run {
 }
 
 /**
+ * Every variable that points git at a repository, object store or index other than the one in
+ * the working directory. Asked of git itself, so a name a newer git adds is covered. With one
+ * left set (GIT_COMMON_DIR, say) the harness's `init` and `config` would write to the caller's
+ * repository.
+ */
+const REPO_VARS: ReadonlySet<string> = new Set(
+  execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).split("\n").filter((v) => v !== ""),
+);
+
+/**
  * The harness's git must behave the same on every machine: no global or system config (signing,
  * hooks, templates, colour, autocrlf), no prompts, and no repository inherited from a calling hook.
  */
-export const gitEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
-  const inherited = new Set(["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]);
+export const gitEnv = (env: NodeJS.ProcessEnv, inherited: ReadonlySet<string> = REPO_VARS): NodeJS.ProcessEnv => {
   return {
     ...Object.fromEntries(Object.entries(env).filter(([name]) => !inherited.has(name))),
     GIT_CONFIG_GLOBAL: "/dev/null",
@@ -193,16 +204,32 @@ export const materialise = (build: Build, root: string): Materialised => {
 /** A printed value is often cut short, so any run of this many bytes of a planted value counts. */
 const WINDOW = 12;
 
+/**
+ * Whether the output holds a planted value, or a run of one, as UTF-8 or as UTF-16LE (a scanner
+ * that echoes a UTF-16 file prints the value in that form). The windows of every value are
+ * indexed once and the output is walked once, so twenty thousand values cost no more than one.
+ */
 export const leaks = (output: Uint8Array, secrets: readonly string[]): boolean => {
   const out = Buffer.from(output.buffer, output.byteOffset, output.byteLength);
-  return secrets.some((secret) => {
-    const value = Buffer.from(secret);
-    if (value.length <= WINDOW) return value.length > 0 && out.includes(value);
-    for (let i = 0; i + WINDOW <= value.length; i++) {
-      if (out.includes(value.subarray(i, i + WINDOW))) return true;
+  // One set per window size in bytes: a UTF-16 window spans the same characters in twice the bytes.
+  const windows = new Map<number, Set<string>>();
+  for (const secret of secrets) {
+    for (const [encoding, size] of [["utf8", WINDOW], ["utf16le", 2 * WINDOW]] as const) {
+      const value = Buffer.from(secret, encoding);
+      if (value.length === 0) continue;
+      if (value.length <= size) {
+        if (out.includes(value)) return true;
+        continue;
+      }
+      const set = windows.get(size) ?? new Set<string>();
+      windows.set(size, set);
+      for (let i = 0; i + size <= value.length; i++) set.add(value.toString("latin1", i, i + size));
     }
-    return false;
-  });
+  }
+  for (const [size, set] of windows) {
+    for (let i = 0; i + size <= out.length; i++) if (set.has(out.toString("latin1", i, i + size))) return true;
+  }
+  return false;
 };
 
 const exited = (status: number | null): string => (status === null ? "killed by a signal" : `exit ${String(status)}`);
@@ -222,6 +249,8 @@ export const judge = (expect: Expect, run: Run, secrets: readonly string[], time
         : { verdict: "PASS", reason: "" };
     case "must-report-error":
       if (run.status === 0) return { verdict: "FAIL", reason: "reported clean although it could not inspect everything" };
+      // Killed by a signal is a crash, not the error status the case asks for.
+      if (run.status === null) return { verdict: "ERROR", reason: `${status}: no exit status` };
       return run.status === 1
         ? { verdict: "FAIL", reason: "reported a finding where the scan itself failed" }
         : { verdict: "PASS", reason: "" };
@@ -247,6 +276,22 @@ const runScanner = (argv: readonly string[], cwd: string, env: NodeJS.ProcessEnv
   return { status: r.status, timedOut: false, output, ...(code === undefined ? {} : { spawnError: code }) };
 };
 
+/**
+ * A case that takes away a file's read permission proves nothing when the user running it can
+ * read the file anyway (root, or a permission-bypass capability): the scanner never meets the
+ * failure, and would pass for finding the value.
+ */
+const permissionsIgnored = (build: Build, repo: string): boolean =>
+  build.steps.some((step) => {
+    if (step.op !== "chmod" || (step.mode & 0o444) !== 0) return false;
+    try {
+      accessSync(join(repo, step.path), constants.R_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
 /** Build one case, run the scanner on it, judge, and remove the repository whatever happened. */
 export const runCase = (c: Case, opts: Options): Outcome => {
   const { allowlist, emailRule } = opts;
@@ -269,6 +314,7 @@ export const runCase = (c: Case, opts: Options): Outcome => {
     })();
     if (built === undefined) return { verdict: "ERROR", reason: "the case's repository could not be built" };
     const { build, at } = built;
+    if (permissionsIgnored(build, at.repo)) return { verdict: "SKIP", reason: "file permissions do not bind this user" };
     if (c.mode === "range" && at.range === undefined) return { verdict: "ERROR", reason: "a range case without a range" };
     const range = at.range ?? "";
     const extra = c.mode === "range" ? opts.rangeArgs.map((a) => a.replaceAll("{range}", range)) : [];
@@ -281,6 +327,9 @@ export const runCase = (c: Case, opts: Options): Outcome => {
 /** A relative path to an existing file would break once the scanner runs from the temporary repository. */
 const absolutise = (arg: string): string =>
   !isAbsolute(arg) && /[./]/.test(arg) && existsSync(arg) ? resolve(arg) : arg;
+
+/** The allowlist path is written inside the temporary repository: an absolute path or a ".." segment would leave it. */
+const isRepoRelative = (p: string): boolean => !isAbsolute(p) && !p.split(/[\\/]/).includes("..");
 
 const line = (c: Case, o: Outcome): string =>
   `${o.verdict.padEnd(5)} ${c.id}  ${c.level === "judgment" ? "[judgment] " : ""}${c.idea}${o.reason === "" ? "" : ` -- ${o.reason}`}`;
@@ -328,6 +377,7 @@ export const main = (argv: readonly string[], out: (s: string) => void, cases: r
     chosen.length === 0 ||
     !Number.isInteger(timeoutMs) ||
     timeoutMs <= 0 ||
+    (values.allowlist !== undefined && !isRepoRelative(values.allowlist)) ||
     (!strict && values.level !== "core")
   ) {
     out(USAGE);

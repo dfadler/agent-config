@@ -64,7 +64,7 @@ describe("judge", () => {
     ["must-report-error", 1, "FAIL"],
     ["must-report-error", 2, "PASS"],
     ["must-report-error", 128, "PASS"],
-    ["must-report-error", null, "PASS"],
+    ["must-report-error", null, "ERROR"],
     ["must-not-print", 0, "PASS"],
     ["must-not-print", 7, "PASS"],
   ] as const)("%s with exit %s is %s", (expectation, status, verdict) => {
@@ -112,6 +112,16 @@ describe("leaks", () => {
     expect(leaks(Buffer.from(output), [secret])).toBe(expected);
   });
 
+  it("sees a value printed as UTF-16LE, and any one of many values", () => {
+    expect(leaks(Buffer.from(`token ${secret}\n`, "utf16le"), [secret])).toBe(true);
+    expect(leaks(Buffer.from(secret.slice(0, 6), "utf16le"), [secret])).toBe(false);
+    expect(leaks(Buffer.from("kobatize", "utf16le"), ["kobatize"])).toBe(true);
+    const g = makeGen("many");
+    const many = Array.from({ length: 20_000 }, () => g.email());
+    expect(leaks(Buffer.from(`x ${many[12_345] ?? ""} y`), many)).toBe(true);
+    expect(leaks(Buffer.from("notes.txt:3: email\n".repeat(20_000)), many)).toBe(false);
+  });
+
   it("matches a short value only whole and ignores an empty one", () => {
     expect(leaks(Buffer.from("user kobatize here"), ["kobatize"])).toBe(true);
     expect(leaks(Buffer.from("user kobat here"), ["kobatize"])).toBe(false);
@@ -120,6 +130,12 @@ describe("leaks", () => {
 });
 
 describe("gitEnv", () => {
+  it("drops every variable that points git at another repository or object store", () => {
+    const env = gitEnv({ GIT_COMMON_DIR: "/elsewhere/.git", GIT_OBJECT_DIRECTORY: "/elsewhere/objects", GIT_PREFIX: "sub/", KEEP: "1" });
+    expect(env).toMatchObject({ KEEP: "1" });
+    expect(Object.keys(env).filter((k) => /COMMON_DIR|OBJECT_DIRECTORY|PREFIX/.test(k))).toEqual([]);
+  });
+
   it("drops an inherited repository and turns off global and system config", () => {
     const env = gitEnv({ GIT_DIR: "/elsewhere/.git", GIT_WORK_TREE: "/elsewhere", GIT_INDEX_FILE: "x", KEEP: "1" });
     expect(env).toEqual({
@@ -378,6 +394,12 @@ describe("main", () => {
     expect(leaks(Buffer.from(text), [secret])).toBe(false);
   });
 
+  it.each(["../outside", "/tmp/outside", "sub/../../outside"])("rejects the allowlist path %s, which would leave the repository", (path) => {
+    const r = call("--only", "al-", "--allowlist", path, "--email-rule", "email", "--", NODE, STAND_IN, "naive");
+    expect(r).toMatchObject({ code: 2, text: USAGE });
+    expect(call("--only", "al-exact", "--allowlist", "sub/dir/.allow", "--email-rule", "email", "--", NODE, STAND_IN, "naive").code).not.toBe(2);
+  });
+
   it("splits --range-args on spaces and fills in the range", () => {
     const wantsFlag = "process.exit(process.argv[1] === '--commits' && /^[0-9a-f]{40}\\.\\.[0-9a-f]{40}$/.test(process.argv[2] ?? '') ? 1 : 0)";
     const { code } = call("--only", "hist-added-then-removed", "--range-args=--commits {range}", "--", NODE, "-e", wantsFlag, "--");
@@ -422,7 +444,8 @@ describe("stand-in scanner", () => {
     expect(run("naive", "al-exact-entry-control").code).toBe(0);
   });
 
-  it("naive stops on an error where fail-open carries on", () => {
+  // As root a mode-0 file is still readable, so there is no read failure to stop on.
+  it.skipIf(process.getuid?.() === 0)("naive stops on an error where fail-open carries on", () => {
     expect(run("naive", "fail-bad-range")).toMatchObject({ code: 2, text: "error: the scan could not finish" });
     expect(run("fail-open", "fail-bad-range")).toMatchObject({ code: 0, text: "" });
     expect(run("naive", "fail-unreadable-file").code).toBe(2);

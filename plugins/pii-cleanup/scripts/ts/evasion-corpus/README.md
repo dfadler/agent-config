@@ -74,7 +74,7 @@ and want a gate on the core cases only.
 | `PASS` | The scanner did what the contract says. |
 | `FAIL` | It reported clean on a planted value, flagged something the contract says not to flag, printed a planted value, reported clean after it could not inspect everything, or ran out of time. |
 | `ERROR` | No verdict: the scanner could not be started, or it exited with neither 0 nor 1 where a clear answer was expected. Read these by hand. |
-| `SKIP` | An allowlist case, and the harness was not told the allowlist path or rule name. |
+| `SKIP` | An allowlist case, and the harness was not told the allowlist path or rule name. Or a case that removes a file's read permission, run as a user who can read it anyway (root). |
 
 If `al-exact-entry-control` fails, the allowlist path or rule name given to the
 harness is wrong, and the other allowlist results mean nothing.
