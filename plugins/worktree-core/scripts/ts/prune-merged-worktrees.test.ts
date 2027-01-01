@@ -323,29 +323,30 @@ describe("modes", () => {
   });
 });
 
+/** Run main(), calling `act` once, just before the first git command `at` matches. */
+const goWith = (args: string[], at: (a: readonly string[], cwd?: string) => boolean, act: () => void): Out => {
+  const out: string[] = [];
+  const err: string[] = [];
+  const real = makeRun(sb.env);
+  let done = false;
+  const code = main(args, {
+    cwd: sb.repo,
+    run: (cmd, a, cwd) => {
+      if (!done && cmd === "git" && at(a, cwd)) {
+        done = true;
+        act();
+      }
+      return real(cmd, a, cwd);
+    },
+    out: (l) => out.push(l),
+    err: (l) => err.push(l),
+    now: () => Math.floor(Date.now() / 1000),
+  });
+  expect(done).toBe(true);
+  return { code, out: out.join("\n"), err: err.join("\n") };
+};
+
 describe("work that lands between the checks and the removal", () => {
-  /** Run main(), calling `act` once, just before the first git command `at` matches. */
-  const goWith = (args: string[], at: (a: readonly string[]) => boolean, act: () => void): Out => {
-    const out: string[] = [];
-    const err: string[] = [];
-    const real = makeRun(sb.env);
-    let done = false;
-    const code = main(args, {
-      cwd: sb.repo,
-      run: (cmd, a, cwd) => {
-        if (!done && cmd === "git" && at(a)) {
-          done = true;
-          act();
-        }
-        return real(cmd, a, cwd);
-      },
-      out: (l) => out.push(l),
-      err: (l) => err.push(l),
-      now: () => Math.floor(Date.now() / 1000),
-    });
-    expect(done).toBe(true);
-    return { code, out: out.join("\n"), err: err.join("\n") };
-  };
   /** The merged-branch checks are over once the pushed check (rev-list) of the last worktree ran. */
   const afterChecks = (): ((a: readonly string[]) => boolean) => {
     let pushedChecked = false;
@@ -372,6 +373,18 @@ describe("work that lands between the checks and the removal", () => {
     expect(existsSync(p)).toBe(true);
     expect(sb.head(p)).toBe(oid);
     expect(r.out).toBe("");
+  });
+
+  it("keeps the worktree when a commit lands while a later worktree is checked", () => {
+    const p = mergedWorktree("a");
+    const later = mergedWorktree("b");
+    let oid = "";
+    goWith(["--auto"], (_a, cwd) => cwd === later, () => {
+      oid = commitIn(p);
+    });
+    expect(existsSync(p)).toBe(true);
+    expect(sb.head(p)).toBe(oid);
+    expect(existsSync(later)).toBe(false);
   });
 
   it("keeps the branch when a commit lands just before the removal itself", () => {
@@ -523,6 +536,18 @@ describe("cruft marker revert", () => {
     go([flag]);
     expect(existsSync(wt)).toBe(true);
     expect(readFileSync(file(), "utf8")).toContain("my note");
+  });
+
+  it.each(["--yes", "--auto"])("%s keeps a note added while a later worktree is checked", (flag) => {
+    setup();
+    append(`\n${block}`);
+    const later = mergedWorktree("n");
+    goWith([flag], (_a, cwd) => cwd === later, () => {
+      append("my note\n");
+    });
+    expect(existsSync(wt)).toBe(true);
+    expect(readFileSync(file(), "utf8")).toContain("my note");
+    expect(existsSync(later)).toBe(false);
   });
 
   it.each(["--yes", "--auto"])("%s keeps a real edit hiding on the blank separator line", (flag) => {

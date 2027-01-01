@@ -22,8 +22,8 @@
 //   * a MERGED pull request exists for its branch at the SAME commit the
 //     worktree is currently at, not just a branch-name match
 // Anything that fails a check is reported and LEFT in place. Never uses --force.
-// Just before removal the commit and the gitignored content are checked again,
-// and the branch is deleted only if it still points at the merged commit. A
+// Just before removal the commit, uncommitted changes and gitignored content are
+// checked again, and the branch is deleted only if it still points at the merged commit. A
 // gitignored file written in the instant before the removal can still be lost.
 //
 // Merged detection asks GitHub via `gh pr list --state merged` (matched by head
@@ -423,6 +423,17 @@ export const main = (argv: readonly string[], ctx: Ctx): number => {
     }
   };
 
+  /** Marker files may differ from HEAD only by their appended block. */
+  const uncommittedReason = (p: string): string | undefined => {
+    const excludes = markers.map((m) => `:!${m.path}`);
+    const dirty =
+      git(["status", "--porcelain", "--", ".", ...excludes], p).stdout.trim() !==
+      "";
+    return !dirty && markers.every((m) => onlyMarkerBlock(p, m))
+      ? undefined
+      : "uncommitted changes";
+  };
+
   // Rules are apply-blind: dry run and --yes make the same decision.
   // Evaluated in order; the first failure is the KEEP reason.
   type Rule = (path: string, branch: string, locked: boolean) => string | undefined;
@@ -434,15 +445,7 @@ export const main = (argv: readonly string[], ctx: Ctx): number => {
       isMerged(b, git(["rev-parse", "HEAD"], p).stdout.trim())
         ? undefined
         : `no merged PR for ${b}`,
-    (p) => {
-      const excludes = markers.map((m) => `:!${m.path}`);
-      const dirty =
-        git(["status", "--porcelain", "--", ".", ...excludes], p).stdout.trim() !==
-        "";
-      return !dirty && markers.every((m) => onlyMarkerBlock(p, m))
-        ? undefined
-        : "uncommitted changes";
-    },
+    uncommittedReason,
     (p) => ignoredContentReason(git, p, disposable),
     (p) => (pushedOrOnMain(p) ? undefined : "unpushed commits (or no upstream)"),
   ];
@@ -481,12 +484,13 @@ export const main = (argv: readonly string[], ctx: Ctx): number => {
   const removedBranches: string[] = [];
   const removeRemovable = (verbose: boolean): void => {
     for (const { path, branch, oid } of removable) {
-      // Seconds can pass since the rules ran. `git worktree remove` re-checks
-      // for edits and locks itself, but not for these two.
+      // Seconds can pass since the rules ran. `git worktree remove` re-checks for
+      // edits and locks, but not for commits or ignored files, and it can't see
+      // an edit that revertMarkers has already overwritten.
       const late =
         git(["rev-parse", "HEAD"], path).stdout.trim() !== oid
           ? MOVED
-          : ignoredContentReason(git, path, disposable);
+          : (uncommittedReason(path) ?? ignoredContentReason(git, path, disposable));
       if (late !== undefined) {
         if (verbose) ctx.err(`    Kept ${path} — ${late}`);
         continue;
