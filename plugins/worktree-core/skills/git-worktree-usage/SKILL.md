@@ -153,6 +153,8 @@ session — both catch their own errors and always exit 0.
   lacking an upstream at all (a branch that was never individually pushed
   under its own name), has a HEAD that's already an ancestor of the
   project's main branch, meaning it carries no unique content either way.
+  The commit and the gitignored content are checked again just before removal,
+  and a branch that has moved past its merged commit is kept.
   This is a genuine gap in Claude Code's own periodic stale-worktree sweep,
   not a duplicate of it: that sweep only ever looks at local git state (age,
   lock, clean/pushed) and only ever covers subagent and *backgrounded*

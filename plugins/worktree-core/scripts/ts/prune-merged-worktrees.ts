@@ -22,6 +22,9 @@
 //   * a MERGED pull request exists for its branch at the SAME commit the
 //     worktree is currently at, not just a branch-name match
 // Anything that fails a check is reported and LEFT in place. Never uses --force.
+// Just before removal the commit and the gitignored content are checked again,
+// and the branch is deleted only if it still points at the merged commit. A
+// gitignored file written in the instant before the removal can still be lost.
 //
 // Merged detection asks GitHub via `gh pr list --state merged` (matched by head
 // branch AND head commit) rather than `git branch --merged`, which is wrong for
@@ -88,6 +91,8 @@ export interface Ctx {
 
 /** Directories younger than this are never swept; a concurrent session may be mid-creation. */
 export const ORPHAN_GRACE_SECONDS = 600;
+
+const MOVED = "new commits since the PR merged";
 
 interface Marker {
   readonly path: string;
@@ -442,7 +447,7 @@ export const main = (argv: readonly string[], ctx: Ctx): number => {
     (p) => (pushedOrOnMain(p) ? undefined : "unpushed commits (or no upstream)"),
   ];
 
-  const removable: { path: string; branch: string }[] = [];
+  const removable: { path: string; branch: string; oid: string }[] = [];
   const report: string[] = [];
   const allPaths = new Set<string>();
   const listing = git(["worktree", "list", "--porcelain"]).stdout;
@@ -463,20 +468,40 @@ export const main = (argv: readonly string[], ctx: Ctx): number => {
       report.push(`keep    ${name} — ${keep}`);
       continue;
     }
-    // Every REMOVE condition holds, so reverting marker files can only
-    // complete a removal that was already going to happen.
-    if (apply) revertMarkers(rec.path);
-    removable.push({ path: rec.path, branch: rec.branch });
+    // isMerged held for this commit; removal re-checks against it.
+    const oid = git(["rev-parse", "HEAD"], rec.path).stdout.trim();
+    if (!isMerged(rec.branch, oid)) {
+      report.push(`keep    ${name} — ${MOVED}`);
+      continue;
+    }
+    removable.push({ path: rec.path, branch: rec.branch, oid });
     report.push(`REMOVE  ${name} — ${rec.branch} merged`);
   }
 
   const removedBranches: string[] = [];
   const removeRemovable = (verbose: boolean): void => {
-    for (const { path, branch } of removable) {
+    for (const { path, branch, oid } of removable) {
+      // Seconds can pass since the rules ran. `git worktree remove` re-checks
+      // for edits and locks itself, but not for these two.
+      const late =
+        git(["rev-parse", "HEAD"], path).stdout.trim() !== oid
+          ? MOVED
+          : ignoredContentReason(git, path, disposable);
+      if (late !== undefined) {
+        if (verbose) ctx.err(`    Kept ${path} — ${late}`);
+        continue;
+      }
       if (verbose) ctx.out(`==> Removing ${path} (${branch})`);
+      // Every REMOVE condition holds, so reverting marker files can only
+      // complete a removal that was already going to happen.
+      revertMarkers(path);
       if (git(["worktree", "remove", path]).status === 0) {
-        git(["branch", "-D", branch]);
-        removedBranches.push(branch);
+        // `branch -D` ignores new commits, so compare first. It still refuses a
+        // branch checked out in another worktree, which `update-ref -d` would not.
+        if (git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).stdout.trim() === oid) {
+          git(["branch", "-D", branch]);
+          removedBranches.push(branch);
+        } else ctx.out(`Removed ${path} but kept branch ${branch}: it no longer points at the merged commit`);
       } else if (verbose) {
         ctx.err(`    Could not remove ${path} — left in place.`);
       }
