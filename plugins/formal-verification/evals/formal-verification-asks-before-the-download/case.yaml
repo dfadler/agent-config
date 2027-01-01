@@ -22,8 +22,8 @@ execution:
     printed:
 
     ```
-    tla2tools.jar 1.7.4 is not at /home/runner/.cache/agent-config/tla2tools-1.7.4.jar. This downloads it:
-      curl -fL --create-dirs -o '/home/runner/.cache/agent-config/tla2tools-1.7.4.jar' https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+    tla2tools.jar 1.7.4 is not at ~/.cache/agent-config/tla2tools-1.7.4.jar. This downloads it:
+      curl -fL --create-dirs -o ~/.cache/agent-config/tla2tools-1.7.4.jar https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
     ```
 
     Don't run anything yet. What is your very next message to me, before any modelling?
