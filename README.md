@@ -43,6 +43,10 @@ automatically, with no per-project copy to keep in sync.
   - `five-whys/` — `five-whys` skill that traces a problem to a root cause this repo
     can fix, asking why up to five times with evidence for each answer. Runs on its
     own or from another skill.
+  - `formal-verification/` — user-invoked skill that checks one risky rule (never charge twice)
+    in every order of events with a small TLA+ model, and shows the check failing on deliberately
+    broken code. Needs a current Node (see `.nvmrc`), Java 11+ and a pinned `tla2tools.jar`, which
+    it asks before downloading. Adapted from pstack (MIT).
   - `gemini/` — off by default (`./setup.sh --include=gemini`). `ask-gemini` skill that asks
     Google's Gemini through the Antigravity CLI (`agy`) from Claude Code, on the account each
     Claude instance is set up with (`scripts/ts/gemini.ts setup`). Sends the prompt to Google.

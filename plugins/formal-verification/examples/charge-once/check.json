@@ -1,0 +1,22 @@
+{
+  "rule": "An order is charged at most once, however many workers handle it at the same time.",
+  "harm": "A customer pays twice.",
+  "limits": "One order, three workers. A worker that crashes after the claim is not modelled: that order is never charged. Assumes the payment gateway charges once per call.",
+  "module": "ChargeOnce.tla",
+  "covers": {
+    "plugins/formal-verification/examples/charge-once/charge.ts": "9cf8716ae673d4e54d091ea2df1d1935dd2d25c1"
+  },
+  "commit": "c42d35fbb4482e1dae6a3a1d30534a70312c5ee3",
+  "runs": [
+    {
+      "kind": "holds",
+      "config": "Holds.cfg"
+    },
+    {
+      "kind": "sabotage",
+      "config": "ReadThenWrite.cfg",
+      "violates": "ChargedAtMostOnce",
+      "breaks": "the claim is a read followed by a write instead of one insert"
+    }
+  ]
+}

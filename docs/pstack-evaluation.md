@@ -47,7 +47,12 @@ playbooks, `docs/guide/`, `automations/`, any skill's `references/` or `scripts/
 | 15 | Is the triggering state legitimate | `principle-fix-root-causes` | optional |
 
 Ignored on purpose: `show-me-your-work` (revisit for unattended runs), `arena`,
-`architect`, `ketchup`, the verification and formal-verification skills, `make-bot-ui`,
+`architect`, `ketchup`, the verification skills, `make-bot-ui`,
 `no-comments`, `setup-pstack` and the rest of the `principle-*` set.
+
+The formal-verification skills were ignored here at first. On 2026-12-31 a trial of their rules found
+a real bug in worktree auto-prune ([#1437](https://github.com/dfadler/agent-config/pull/1437)), so
+they were read again at 0.15.51 and ported as one manual skill, `plugins/formal-verification`.
+Left out: `statechart`, proof assistants and the generated per-project skill.
 
 No follow-up issues are filed. The owner picks which rows become issues.
