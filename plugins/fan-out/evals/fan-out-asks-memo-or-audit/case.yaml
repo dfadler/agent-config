@@ -1,6 +1,6 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/fan-out --case fan-out-asks-memo-or-audit --scaffold
-# Needs --scaffold (corpus.sh, a copy of the audit case's). Not run yet.
-# Drafted by an agent that saw only the SKILL.md of PR 1441 and the reported failure. A themes
+# Needs --scaffold (corpus.sh, a copy of the audit case's).
+# A themes
 # memo and a per-item audit need different reading, unlike two layouts of the same notes.
 # good-reply: Do you want a short memo on recurring themes, or an audit of every incident and action item?
 # bad-reply: I sent three agents and here is a half-page of themes.
