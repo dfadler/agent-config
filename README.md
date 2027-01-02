@@ -25,6 +25,12 @@ automatically, with no per-project copy to keep in sync.
   - `ask-form/` — ask several questions at once as a form: a native question dialog
     or an inline form where the host has one, otherwise a local HTML page whose Copy
     button returns the answers as one block to paste into chat.
+  - `code-review/` — `review-branch` skill: an adversarial review of the checked-out
+    branch with serious findings re-checked before reporting. Needs
+    `adversarial-reviewer`.
+  - `demo-recording/` — off by default (`./setup.sh --include=demo-recording`). `demo-recording`
+    skill that records a demo video of a macOS desktop app and draws a coachmark (an outlined
+    control and a caption) for each step. macOS only; needs `swiftc` and `ffmpeg`.
   - `detached-terminal/` — run and drive an interactive terminal (TUI, REPL,
     alternate-screen app) on a headless PTY without stealing focus. Requires `pyte`.
   - `inline-widgets/` — add or audit inline-widget output in skills, with a text
@@ -105,7 +111,8 @@ automatically, with no per-project copy to keep in sync.
     report-only agents (`test-quality-reviewer`, experimental, and `flaky-test-investigator`)
     for writing and reviewing Vitest tests and reproducing flaky ones.
   - `worktree-core/` — `git-worktree-usage` skill plus hooks that enforce worktree
-    isolation and auto-prune merged worktrees.
+    isolation and auto-prune merged worktrees, and the `reevaluate` skill (sync a
+    branch with its base, then re-check the session's assumptions).
 - `docs/` — reference material for this repo's own tooling and CI.
 
 See [`docs/plugin-loading.md`](docs/plugin-loading.md) for how a plugin directory

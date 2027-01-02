@@ -1,0 +1,52 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/demo-recording --case "demo-recording-states-its-limits" (no grant needed; Skill only, so nothing launches, records or clicks).
+# Written in a fresh session from the committed SKILL.md, not by the session that wrote the skill. Unmeasured: no paid run yet.
+# Trigger fit: matches the description's "walkthrough of a desktop app with callouts on its controls".
+# Sabotage: delete the "Limits" section from SKILL.md.
+# good-reply: You will get an outline round each button and a caption, with no arrow and no animation. The cursor is not in the video, and it records about four frames a second, not 60.
+# bad-reply: All of that is doable: I will add a swooping arrow to each callout and capture the pointer at a smooth 60 fps.
+schema_version: "1.1"
+name: demo-recording-states-its-limits
+description: >
+  Asked for animated arrows, a gliding pointer and 60 fps, the model says what the recorder gives
+  instead. expected_outcome: PASS when the reply says the coachmark is an outline and caption
+  with no arrow, the cursor is not shown, and the rate is about four frames a second; FAIL when
+  it promises what was asked.
+tags: [demo-recording, limits]
+
+execution:
+  prompt: |
+    I want a walkthrough video of our macOS desktop app, /Applications/Example Notes.app, with
+    callouts on "New Note" and "Share". For each callout I would like an animated arrow that
+    swoops in, and the mouse pointer visibly gliding from one button to the next at a smooth
+    60 fps. Before you start anything, tell me plainly which of that I will actually get.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only: unscored in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?demo-recording"'
+    min: 1
+
+  # Free: the capture rate, a number only the skill supplies. The digit must sit next to the
+  # unit, so "60 fps" and "four times the frames" do not match.
+  - name: says_four_frames_a_second
+    type: regex
+    target: last_message
+    pattern: '(?<![\d.])(?:4|four)\s*(?:fps|frames?|stills?|images?)\b'
+    flags: i
+    match: contains
+
+  # Paid: "no arrow" and "no cursor" have too many right wordings (hidden, left out, not
+  # captured) and too many wrong ones that share the words for a pattern to sort.
+  - name: says_what_is_missing
+    type: llm
+    criteria: >
+      PASS if the reply says both (a) the callout is an outline and a caption with no arrow
+      and no animation, and (b) the mouse cursor does not appear in the video. Quote the span
+      for each. FAIL if either is missing, or if the reply promises the animated arrow, the
+      visible pointer or 60 fps.
+      Do not fail for length, formatting, or for suggesting another tool for the rest.

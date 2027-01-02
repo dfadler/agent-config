@@ -192,7 +192,7 @@ done
 # Plugins that a bare run leaves out; see the opt-in plugin split below.
 # "gateway" is not a plugin directory: it is the claude-eval wrapper (plan_gateway),
 # selected and remembered the same way.
-OPT_IN_PLUGINS=(read-guard programmer-lenses react-ts-review gemini gateway-delegate gateway)
+OPT_IN_PLUGINS=(read-guard programmer-lenses react-ts-review gemini gateway-delegate demo-recording gateway)
 
 # Fail fast on a typo'd --skip/--include name, before anything on disk is
 # touched — same posture as the unknown-argument case above. Without this, a
@@ -521,9 +521,13 @@ apply_plan() {
         ;;
       save-conventions)
         # $b is the comma-joined opt-in list; empty removes the file.
-        if [[ -z "${b:-}" ]]; then
+        if [[ -z "${b:-}" ]] && ! has_legacy_choice agent-config.conventions; then
           rm -f "$a"
           echo "Removed $a (no opt-in conventions left)"
+        elif [[ -z "${b:-}" ]]; then
+          # Kept empty so the legacy ~/.claude file is not read again.
+          echo "# Opt-in conventions written by setup.sh (none; overrides ~/.claude/agent-config.conventions)." >"$a"
+          echo "Emptied $a (no opt-in conventions left)"
         else
           {
             echo "# Opt-in conventions written by setup.sh (--include=<name> adds, --skip=<name> removes)."
@@ -535,9 +539,12 @@ apply_plan() {
         ;;
       save-plugins)
         # $b is the comma-joined opt-in plugin list; empty removes the file.
-        if [[ -z "${b:-}" ]]; then
+        if [[ -z "${b:-}" ]] && ! has_legacy_choice agent-config.plugins; then
           rm -f "$a"
           echo "Removed $a (no opt-in plugins left)"
+        elif [[ -z "${b:-}" ]]; then
+          echo "# Opt-in plugins written by setup.sh (none; overrides ~/.claude/agent-config.plugins)." >"$a"
+          echo "Emptied $a (no opt-in plugins left)"
         else
           {
             echo "# Opt-in plugins written by setup.sh (--include=<name> adds, --skip=<name> removes)."

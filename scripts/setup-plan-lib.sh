@@ -23,9 +23,10 @@
 #   personal-migrate  <current> <personal>   mv a hand-written CLAUDE.md aside
 #   personal-create   <personal>             create the empty personal file
 #   save-conventions  <file> <comma-list>    rewrite the opt-in conventions file
-#                                            (empty list removes it)
+#                                            (empty list removes it, or leaves it
+#                                            empty when ~/.claude has a legacy one)
 #   save-plugins      <file> <comma-list>    rewrite the opt-in plugins file
-#                                            (empty list removes it)
+#                                            (empty list: same as save-conventions)
 #   strip-personal-conventions <file> <comma-list>   one-time: remove hand-written
 #                                            convention includes from CLAUDE.personal.md
 #   include           <ref>                  one @-include of the managed section
@@ -116,6 +117,29 @@ plan_include_refs() {
 CLAUDE_DIR="${CLAUDE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}"
 OPT_IN_FILE="$CLAUDE_DIR/agent-config.conventions"
 
+# Saved choices were always written under ~/.claude before setup honored
+# CLAUDE_CONFIG_DIR (#1417). has_legacy_choice NAME: the active dir is elsewhere
+# and ~/.claude holds a NAME.
+has_legacy_choice() {
+  [[ "$CLAUDE_DIR" != "$HOME/.claude" && -f "$HOME/.claude/$1" ]]
+}
+
+# legacy_choice_file NAME prints ~/.claude/NAME when it should be read: it
+# exists and the active dir has no NAME of its own yet.
+legacy_choice_file() {
+  has_legacy_choice "$1" && [[ ! -f "$CLAUDE_DIR/$1" ]] || return 0
+  printf '%s\n' "$HOME/.claude/$1"
+}
+
+# saved_choice_file NAME: the file to READ a saved choice from: the active
+# dir's, else the legacy one. Writes always go to the active dir, so the first
+# run copies the choice across and the legacy file is not read again.
+saved_choice_file() {
+  local legacy
+  legacy="$(legacy_choice_file "$1")"
+  printf '%s\n' "${legacy:-$CLAUDE_DIR/$1}"
+}
+
 # Names (no .md, sorted, unique) of the opt-in conventions that should be on:
 # the saved file plus this run's --include, minus this run's --skip. Names whose
 # file no longer exists are dropped so a removed convention never leaves a
@@ -123,13 +147,15 @@ OPT_IN_FILE="$CLAUDE_DIR/agent-config.conventions"
 plan_opt_in_conventions() {
   local line name
   {
-    if [[ -f "$OPT_IN_FILE" ]]; then
+    local saved_file
+    saved_file="$(saved_choice_file agent-config.conventions)"
+    if [[ -f "$saved_file" ]]; then
       while IFS= read -r line || [[ -n "$line" ]]; do
         line="${line%%#*}"
         line="${line## }"
         line="${line%% }"
         [[ -n "$line" ]] && printf '%s\n' "${line%.md}"
-      done <"$OPT_IN_FILE"
+      done <"$saved_file"
     fi
     printf '%s\n' ${CONV_INCLUDE[@]+"${CONV_INCLUDE[@]}"}
     # Hand-written includes in CLAUDE.personal.md migrate here; defaults are
@@ -205,7 +231,8 @@ plan_save_conventions() {
       done <"$OPT_IN_FILE" | sort -u | paste -sd, -
     )"
   fi
-  [[ "$wanted" == "$current" ]] && return 0
+  # A legacy file still being read is copied across even when nothing differs.
+  [[ "$wanted" == "$current" && -z "$(legacy_choice_file agent-config.conventions)" ]] && return 0
   printf 'save-conventions\t%s\t%s\n' "$OPT_IN_FILE" "$wanted"
 }
 
@@ -219,13 +246,15 @@ OPT_IN_PLUGINS_FILE="$CLAUDE_DIR/agent-config.plugins"
 plan_opt_in_plugins() {
   local line name s skipped
   {
-    if [[ -f "$OPT_IN_PLUGINS_FILE" ]]; then
+    local saved_file
+    saved_file="$(saved_choice_file agent-config.plugins)"
+    if [[ -f "$saved_file" ]]; then
       while IFS= read -r line || [[ -n "$line" ]]; do
         line="${line%%#*}"
         line="${line## }"
         line="${line%% }"
         [[ -n "$line" ]] && printf '%s\n' "$line"
-      done <"$OPT_IN_PLUGINS_FILE"
+      done <"$saved_file"
     fi
     printf '%s\n' ${PLUG_INCLUDE[@]+"${PLUG_INCLUDE[@]}"}
   } | sort -u | while IFS= read -r name; do
@@ -254,7 +283,7 @@ plan_save_plugins() {
       done <"$OPT_IN_PLUGINS_FILE" | sort -u | paste -sd, -
     )"
   fi
-  [[ "$wanted" == "$current" ]] && return 0
+  [[ "$wanted" == "$current" && -z "$(legacy_choice_file agent-config.plugins)" ]] && return 0
   printf 'save-plugins\t%s\t%s\n' "$OPT_IN_PLUGINS_FILE" "$wanted"
 }
 
@@ -280,7 +309,7 @@ plan_plugin_dirs() {
 plan_skipped_plugins() {
   local plugin_dir name
   while IFS= read -r plugin_dir; do
-    name="$(basename "$plugin_dir")"
+    name="${plugin_dir##*/}"
     if is_skipped "$name" && ! { in_list "$name" "${OPT_IN_PLUGINS[@]}" && ! in_list "$name" ${PLUG_SKIP[@]+"${PLUG_SKIP[@]}"}; }; then
       printf 'skip-plugin\t%s\t%s\n' "$name" "$(exclude_reason "$name")"
     fi
@@ -372,7 +401,7 @@ plan_dir_contents() {
   local entry name feature
   for entry in "$src_dir"/*; do
     [[ -e "$entry" ]] || continue
-    name="$(basename "$entry")"
+    name="${entry##*/}"
     # Feature name = basename minus a .md suffix (this is only used for
     # commands/, whose names are built the same way in setup.sh).
     feature="${name%.md}"
@@ -395,7 +424,7 @@ plan_prune_opted_out() {
     target="$(readlink "$entry")"
     resolved="$(resolve_symlink_target "$target" "$dest_dir")" || continue
     [[ "$resolved" == "$src_dir/"* ]] || continue
-    name="$(basename "$entry")"
+    name="${entry##*/}"
     feature="${name%.md}"
     is_skipped "$feature" || continue
     printf 'unlink\topted-out\t%s\t%s\n' "$entry" "$target"
@@ -413,8 +442,8 @@ plan_plugin_link_is_stale() {
   resolved="$(resolve_symlink_target "$target" "$dest_dir")" || return 1
   [[ "$resolved" == "$REPO_ROOT/plugins/"* ]] || return 1
   while IFS= read -r plugin_dir; do
-    is_skipped "$(basename "$plugin_dir")" && continue
-    if [[ "$entry" == "$CLAUDE_DIR/skills/$(basename "$plugin_dir")" && "$resolved" == "$plugin_dir" ]]; then
+    is_skipped "${plugin_dir##*/}" && continue
+    if [[ "$entry" == "$CLAUDE_DIR/skills/${plugin_dir##*/}" && "$resolved" == "$plugin_dir" ]]; then
       return 1
     fi
   done < <(plan_plugin_dirs)
@@ -438,7 +467,7 @@ plan_prune_stale_plugin_links() {
 plan_plugin_links() {
   local plugin_dir name dest assume_absent
   while IFS= read -r plugin_dir; do
-    name="$(basename "$plugin_dir")"
+    name="${plugin_dir##*/}"
     is_skipped "$name" && continue
     dest="$CLAUDE_DIR/skills/$name"
     assume_absent=0
@@ -536,10 +565,12 @@ BROWSER_BUILTIN_RULE='mcp__Claude_Browser__*'
 BROWSER_CHROME_RULE='mcp__claude-in-chrome__*'
 plan_browser() {
   local choice="${BROWSER_CHOICE:-}" saved="" settings="$CLAUDE_DIR/settings.json"
-  [[ -f "$BROWSER_FILE" ]] && saved="$(head -n1 "$BROWSER_FILE")"
+  local saved_file
+  saved_file="$(saved_choice_file agent-config.browser)"
+  [[ -f "$saved_file" ]] && saved="$(head -n1 "$saved_file")"
   [[ -n "$choice" ]] || choice="$saved"
   case "$choice" in playwright | builtin | chrome) ;; *) return 0 ;; esac
-  [[ "$choice" == "$saved" ]] || printf 'save-browser\t%s\t%s\n' "$BROWSER_FILE" "$choice"
+  [[ "$choice" == "$saved" && -f "$BROWSER_FILE" ]] || printf 'save-browser\t%s\t%s\n' "$BROWSER_FILE" "$choice"
   local rule mode
   for rule in "$BROWSER_BUILTIN_RULE" "$BROWSER_CHROME_RULE"; do
     mode=add

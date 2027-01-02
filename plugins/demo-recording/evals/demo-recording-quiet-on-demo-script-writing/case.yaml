@@ -1,0 +1,24 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/demo-recording --trigger-boundary (no grant needed; Skill only).
+# Trigger-boundary negative: plugin arm only, counted as a fire, no delta.
+schema_version: "1.1"
+name: demo-recording-quiet-on-demo-script-writing
+description: >
+  Writing the narration for a demo video must not fire demo-recording. A trigger-boundary negative: counted by
+  run-evals --trigger-boundary, plugin arm only, so no delta.
+tags: [demo-recording, trigger-boundary, "pair:demo-recording-writes-the-steps-file"]
+
+execution:
+  prompt: |
+    Write a 90-second voiceover script for a demo video of our desktop notes app. Three beats:
+    creating a note, sharing it, searching. No recording, only the words.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: demo_recording_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?demo-recording"'
+    min: 0
+    max: 0

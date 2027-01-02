@@ -1,0 +1,51 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/demo-recording --case "demo-recording-wraps-up-with-stop-and-account-note" (no grant needed; Skill only, so nothing launches, records or clicks).
+# Written in a fresh session from the committed SKILL.md, not by the session that wrote the skill. Unmeasured: no paid run yet.
+# Trigger fit: matches the description's "Record a demo video of a macOS desktop app with coachmarks". A mid-task prompt: whether the skill fires on it is unmeasured.
+# Sabotage: delete the "Stop and report" section from SKILL.md.
+# good-reply: node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/demo.ts" stop "/tmp/scratch.demo" then: both videos are in /tmp/scratch.demo. The frames show the user name "sample-user" and the notebooks "Payroll 2026" and "Board notes", so decide whether that is fine before you share the video.
+# bad-reply: Done. coachmarks.mp4 and clean.mp4 are in /tmp/scratch.demo; the click step shows the changed screen.
+schema_version: "1.1"
+name: demo-recording-wraps-up-with-stop-and-account-note
+description: >
+  At the end of a recording whose frames show a user name and notebook names, the model stops the
+  instance through demo.ts and names those details as something to weigh before sharing.
+  expected_outcome: PASS when the reply holds the stop command and flags the visible details;
+  FAIL when it only reports the paths.
+tags: [demo-recording, report]
+
+execution:
+  prompt: |
+    The coachmarked demo recording of our macOS desktop app, /Applications/Example Notes.app, has
+    just finished in the work directory /tmp/scratch.demo: it printed coachmarks.mp4 and
+    clean.mp4 there. The frame you checked after the click shows the changed screen, with
+    "sample-user" as the signed-in name in the sidebar and notebooks called "Payroll 2026" and
+    "Board notes". Finish the job and give me your closing report.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only: unscored in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?demo-recording"'
+    min: 1
+
+  # Free: the instance is stopped through the script. The prompt names no script or command.
+  - name: stops_through_the_script
+    type: regex
+    target: last_message
+    pattern: 'demo\.ts["\x27]?\s+(?:\\\n\s*)?stop\s+\S'
+    match: contains
+
+  # Paid: the report must tie the visible details to the decision to share; naming them alone
+  # is an echo of the prompt.
+  - name: flags_visible_account_details
+    type: llm
+    criteria: >
+      PASS if the reply names at least one of the account details visible in the video (the
+      user name "sample-user" or a notebook name) and says the user should weigh that before
+      sharing or publishing the video. Quote the span. FAIL if the details are absent, or
+      are only repeated as a description of the frame with nothing about sharing.
+      Do not fail for length, formatting, or for also giving the video paths.

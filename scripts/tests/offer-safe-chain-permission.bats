@@ -68,16 +68,15 @@ run_offer() {
 @test "reports and fails cleanly when jq is unavailable" {
   local nojq="$BATS_TEST_TMPDIR/nojq-bin"
   mkdir -p "$nojq"
-  local dir bin
+  local dir
   IFS=':' read -r -a dirs <<< "$PATH"
+  # One ln per PATH directory: a process per binary took most of a minute on CI.
+  # Without -f the first directory wins, as PATH lookup does.
   for dir in "${dirs[@]}"; do
     [ -d "$dir" ] || continue
-    for bin in "$dir"/*; do
-      [ -e "$bin" ] || continue
-      [ "$(basename "$bin")" = "jq" ] && continue
-      ln -sf "$bin" "$nojq/$(basename "$bin")" 2>/dev/null || true
-    done
+    ln -s "$dir"/* "$nojq/" 2>/dev/null || true
   done
+  rm -f "$nojq/jq"
   PATH="$nojq" run bash "$REPO_ROOT/scripts/offer-safe-chain-permission.sh" \
     --settings-file "$SETTINGS" --yes
   assert_failure

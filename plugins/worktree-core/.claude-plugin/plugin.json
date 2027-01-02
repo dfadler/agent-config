@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "worktree-core",
   "version": "0.1.0",
-  "description": "Minimal worktree plugin: git-worktree-usage skill plus hooks that enforce worktree isolation and auto-prune merged worktrees.",
+  "description": "Minimal worktree plugin: git-worktree-usage skill plus hooks that enforce worktree isolation and auto-prune merged worktrees, and a reevaluate skill that syncs a branch with its base and re-checks the session's assumptions.",
   "author": {
     "name": "Dustin Fadler",
     "url": "https://github.com/dfadler"

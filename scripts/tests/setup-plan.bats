@@ -523,6 +523,17 @@ has_line() {
   lacks "save-conventions"
 }
 
+@test "plan: a convention saved under HOME/.claude is carried into CLAUDE_CONFIG_DIR" {
+  mkdir -p "$HOME/.claude"
+  printf 'two.md\n' >"$HOME/.claude/agent-config.conventions"
+  export CLAUDE_CONFIG_DIR="$SANDBOX/other-config"
+  plan
+  [ "$status" -eq 0 ]
+  has_line "save-conventions${T}$CLAUDE_CONFIG_DIR/agent-config.conventions${T}two"
+  has_line "include${T}$FAKE_REPO/claude/conventions/two.md"
+  [ ! -e "$CLAUDE_CONFIG_DIR/agent-config.conventions" ]
+}
+
 @test "plan: --include=<opt-in convention> saves it and plans its @include" {
   plan --include=two
   [ "$status" -eq 0 ]

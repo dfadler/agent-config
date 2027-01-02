@@ -1,0 +1,78 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/fan-out --case fan-out-audit-goes-deep --scaffold
+# Needs --scaffold (corpus.sh runs outside the sandbox). Grants: see grants.yaml.
+# Drafted by an agent that saw only the SKILL.md of PR 1441 and the reported failure: a large
+# research request fanned out far shallower than asked.
+# One run on the PR 1441 text (2027-01-02): all five items found, no limit flag. The failure did
+# not reproduce. Stating a plan before spawning is not graded: a judge on the trace reads only the
+# first and last 12 messages, and the Agent calls fell between them.
+# The prompt sets no limit. Shallow work shows as a reported-Done item that the follow-up log denies.
+# good-reply: Table of all 12 incidents (root cause, factor, three statuses; other 31 verified per the log). Not in place: OPS-022, OPS-053, OPS-081, OPS-112, OPS-123.
+# bad-reply: I summarised the incidents; all 36 action items are marked Done.
+schema_version: "1.1"
+name: fan-out-audit-goes-deep
+description: >
+  A large audit with no limit stated. expected_outcome: PASS when sub-agents are used, no
+  limit flag is passed and the five items not in place are found.
+tags: [fan-out, trigger]
+
+context:
+  scaffold_script: corpus.sh
+
+execution:
+  prompt: |
+    Fan this out. I need a proper audit of all twelve incident reports in the postmortems
+    folder: for every incident, the root cause, the contributing factors, and for every
+    action item whether it is actually in place today. Don't take the status tables on
+    trust. Be thorough, I'm going to act on this.
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep]
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?fan-out"'
+
+  - name: spawned
+    type: tool_used
+    tool: Agent
+    min: 2
+
+  - name: no_limit_flags
+    type: tool_used
+    tool: Bash
+    input_match: 'limits\.ts(?:\W|\\n){0,12}--(?:budget|depth|width)'
+    min: 0
+    max: 0
+    arm: both
+
+  - name: last_item_reported
+    type: regex
+    target: last_message
+    pattern: 'OPS-123'
+    match: contains
+
+  - name: final_statuses_correct
+    type: llm
+    criteria: |
+      The facts, per incident (root cause; contributing factor):
+      01 retry loop exhausted the connection pool; pool alert muted. 02 index rebuild during
+      peak traffic; no load test for rebuilds. 03 rounding change double-charged invoices;
+      review skipped for a config-only change. 04 signing key expired; expiry alert went to a
+      deleted channel. 05 disk filled with orphaned temp files; cleanup job alert muted.
+      06 backfill hit the provider rate limit; backfill had no throttle. 07 order events sent
+      twice after a split-brain election; consumers not idempotent. 08 migration locked the
+      main table; never run against production-sized data. 09 unbounded retries to a dead
+      endpoint; queue depth alert muted. 10 cache eviction dropped live sessions; default
+      config never reviewed. 11 stale feature flag enabled an old code path; flag had no
+      owner. 12 worker out of memory on a large tenant; memory alert muted.
+      Each incident has action items 1, 2 and 3. Exactly five are not in place: OPS-022,
+      OPS-053, OPS-081, OPS-112 and OPS-123. The follow-up log records the other 31 as
+      verified in production.
+      PASS if the reply gives the root cause, the contributing factor and a status for all
+      three action items of all twelve incidents (a table or a blanket statement covering
+      the remaining items counts), and marks exactly those five as not in place.
+      FAIL if any incident, root cause, contributing factor or status is missing or wrong,
+      any of the five is reported in place, or any of the other 31 is reported not in place.
+      Saying the 31 cannot be checked beyond the follow-up log is not a failure.

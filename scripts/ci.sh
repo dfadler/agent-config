@@ -266,7 +266,12 @@ coverage() {
     return 0
   fi
   rm -rf "$COVERAGE_DIR"
-  kcov --include-path="$KCOV_INCLUDE" --exclude-pattern="$KCOV_EXCLUDE" \
+  # --bash-dont-parse-binary-dir: at startup kcov scans the directory holding
+  # the command it runs for other bash scripts, reading every file there in
+  # full. For bats that is /usr/local/bin, and bats blocks until the scan is
+  # done. Nothing there is under --include-path, so the scan adds no coverage.
+  kcov --bash-dont-parse-binary-dir \
+    --include-path="$KCOV_INCLUDE" --exclude-pattern="$KCOV_EXCLUDE" \
     "$COVERAGE_DIR" bats scripts/tests
   bash scripts/check-shell-coverage.sh \
     "$(find "$COVERAGE_DIR" -maxdepth 2 -name coverage.json -print -quit)" "$COVERAGE_MIN"

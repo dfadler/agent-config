@@ -115,10 +115,10 @@ worth avoiding on those grounds even before the mechanism question above.
 
 ## Checks
 
-New scripts are TypeScript (`node script.ts`; see [`testing.md`](testing.md)). Two documented
+New scripts are TypeScript (`node script.ts`; see [`testing.md`](testing.md)). Three documented
 exceptions stay: the bootstrap bash that runs before Node exists or manages the user's `~/.claude`
 (`setup.sh`, `doctor.sh`, `scripts/check-companions.sh` and the libs they source,
-`scripts/session-sync.sh`, which must still work when Node is missing or too old after a pull), and `detached-terminal`'s `agent_term.py` (Node has no stdlib PTY).
+`scripts/session-sync.sh`, which must still work when Node is missing or too old after a pull), `detached-terminal`'s `agent_term.py` (Node has no stdlib PTY), and `demo-recording`'s `ax.swift` (Node cannot call the macOS accessibility API; no gate covers it, so it stays a thin helper and the logic lives in `demo.ts`).
 Those keep the shellcheck/shfmt/bats/kcov and ruff/mypy/pytest gates below
 ([#441](https://github.com/dfadler/agent-config/issues/441)).
 
@@ -209,6 +209,13 @@ long literal assigned to a `key`/`token`/`secret`/`password` name) and on a stri
 person or a machine: a private-network hostname, a carrier-grade NAT address (`100.64.0.0/10`), a
 home path with a real name, a non-reserved email. The report is `file:line: rule` and never the
 value, because CI logs are public too.
+
+A path is checked too (every rule but `email`, plus `unsafe-path` for one that could act on a CI
+log: control or format characters, `::` or `##[`), and a path that matches a rule is never printed:
+the report shows `(tracked file with blob <id>, name withheld)`, which
+`git ls-files -s | grep <id>` resolves, or for a commit `git show --stat <commit>`. With
+`--commits`, the range needs a revision on both sides and at least one commit; otherwise the scan
+exits 2 instead of reporting clean.
 
 Write examples with reserved values, which pass: `example.com`, `host.tail0000.ts.net`,
 `/Users/you`, `/home/runner`, `<token>`. For a real false positive (a scanner's own test
