@@ -196,3 +196,29 @@ describe("main", () => {
     expect(out.stderr).toContain("Usage:");
   });
 });
+
+describe("evidence", () => {
+  const line = (type: string, content: unknown) => JSON.stringify({ type, message: { content: [content] } });
+  const trace = [
+    line("assistant", { type: "tool_use", id: "t1", name: "Bash", input: {} }),
+    line("user", { type: "tool_result", tool_use_id: "t1", is_error: true, content: "Exit code 1\nnode:internal\nError: Cannot read package config" }),
+  ].join("\n");
+  const run = (tracePath: string) => ({ score: 1, graders: [{ name: "g", passed: true }], tracePath });
+  const result = JSON.stringify({
+    schemaVersion: 1,
+    cases: [{ name: "c", aggregates: {}, arms: { with: [run("/t/a"), run("/t/a"), run("/t/gone")] } }],
+  });
+  const files = { "/run/01-c/r.json": result, "/t/a": trace, "/run/replies/01-c/c/with-1.md": "hi" };
+
+  it("prints reply paths, failed tool calls and unreadable traces", () => {
+    const out = main(["/run/01-c/r.json"], io(files)).stdout;
+    expect(out).toContain("replies in /run/replies/01-c/c: with-1.md\n");
+    expect(out).toContain("tool error (with 1, with 2): Bash: Error: Cannot read package config");
+    expect(out).toContain("tool errors unknown for 1 of 3 runs");
+  });
+
+  it("carries the same evidence in JSON", () => {
+    const out = main(["--format", "json", "/run/01-c/r.json"], io(files)).stdout;
+    expect(JSON.parse(out)).toMatchObject({ cases: [{ evidence: { toolErrors: [{ tool: "Bash" }] } }] });
+  });
+});

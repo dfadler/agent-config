@@ -1,7 +1,8 @@
 // Per-case verdict on whether each eval case is useful, from an
-// aggregate-result.json. Reads the result file only; makes no model calls.
+// aggregate-result.json, plus the replies files and traces it points at. No model calls.
 import { readFileSync } from "node:fs";
 import { readAggregateResult } from "../parser/index.ts";
+import { evidenceOf } from "./evidence.ts";
 import { formatJson, formatText } from "./format.ts";
 import { DEFAULT_THRESHOLDS, SMALL_ARM_RUNS, diagnose, type Thresholds } from "./verdict.ts";
 
@@ -16,7 +17,9 @@ Print a per-case verdict from an aggregate-result.json: whether each case
 discriminates the plugin from no plugin (delta above zero on scored graders),
 plus mechanical findings (negative delta, split judge votes, run errors,
 skipped judges, partial results, run-to-run variance, runs cut off at the
-turn limit, graders that pass in both arms). No model calls.
+turn limit, graders that pass in both arms). Also prints, per case, the paths
+of the replies files run-evals wrote and every failed tool call read from each
+run's trace.jsonl. No model calls.
 The verdicts do not change the exit code.
 
   --format text|json   Output format (default: text).
@@ -113,9 +116,10 @@ export const main = (argv: readonly string[], io: Io): Outcome => {
     ...overrides,
     ...(highVariance === undefined ? {} : { highVarianceSmallArm: highVariance }),
   });
+  const evidence = evidenceOf(path, text, io.readFile);
   return {
     code: EXIT_OK,
-    stdout: format === "json" ? formatJson(diagnosis) : formatText(diagnosis),
+    stdout: (format === "json" ? formatJson : formatText)(diagnosis, evidence),
     stderr: "",
   };
 };

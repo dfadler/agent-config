@@ -11,7 +11,8 @@ argument-hint: "[results-dir | aggregate-result.json | plugin-path]"
 
 - **Input:** `$ARGUMENTS`: an `aggregate-result.json`, the results directory holding one,
   or a plugin path. With no argument, use the plugin in the working directory.
-- **Output:** per case that is not useful, a cause, the evidence and the next step.
+- **Output:** per case that is not useful, a cause, whether the failing reply is worse for
+  the user, the evidence and the next step.
 - **Does not:** start a paid run, edit cases or the plugin, or compute a Δ, mean or
   verdict itself.
 
@@ -30,7 +31,22 @@ interprets the verdict.
 2. **Run the script:** `node ${CLAUDE_SKILL_DIR}/../../scripts/ts/diagnose/diagnose.ts --format text RESULT.json`
    (a current Node, see `.nvmrc`). If it fails, report the error and stop; do not estimate a verdict by
    hand. Never run `claude plugin eval`.
-3. **Interpret** each case below, using the script's numbers as given. Read the result file
+3. **Read the replies** of every case that is not `discriminates`, whatever its verdict:
+   each `## Final reply` in the replies files the script lists, both arms. For each failing
+   grader, write whether the reply that failed it is worse for the user than one that
+   passed or the other arm's, with a short quote. With no replies files, write "replies not
+   read" in the output and name no cause in the skill.
+4. **Suspect the case before the skill.** Answer each with yes, no, unknown or n/a, and
+   the evidence. Name a cause in the skill only when no answer is no or unknown; otherwise
+   the next step is the case or the run setup.
+   - **Premise:** is the failing reply worse for the user, as written in the replies step?
+   - **Reproduces:** does the case come from a reported failure, and does that failure show
+     in the without arm or on the pre-edit skill text? n/a when no failure was reported.
+   - **Tools:** do the runs have the tools the skill branches on? Read the skill, then the
+     tool calls in the replies files.
+   - **Tool errors:** did every call the skill depends on succeed? Read the script's
+     `tool error` and `tool errors unknown` lines.
+5. **Interpret** each case below, using the script's numbers as given. Read the result file
    only in slices (`jq`, `grep`) for detail the verdict lacks (grader names, which grader
    failed in which arm, `arms.with[].error`, judge explanations); it is verbose. Read the
    case files and the skill under test to name the concrete change.
@@ -145,7 +161,8 @@ answered the same every time, look at the transcript instead.
 
 ## Output
 
-Per case that is not `discriminates`: **Cause** (one line), **Evidence** (verdict, finding,
+Per case that is not `discriminates`: **Cause** (one line), **Case checks** (the four
+answers), **Evidence** (verdict, finding,
 and the file, grader or error text you read), **Next step** (smallest change naming the file
 to edit, or the one question that settles it). No preamble. When the next step is a case edit
 (graders, prompt, mocks), hand it to [author-cases](../author-cases/SKILL.md); when it is a
@@ -159,6 +176,7 @@ in the without arm and `FAIL FAIL FAIL` in every with-arm run.
 
 > **Cause:** the judge is consistent; the with-arm replies are worse (they drop the
 > breaking-change guidance in 4 of 6 runs).
+> **Case checks:** premise yes, reproduces yes, tools yes, tool errors yes.
 > **Evidence:** `negative-delta`, Δ -0.208; `friendly_tone` votes are unanimous in all 6
 > with-arm runs (the grader explanations in `aggregate-result.json`).
 > **Next step:** edit the skill's output section in `skills/release-notes/SKILL.md` to
