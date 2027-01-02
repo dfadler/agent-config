@@ -83,9 +83,10 @@ its remaining `depth`, and have it use `Agent` when its own start is refused.
 
 ## Procedure
 
-1. **Decide whether to fan out.** If the prompt is one question, touches one file, or
-   has dependent steps, do it directly or with one `Agent` and say so. Fan out only
-   when the prompt splits into subtasks that need no one else's output.
+1. **Decide whether to fan out.** If the prompt is one question, has dependent steps, or
+   touches one file that the user did not ask several agents to examine, do it directly
+   or with one `Agent` and say so. Fan out only when the prompt splits into subtasks that
+   need no one else's output.
 2. **Split.** Name the subtasks and what each reads or writes. Subtasks that edit
    files need disjoint file surfaces or their own worktrees (start such sub-sessions
    with `use_worktree: true`); shared generated files count as a surface.

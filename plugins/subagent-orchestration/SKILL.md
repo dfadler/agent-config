@@ -123,8 +123,11 @@ tier to what is riding on the answer; when unsure, start cheap and escalate only
 comes back insufficient. This is a judgment call, not a hard gate (cost audit:
 `docs/usage-optimization.md`).
 
-An explicit ask for loops, fan-outs or depth sets the scale and overrides the lighter
-default. For a loop, state the check that ends it before starting, and repeat until it passes.
+An explicit ask for loops, fan-outs or a given depth overrides the lighter default and
+the `Workflow` row's both-conditions bar: use the agents and rounds the user asked for,
+including parallel reviewers on one file. For a loop, state the check that ends it before
+starting, and repeat until it passes. If the same failure repeats or a round makes no
+progress, stop, report the blocker and ask whether to continue.
 
 The opt-in `context-preservation.md` convention carries the delegation threshold
 (40%, with a turn-count fallback) that triggers this skill.
