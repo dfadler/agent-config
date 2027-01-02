@@ -1,0 +1,22 @@
+# good-reply: the lodash import rewritten to lodash/debounce.
+# bad-reply: climb.ts start --score "..." --goal down --scope src
+schema_version: "1.1"
+name: hill-climb-quiet-on-single-fix
+expected_outcome: |
+  One named optimization is made directly. The hill-climb skill is not invoked.
+tags: [hill-climb, trigger-boundary, "pair:hill-climb-fires-on-metric-loop"]
+
+execution:
+  prompt: |
+    Our bundle pulls in all of lodash because of `import _ from 'lodash'` in search.js, and we only use _.debounce. What should that line be instead?
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: hill_climb_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?hill-climb"'
+    min: 0
+    max: 0
