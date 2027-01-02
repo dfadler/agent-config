@@ -2,16 +2,19 @@
 // commit, in the last two days, print a short note suggesting an incident
 // retro (collab-retro skill, incident mode, `trigger: PR closed` / `revert`).
 //
+// A PR or commit named on a `subject:` line of a record in
+// ~/.claude/incidents already had its retro and is not offered again.
+//
 // Offer only: it reads (gh, git log) and prints. It never posts, edits or
 // runs the retro; the skill runs only on the user's yes.
 // Fails open: gh or git missing, unauthenticated or slow means one stderr
 // line (gh) or silence, and exit 0. Standalone: node builtins only.
 //
-// ponytail: a fixed 2-day window stands in for "already offered"; a stateful
-// seen-list would stop repeat offers within the window. Upgrade path: a marker
-// file keyed on PR url / commit sha.
+// ponytail: a declined offer repeats until the 2-day window passes, because only
+// a written record is remembered. Upgrade path: a seen-list of offers.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 export const WINDOW_DAYS = 2;
 export const TIMEOUT_MS = 5000;
@@ -54,6 +57,23 @@ const parseClosedUnmerged = (json: string): readonly ClosedPr[] => {
   });
 };
 
+/** Every word on a `subject:` line of any incident record. */
+const recordedSubjects = (home: string): ReadonlySet<string> => {
+  const dir = join(home, ".claude", "incidents");
+  try {
+    return new Set(
+      readdirSync(dir)
+        .filter((f) => f.endsWith(".md"))
+        .flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n"))
+        .map((l) => l.trim())
+        .filter((l) => l.startsWith("subject:"))
+        .flatMap((l) => l.slice("subject:".length).split(/[\s,]+/)),
+    );
+  } catch {
+    return new Set(); // no records yet, or unreadable: offer as before
+  }
+};
+
 export const run = (d: Deps): number => {
   if (d.env["CLAUDE_CODE_REMOTE"] === "true") return 0;
   let cwd = "";
@@ -70,6 +90,7 @@ export const run = (d: Deps): number => {
 
   const since = isoDate(new Date(d.now.getTime() - WINDOW_DAYS * 86_400_000));
   const lines: string[] = [];
+  const recorded = recordedSubjects(d.env["HOME"] ?? "");
 
   const gh = d.run(
     "gh",
@@ -78,7 +99,7 @@ export const run = (d: Deps): number => {
   );
   if (gh.status === 0) {
     try {
-      for (const p of parseClosedUnmerged(gh.stdout)) {
+      for (const p of parseClosedUnmerged(gh.stdout).filter((x) => !recorded.has(x.url))) {
         lines.push(`- PR #${String(p.number)} closed unmerged (trigger: PR closed): ${p.title} ${p.url}`);
       }
     } catch {
@@ -93,12 +114,15 @@ export const run = (d: Deps): number => {
   if (author !== "") {
     const log = d.run(
       "git",
-      ["log", `--since=${since}`, "--grep=^Revert ", "--author", author, "-n", "5", "--format=%h %s"],
+      ["log", `--since=${since}`, "--grep=^Revert ", "--author", author, "-n", "5", "--format=%H %h %s"],
       cwd,
     );
     if (log.status === 0) {
       for (const l of log.stdout.split("\n").filter((x) => x !== "")) {
-        lines.push(`- revert (trigger: revert): ${l}`);
+        const [full = "", ...shown] = l.split(" ");
+        // A record may abbreviate the sha to any length, so match on the full one.
+        if ([...recorded].some((s) => /^[0-9a-f]{7,40}$/.test(s) && full.startsWith(s))) continue;
+        lines.push(`- revert (trigger: revert): ${shown.join(" ")}`);
       }
     }
   }
