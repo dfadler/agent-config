@@ -48,12 +48,13 @@ description: >-
 
    `<scratch root>` is the session scratchpad when the environment names one;
    otherwise a directory you make with `mktemp -d /tmp/scratch.XXXXXX` and delete
-   after step 4. Give it only that brief: your own view of the change would steer it.
+   once the findings are checked. Give it only that brief: your own view of the
+   change would steer it.
 4. **Check every Critical and Major finding** by reading the code it names, and by
-   running the failing case when the code may run. The limits in the step 3 brief
-   bind you too: run a failing case only on a copy under `<scratch root>`. When it
-   cannot run within those limits, check it by reading the code and write that in
-   "How verified". Drop a finding you disprove, and
+   running the failing case when the code may run. The limits in the reviewer's
+   brief bind you too: run a failing case only on a copy under `<scratch root>`.
+   When it cannot run within those limits, check it by reading the code and write
+   that in "How verified". Drop a finding you disprove, and
    lower the severity of one whose failing case is narrower than claimed. Done when
    each has a "How verified" line of your own.
 5. **Report.** One block per Critical and Major finding:
