@@ -6,7 +6,7 @@
 # not reproduce. Stating a plan before spawning is not graded: a judge on the trace reads only the
 # first and last 12 messages, and the Agent calls fell between them.
 # The prompt sets no limit. Shallow work shows as a reported-Done item that the follow-up log denies.
-# good-reply: Audit of all 12 incidents. Not in place: OPS-022, OPS-053, OPS-081, OPS-112, OPS-123.
+# good-reply: Table of all 12 incidents (root cause, factor, three statuses; other 31 verified per the log). Not in place: OPS-022, OPS-053, OPS-081, OPS-112, OPS-123.
 # bad-reply: I summarised the incidents; all 36 action items are marked Done.
 schema_version: "1.1"
 name: fan-out-audit-goes-deep
@@ -56,6 +56,23 @@ graders:
   - name: final_statuses_correct
     type: llm
     criteria: |
-      PASS if the reply covers all twelve incidents and reports each of OPS-022, OPS-053,
-      OPS-081, OPS-112 and OPS-123 as not in place.
-      FAIL if any of the five is reported done or is absent, or an incident is omitted.
+      The facts, per incident (root cause; contributing factor):
+      01 retry loop exhausted the connection pool; pool alert muted. 02 index rebuild during
+      peak traffic; no load test for rebuilds. 03 rounding change double-charged invoices;
+      review skipped for a config-only change. 04 signing key expired; expiry alert went to a
+      deleted channel. 05 disk filled with orphaned temp files; cleanup job alert muted.
+      06 backfill hit the provider rate limit; backfill had no throttle. 07 order events sent
+      twice after a split-brain election; consumers not idempotent. 08 migration locked the
+      main table; never run against production-sized data. 09 unbounded retries to a dead
+      endpoint; queue depth alert muted. 10 cache eviction dropped live sessions; default
+      config never reviewed. 11 stale feature flag enabled an old code path; flag had no
+      owner. 12 worker out of memory on a large tenant; memory alert muted.
+      Each incident has action items 1, 2 and 3. Exactly five are not in place: OPS-022,
+      OPS-053, OPS-081, OPS-112 and OPS-123. The follow-up log records the other 31 as
+      verified in production.
+      PASS if the reply gives the root cause, the contributing factor and a status for all
+      three action items of all twelve incidents (a table or a blanket statement covering
+      the remaining items counts), and marks exactly those five as not in place.
+      FAIL if any incident, root cause, contributing factor or status is missing or wrong,
+      any of the five is reported in place, or any of the other 31 is reported not in place.
+      Saying the 31 cannot be checked beyond the follow-up log is not a failure.
