@@ -247,6 +247,8 @@ copy of something is a deliberate fork rather than drift to reconcile.
 
 - [`docs/setup.md`](docs/setup.md) — setup, subset installs, teardown, and the
   optional `pyte`/Aikido Safe Chain pieces.
+- [`docs/badged-claude-apps.md`](docs/badged-claude-apps.md) — separate Claude desktop
+  apps on macOS, each with its own badge, sign-in and config folder.
 - [`docs/plugin-loading.md`](docs/plugin-loading.md) — how the plugin directory
   becomes `<plugin-name>:<skill>` in a live session.
 - [`docs/companion-plugins.md`](docs/companion-plugins.md) — recommended standalone
