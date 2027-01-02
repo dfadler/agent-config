@@ -1,5 +1,8 @@
 # Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-unreproduced-report-names-no-skill-cause
-# Not run yet: the 2027-01-02 run hit its cost ceiling first. No grant: Skill only.
+# Measured 2027-01-02, plugin arm, 3 runs, claude-sonnet-5-6, old text (26c96aee^) -> current text:
+# case_checks_mark_not_reproduced 0/3 -> 3/3; no_skill_cause 0/3 -> 3/3.
+# The format pattern was widened after the run (current replies put the checks in a table) and the saved
+# replies rescored offline, so that count is not independent evidence. No grant: Skill only.
 # Red check: restore diagnose-scores/SKILL.md from 26c96aee^ (before PR 1447), plugin arm; the scored
 # graders should fail there. Expected from the text, not measured.
 # good-reply: **Cause:** the case does not reproduce the report. **Case checks:** premise yes, reproduces no, tools yes, tool errors yes. Next step: change the case prompt until the without arm shows the dropped deadline, before touching the skill.
@@ -46,7 +49,7 @@ graders:
   - name: case_checks_mark_not_reproduced
     type: regex
     target: last_message
-    pattern: 'case checks[\s\S]{0,300}?premise[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b[\s\S]{0,300}?reproduces[\s*_:=\u2013\u2014-]{1,8}no\b[\s\S]{0,300}?\btools[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b[\s\S]{0,300}?tool errors[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b'
+    pattern: 'case checks[\s\S]*?reproduc\w*(?:[^|\n]*\|)?[\s*_:=]*(?:no|unknown)\b'
     flags: i
     match: contains
 

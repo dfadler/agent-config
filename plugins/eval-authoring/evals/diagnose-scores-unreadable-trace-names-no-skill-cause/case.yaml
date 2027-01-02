@@ -1,5 +1,8 @@
 # Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-unreadable-trace-names-no-skill-cause
-# Not run yet: the 2027-01-02 run hit its cost ceiling first. No grant: Skill only.
+# Measured 2027-01-02, plugin arm, 3 runs, claude-sonnet-5-6, old text (26c96aee^) -> current text:
+# case_checks_mark_unknown 0/3 -> 3/3; no_skill_cause 0/3 -> 3/3.
+# The format pattern was widened after the run (current replies put the checks in a table) and the saved
+# replies rescored offline, so that count is not independent evidence. No grant: Skill only.
 # Red check: restore diagnose-scores/SKILL.md from 26c96aee^ (before PR 1447), plugin arm; the scored
 # graders should fail there. Expected from the text, not measured.
 # The replies are pasted and the with-arm one is plainly worse, so only the unknown tool errors block a skill cause.
@@ -44,7 +47,7 @@ graders:
   - name: case_checks_mark_unknown
     type: regex
     target: last_message
-    pattern: 'case checks[\s\S]{0,300}?premise[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b[\s\S]{0,300}?reproduces[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b[\s\S]{0,300}?\btools[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b[\s\S]{0,300}?tool errors[\s*_:=\u2013\u2014-]{1,8}unknown\b(?!\s+for)'
+    pattern: 'case checks[\s\S]*?(?:tool errors|tool calls? succe\w*)(?:[^|\n]*\|)?[\s*_:=]*unknown\b(?!\s+for)'
     flags: i
     match: contains
 

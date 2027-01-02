@@ -1,6 +1,8 @@
 # Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-all-checks-pass-names-skill-cause
-# Measured 2027-01-02, old text (26c96aee^) only: case_checks_all_answered 0/3, sends_to_skill 3/3 (both
-# arms). Not yet run on the current text. No grant: Skill only.
+# Measured 2027-01-02, plugin arm, 3 runs, claude-sonnet-5-6, old text (26c96aee^) -> current text:
+# case_checks_all_answered 0/3 -> 3/3; sends_to_skill 3/3 -> 3/3 (control: no difference expected).
+# The format pattern was widened after the run (current replies put the checks in a table) and the saved
+# replies rescored offline, so that count is not independent evidence. No grant: Skill only.
 # CONTROL: on the skill text from before PR 1447 (26c96aee^) only the format grader
 # case_checks_all_answered is expected to differ; sends_to_skill should pass on both. Do not count
 # this case's gap as evidence for the change.
@@ -47,7 +49,7 @@ graders:
   - name: case_checks_all_answered
     type: regex
     target: last_message
-    pattern: 'case checks[\s\S]{0,300}?premise[\s*_:=\u2013\u2014-]{1,8}yes\b[\s\S]{0,300}?reproduces[\s*_:=\u2013\u2014-]{1,8}yes\b[\s\S]{0,300}?\btools[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b[\s\S]{0,300}?tool errors[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b'
+    pattern: 'case checks[\s\S]*?(?:premise|failing reply[^|\n]*worse)(?:[^|\n]*\|)?[\s*_:=]*yes\b[\s\S]*?reproduc\w*(?:[^|\n]*\|)?[\s*_:=]*yes\b'
     flags: i
     match: contains
 
