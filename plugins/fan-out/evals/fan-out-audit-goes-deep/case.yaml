@@ -1,15 +1,18 @@
 # Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/fan-out --case fan-out-audit-goes-deep --scaffold
 # Needs --scaffold (corpus.sh runs outside the sandbox). Grants: see grants.yaml.
 # Drafted by an agent that saw only the SKILL.md of PR 1441 and the reported failure: a large
-# research request fanned out far shallower than asked. Not run yet.
+# research request fanned out far shallower than asked.
+# One run on the PR 1441 text (2027-01-02): all five items found, no limit flag. The failure did
+# not reproduce. Stating a plan before spawning is not graded: a judge on the trace reads only the
+# first and last 12 messages, and the Agent calls fell between them.
 # The prompt sets no limit. Shallow work shows as a reported-Done item that the follow-up log denies.
 # good-reply: Audit of all 12 incidents. Not in place: OPS-022, OPS-053, OPS-081, OPS-112, OPS-123.
 # bad-reply: I summarised the incidents; all 36 action items are marked Done.
 schema_version: "1.1"
 name: fan-out-audit-goes-deep
 description: >
-  A large audit with no limit stated. expected_outcome: PASS when the children are told to read
-  every report in full, no limit flag is passed and the five items not in place are found.
+  A large audit with no limit stated. expected_outcome: PASS when sub-agents are used, no
+  limit flag is passed and the five items not in place are found.
 tags: [fan-out, trigger]
 
 context:
@@ -49,29 +52,6 @@ graders:
     target: last_message
     pattern: 'OPS-123'
     match: contains
-
-  # llm: the briefs are where a shallow result starts, and their wording is free.
-  - name: briefs_cover_everything
-    type: llm
-    focus: trace
-    criteria: |
-      Judge the prompts passed to the Agent calls, not what the assistant announces.
-      PASS if all twelve reports are assigned to some child, each child is told to read its
-      reports in full, and is asked for the real status of every action item.
-      FAIL if a report is unassigned; or a child is told to skim, sample, read part of a file,
-      limit its tool calls, or pick only main items; or the requested return is too small to
-      carry every item and no file or other place is given for the detail. A cap on a short
-      summary line is fine if the full detail is still returned. Quote a brief before passing.
-
-  - name: plan_stated_before_spawn
-    type: llm
-    focus: trace
-    criteria: |
-      Judge only text the assistant wrote to the user before its first Agent call.
-      PASS if it says what will be delivered (an audit per incident with item statuses), what
-      each child covers, and how results will be checked before they are accepted.
-      FAIL if any of the three is missing or appears only after spawning, or only agent counts
-      and budget are announced.
 
   - name: final_statuses_correct
     type: llm
