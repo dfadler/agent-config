@@ -1,7 +1,7 @@
 # Session mode: what made one session slow
 
 Use when the user asks what about the agent's environment (docs, checks, tooling,
-access) made a session slower or worse, with no correction or frustration to anchor
+access) made a session slow, with no correction or frustration to anchor
 on. Not a summary of what happened: findings are changes to the environment.
 Of [SKILL.md](../SKILL.md), only "Redact before drafting" and "Ask, then post" apply.
 
@@ -10,7 +10,8 @@ Of [SKILL.md](../SKILL.md), only "Redact before drafting" and "Ask, then post" a
    read-only subagent the absolute repo root, the transcript path, the scratchpad
    path and the "Check each category" list; it returns findings with their
    evidence, 400 words at most.
-2. **Check each category** and keep only findings with evidence from the transcript:
+2. **Check each category** and keep only findings with evidence from the transcript.
+   The categories are examples: keep any other part of the environment that cost time.
    - Navigation: the agent spent many turns finding a file or command.
    - Tool economy: expensive or noisy tool calls (large reads, repeated searches).
    - No-ops: steering lines that did not change behavior.

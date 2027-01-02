@@ -5,8 +5,8 @@ description: |
   worth a GitHub issue; one costly interaction (closed or reverted PR, wasted
   rounds, "you did it again"), pasted transcript included; or what in the agent's
   environment made a session slow, even with no correction. Also "self-improvement
-  check" and "what should we improve in how we work", in /loop too. Returns a drafted issue, an incident record or ranked findings. Not for
-  summarizing a session or reviewing code.
+  check" and "how we work" improvements, /loop too. Returns a drafted issue, an incident record or ranked findings. Not for
+  summarizing a session, or reviewing code (`code-review`).
 metadata:
   version: "1.4.0"
 ---
@@ -18,17 +18,10 @@ between Claude and the user into a concrete, actionable GitHub issue on
 `dfadler/agent-config` — the same repo that already holds the global
 `CLAUDE.md`, skills, and settings this feedback would actually change.
 
-It deliberately does **not** try to detect and act on every miscommunication
-live, mid-conversation. That's what the `feedback`-type auto-memory system
-already does (see `claude/CLAUDE.md`'s "auto memory" section) — this skill's
-job is a periodic step *on top of* that: look across what memory has already
-collected, notice what's recurring or structural, and propose turning it into
-a change to this repo rather than something that just sits in memory forever.
-
 ## Contract
 
 - **Input:** a request for a retro: feedback memories, one costly interaction, or a
-  session that went slowly.
+  slow session.
 - **Output:** a drafted issue posted on a yes, a private incident record, or ranked
   findings in chat.
 - **Does not:** post or change shared config without the user's yes.
@@ -37,7 +30,7 @@ a change to this repo rather than something that just sits in memory forever.
 
 - One costly interaction (wasted rounds, a closed or reverted PR, visible
   frustration): read [incident mode](references/incident-mode.md).
-- What made a session slow or costly, with no correction to anchor on: read
+- What made a session slow, with no correction to anchor on: read
   [session mode](references/session-mode.md).
 - A pattern across memories or sessions: follow this file from "Gather candidates".
 
@@ -46,7 +39,7 @@ a change to this repo rather than something that just sits in memory forever.
 Run the scanner:
 
 ```bash
-node plugins/collab-retro/scripts/ts/scan-feedback-memories.ts
+node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/scan-feedback-memories.ts"
 ```
 
 This lists every `feedback`-type memory file across all projects on this

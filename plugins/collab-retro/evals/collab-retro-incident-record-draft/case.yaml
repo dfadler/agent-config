@@ -1,7 +1,7 @@
 # Run: claude plugin eval plugins/collab-retro --case collab-retro-incident-record-draft --runs 5 --trust-plugin --no-publish
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only. The
 # transcript and the existing memory are pasted; the record is drafted, never written.
-# Should-fire case for "Incident mode" steps 2 and 4: one costly interaction becomes a private
+# Should-fire case for incident mode's "Draft the record" and "Why didn't an existing rule fire?": one costly interaction becomes a private
 # record in the skill's fixed shape, with the mandatory "why didn't an existing rule fire?"
 # answered from the pasted memory. The prompt does not name incident mode or the record shape.
 # Can fail: skill_fired fails if the description stops matching a single-incident "retro";

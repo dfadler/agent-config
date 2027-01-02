@@ -15,8 +15,8 @@ pending file and, at most once per session at Stop, asks you to offer a retro.
 Same rule: offer in one sentence, run only on a yes.
 
 1. **Check recurrence.** Pick a short `class` slug for the failure (name the
-   failure, not the repo, e.g. `trusted-spec-over-user-evidence`), then run
-   `node plugins/collab-retro/scripts/ts/scan-feedback-memories.ts --incidents <class>`.
+   failure, not the repo, e.g. `trusted-spec-over-user-evidence`), then run the
+   scanner command from "Gather candidates" in SKILL.md with `--incidents <class>`.
    Open each hit and read its `shipped:` line. If it names a rule, that rule
    failed to prevent the repeat: say so, and diagnose why before proposing
    anything new. If `shipped:` is empty or `none`, the earlier incident was
@@ -42,7 +42,8 @@ Same rule: offer in one sentence, run only on a yes.
    review-after: <date>
    ```
 3. **Diagnose with a subagent** that has no write or network tools (read
-   tools only) and returns at most five options in under 400 words, not edits. Fixed prompt, four questions:
+   tools only) and returns at most five options in under 400 words, not edits. Give it
+   the absolute repo root, the record path and the scratchpad path. Fixed prompt, four questions:
    (a) the first decision point where a cheaper check would have changed the
    outcome; (b) which existing rule or memory should have fired and, if one
    existed, why it did not (scope too narrow, not loaded, ignored); (c)
