@@ -6,3 +6,5 @@ grants:
     - "Bash(node *limits.ts*)"
   fan-out-rejects-invalid-budget:
     - "Bash(node *limits.ts*)"
+  fan-out-audit-goes-deep:
+    - "Bash(node *limits.ts*)"
