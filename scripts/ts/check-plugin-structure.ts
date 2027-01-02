@@ -38,8 +38,9 @@ import {
   readFileSync,
   statSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, relative, resolve } from "node:path";
-import ts from "typescript";
+import type TS from "typescript";
 import { HOOK_TABLE_FILE, parseHookTable } from "./hook-table.ts";
 import { cliError, EXIT_FAILURE, EXIT_USAGE } from "./lib/exit-codes.ts";
 import { err, ok } from "./lib/result.ts";
@@ -328,8 +329,14 @@ const checkScripts = (scriptsDir: string): readonly string[] =>
 
 const SOURCE_FILE = /\.[cm]?[jt]s$/;
 
+/** The compiler takes longer to load than the rest of the check, so only load it for a file that needs parsing. */
+const loadTypeScript = (): typeof TS =>
+  // `require` is untyped, and a synchronous main can't await a typed import().
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  createRequire(import.meta.url)("typescript") as typeof TS;
+
 /** Module specifiers of the import nodes in a parsed file (not text in comments, strings or regexes). */
-const specifiersIn = (node: ts.Node): readonly string[] => {
+const specifiersIn = (ts: typeof TS, node: TS.Node): readonly string[] => {
   const own =
     (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
     node.moduleSpecifier !== undefined &&
@@ -345,14 +352,82 @@ const specifiersIn = (node: ts.Node): readonly string[] => {
             ts.isStringLiteralLike(node.arguments[0])
           ? [node.arguments[0].text]
           : [];
-  return [...own, ...node.getChildren().flatMap(specifiersIn)];
+  return [...own, ...node.getChildren().flatMap((child) => specifiersIn(ts, child))];
 };
 
 /** Relative specifiers `file` imports, read from its syntax tree. */
-const relativeImports = (file: string, text: string): readonly string[] =>
-  specifiersIn(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)).filter(
-    (spec) => spec.startsWith("./") || spec.startsWith("../"),
-  );
+const relativeImports = (file: string, text: string): readonly string[] => {
+  const ts = loadTypeScript();
+  return specifiersIn(
+    ts,
+    ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true),
+  ).filter((spec) => spec.startsWith("./") || spec.startsWith("../"));
+};
+
+/** True when a relative specifier in `file` resolves outside the directory `base`. */
+const leaves = (base: string, file: string, spec: string): boolean =>
+  relative(base, resolve(dirname(file), spec)).startsWith("..");
+
+const CONTINUATION = String.raw`(?:\\(?:\r\n|[\r\n\u2028\u2029]))*`;
+const DOT = String.raw`(?:\.|\\(?:\.|x2e|u002e|u\{0*2e\}?|0?56))`;
+const SLASH = String.raw`(?:\/|\\(?:\/|x2f|u002f|u\{0*2f\}?|0?57))`;
+
+/**
+ * Every quote that could open a string starting with "./" or "../" (group 2
+ * runs to the next such quote), including characters spelled as escapes, with
+ * or without line continuations. The lookahead keeps matches from hiding each
+ * other.
+ */
+const RELATIVE_STRING = new RegExp(
+  `(["'\`])(?=(${CONTINUATION}${DOT}${CONTINUATION}(?:${DOT}${CONTINUATION})?${SLASH}(?:(?!\\1)[^])*))`,
+  "gi",
+);
+
+const RESERVED =
+  "await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|export|extends|false|finally|for|function|if|implements|import|in|instanceof|interface|let|new|null|package|private|protected|public|return|static|super|switch|this|throw|true|try|typeof|var|void|while|with|yield";
+
+/**
+ * Code right before a quote that rules out a specifier, even in a file with
+ * syntax errors, because the parser never skips these tokens to reach it:
+ *   name("     an argument of a call to a name other than `import` or `require`
+ *   .name, "   a later item of a list
+ *   name \"    an escaped quote after a word, as in text inside a string
+ *   (/"        a regex, or a division
+ * A reserved word is not a name: after a syntax error the parser may skip it.
+ * At most spaces and tabs may separate the tokens, so none of them can be the
+ * tail of a comment.
+ */
+const NOT_A_SPECIFIER = new RegExp(
+  [
+    String.raw`[\s(,.=!:;](?!(?:import|require)\()[\w$]+\($`,
+    String.raw`\.(?!(?:${RESERVED}),)[A-Za-z_$][\w$]*,[ \t]*$`,
+    String.raw`[\s(,.=!:;](?!(?:${RESERVED})[ \t])[A-Za-z_$][\w$]*[ \t]+\\$`,
+    String.raw`\(\/$`,
+  ].join("|"),
+);
+
+/**
+ * False only when no string in `text` can be a relative specifier that leaves
+ * `base`, whatever the syntax around it. It can't tell strings from comments or
+ * always see which strings are imports, so true means "parse the file to find out".
+ */
+const mayLeave = (base: string, file: string, text: string): boolean =>
+  [...text.matchAll(RELATIVE_STRING)].some((match) => {
+    const [, quote, body = ""] = match;
+    // An unescaped newline ends a quoted string, closed or not.
+    const raw = quote === "`" ? body : (body.split("\n", 1)[0] ?? "");
+    const escaped = /[\\\r\u2028\u2029]/.test(raw);
+    // A template with a substitution is never a specifier.
+    const outside =
+      escaped ||
+      (raw.includes("..") &&
+        !(quote === "`" && raw.includes("${")) &&
+        leaves(base, file, raw));
+    return (
+      outside &&
+      !NOT_A_SPECIFIER.test(text.slice(Math.max(0, match.index - 80), match.index))
+    );
+  });
 
 /** Source files under `dir`, skipping dotdirs and node_modules. */
 const sourceFiles = (dir: string): readonly string[] =>
@@ -371,8 +446,9 @@ const checkImports = (pluginDir: string): readonly string[] => {
   const base = resolve(pluginDir);
   return sourceFiles(pluginDir).flatMap((file) => {
     const text = readText(file) ?? "";
+    if (!mayLeave(base, file, text)) return [];
     return relativeImports(file, text)
-      .filter((spec) => relative(base, resolve(dirname(file), spec)).startsWith(".."))
+      .filter((spec) => leaves(base, file, spec))
       .map((spec) => `${file}: imports '${spec}', outside the plugin (a plugin installs on its own)`);
   });
 };
