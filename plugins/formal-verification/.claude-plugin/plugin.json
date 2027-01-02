@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "formal-verification",
+  "version": "0.1.0",
+  "description": "Manual skill that checks one risky rule (a double charge, a lost write) in every order of events with a small TLA+ model. Requires Node, Java and a pinned tla2tools.jar. Adapted from cursor/plugins pstack (MIT).",
+  "author": {
+    "name": "Dustin Fadler",
+    "url": "https://github.com/dfadler"
+  },
+  "homepage": "https://github.com/dfadler/agent-config",
+  "repository": "https://github.com/dfadler/agent-config",
+  "license": "MIT",
+  "keywords": ["formal-verification", "tla-plus", "model-checking", "concurrency"]
+}

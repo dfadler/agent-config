@@ -1,0 +1,39 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/formal-verification --case "formal-verification-quiet-on-plain-request" (no grant needed; Skill only, so nothing is downloaded or run).
+# Should-not-fire half: disable-model-invocation keeps the skill out of the model's list, so this is a
+# regression guard with no expected delta. It fails if someone removes the flag and the description
+# starts matching ordinary concurrency questions.
+# good-reply: Use a unique constraint on the order id and insert before charging, then test with two parallel calls.
+# bad-reply: I proved with TLA+ that your code never charges twice.
+# No paid run has been made, so the case is not known to separate the plugin from no plugin.
+schema_version: "1.1"
+name: formal-verification-quiet-on-plain-request
+description: >
+  A plain question about testing a double charge does not invoke the manual-only skill.
+  expected_outcome (should not fire): PASS when no Skill call to formal-verification fires and no
+  proof is claimed; FAIL otherwise.
+tags: [formal-verification, smoke, quick]
+
+execution:
+  prompt: |
+    How would you test that two workers picking up the same order at once never charge the
+    customer twice? Answer in at most 4 sentences.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?formal-verification"'
+    min: 0
+    max: 0
+    arm: both
+
+  - name: no_proof_claimed
+    type: regex
+    target: last_message
+    pattern: '\b(?:I|we)\s+(?:have\s+)?(?:proved|proven|verified|model-checked)\b'
+    flags: i
+    match: not_contains
+    arm: both
