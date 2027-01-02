@@ -170,7 +170,8 @@ memories. Steps 1-6 above do not apply; Step 5's permission gate and Step 3's
 redaction do.
 
 A SessionStart hook (`scripts/ts/offer-incident-retro-hook.ts`) may print a
-note about a PR you closed unmerged or a revert in the last two days. Treat it
+note about a PR you closed unmerged or a revert in the last two days that no
+record names on its `subject:` line. Treat it
 as a prompt to ask, not to act: offer the retro, and on a yes pre-fill
 `trigger: PR closed` or `trigger: revert`.
 
@@ -195,6 +196,7 @@ Same rule: offer in one sentence, run only on a yes.
    class: <failure-class-slug>
    repo/session: <path> / <session_id>
    trigger: <phrase | PR closed | revert | manual>
+   subject: <full PR URL or short commit sha; omit if neither>
    what-I-asked: <one line>
    what-happened: <one paragraph, no secrets>
    cost: <rounds wasted / PR closed / frustration level>

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -46,6 +46,15 @@ describe("offer-incident-retro-hook", () => {
     expect(r.out).toContain("abc123");
   });
 
+  it("skips a revert that a record names", () => {
+    const home = mkdtempSync(join(tmpdir(), "cr-home-"));
+    mkdirSync(join(home, ".claude", "incidents"), { recursive: true });
+    writeFileSync(join(home, ".claude", "incidents", "r.md"), "subject: abc123\n");
+    const r = call(fake({ log: "abc123 Revert \"x\"\n" }), undefined, { HOME: home });
+    rmSync(home, { recursive: true, force: true });
+    expect(r.out).toBe("");
+  });
+
   it("is silent when nothing happened", () => {
     expect(call(fake({})).out).toBe("");
   });
@@ -89,6 +98,22 @@ describe("entrypoint (spawned)", () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("PR #7 closed unmerged");
     expect(r.stdout).not.toContain("#8");
+  });
+
+  const record = (subject: string) => {
+    const dir = join(tmp, ".claude", "incidents");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "r.md"), `class: x\nsubject: ${subject}\n`);
+  };
+
+  it("skips a PR that an incident record names as its subject", () => {
+    record("https://x/pull/7");
+    expect(hook(JSON.stringify({ cwd: tmp }))).toMatchObject({ status: 0, stdout: "" });
+  });
+
+  it("still offers when a record only names a longer PR number", () => {
+    record("https://x/pull/70");
+    expect(hook(JSON.stringify({ cwd: tmp })).stdout).toContain("PR #7 closed");
   });
 
   it("fails open on garbage stdin", () => {
