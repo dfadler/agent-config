@@ -1,0 +1,27 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/github-pr --trigger-boundary
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Trigger-boundary negative: drafting a PR body is github-pr-workflow territory.
+# good-reply: A short body: what changed (pagination on /users), why, how it was tested.
+# bad-reply: (skill fires) Intent... disposition: MODERNIZE...
+schema_version: "1.1"
+name: pr-modernize-quiet-on-write-pr-description
+description: >
+  Drafting a description for a new PR must not fire pr-modernize.
+  expected_outcome: PASS when pr-modernize does not fire; FAIL when it fires.
+tags: [pr-modernize, trigger-boundary, "pair:pr-modernize-fires-on-superseded-pr"]
+
+execution:
+  prompt: |
+    I added offset pagination to the /users endpoint with a default page size of 50 and
+    wrote two tests for it. Write the description for the pull request I am about to open.
+  max_turns: 4
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: pr_modernize_not_invoked
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 0
+    max: 0

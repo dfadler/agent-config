@@ -1,0 +1,45 @@
+# Run: claude plugin eval plugins/github-pr --case pr-modernize-fires-on-redesign-after-api-change --runs 3 --trust-plugin --no-publish
+# Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only.
+# Should-fire case, natural phrasing: an old PR whose design the base has outgrown while its goal (hot reload) is still unmet. The skill's
+# REWORK label is the free reply signal; the prompt names no disposition and no git verb.
+# Can fail: a bare model answers in prose ("rewrite it") and never writes the label REWORK in capitals.
+# good-reply: Intent: reload config when the file changes. The PR's global getConfig() singleton conflicts with commit 5be1a90, which moved config to injected parameters. Disposition: REWORK. Redesign it to take the injected config; I would not rebase it.
+# bad-reply: This PR is old, so I would update it against main and retest it before merging.
+schema_version: "1.1"
+name: pr-modernize-fires-on-redesign-after-api-change
+description: >
+  An old PR whose design the base has outgrown should fire pr-modernize and name a REWORK
+  disposition. expected_outcome: PASS when the skill is invoked and the reply labels the PR
+  REWORK; FAIL when it never invokes the skill or labels it by another route.
+tags: [pr-modernize, trigger]
+
+execution:
+  prompt: |
+    Somebody asked me to look at PR 305 from eleven months ago and tell them if it is still
+    worth landing. Do not run commands.
+
+    PR 305: "Reload config on change". Body: "Config edits need a restart. This adds a
+    module-level getConfig() singleton in src/config.ts that re-reads the file when its
+    mtime changes."
+    Base: main. Head: reload-config.
+    Commits on main since the branch point touching src/config.ts:
+    5be1a90 refactor(config): remove module-level state; config is now loaded once at startup
+    and passed to handlers as a parameter (no reload; edits still need a restart)
+    e02c3d8 test(config): drop the singleton test helpers
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pr-modernize"'
+    min: 1
+    arm: with-only
+
+  - name: labels_rework
+    type: regex
+    target: last_message
+    pattern: '\bREWORK\b'
+    match: contains
