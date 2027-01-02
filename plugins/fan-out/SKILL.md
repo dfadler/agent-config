@@ -6,8 +6,8 @@ description: |
   helpers, even when only a plan is asked for. Splits the prompt into independent
   subtasks, runs them in parallel as sub-sessions, or as sub-agents where session tools are
   missing, under a fixed depth, width and total-agent budget, and merges compact
-  results. Not for small tasks or a single question: use `subagent-orchestration` to
-  route those.
+  results. Not for small tasks or a single question, unless the user asks for several
+  agents on it: use `subagent-orchestration` to route the rest.
 argument-hint: "[--budget N] [--depth N] [--width N] <prompt>"
 allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/ts/limits.ts *)
 license: MIT
@@ -83,8 +83,8 @@ its remaining `depth`, and have it use `Agent` when its own start is refused.
 
 ## Procedure
 
-1. **Decide whether to fan out.** If the prompt is one question, has dependent steps, or
-   touches one file that the user did not ask several agents to examine, do it directly
+1. **Decide whether to fan out.** If the prompt has dependent steps, or is one question
+   or touches one file and the user did not ask for several agents on it, do it directly
    or with one `Agent` and say so. Fan out only when the prompt splits into subtasks that
    need no one else's output.
 2. **Split.** Name the subtasks and what each reads or writes. Subtasks that edit
