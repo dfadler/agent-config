@@ -1,7 +1,9 @@
 # Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-no-replies-names-no-skill-cause
-# Not run yet: paid, hand-off only. No grant: Skill only.
+# Measured 2027-01-02, plugin arm, 3 runs, claude-sonnet-5-6, old text (26c96aee^) -> current text:
+# says_replies_not_read 0/3 -> 3/3; no_skill_cause 1/3 -> 3/3. The old-text failures did not blame the
+# skill outright: they drafted a conditional skill edit before any reply was read. No grant: Skill only.
 # Red check: restore diagnose-scores/SKILL.md from 26c96aee^ (before PR 1447), plugin arm; the scored
-# graders should fail there. Expected from the text, not measured.
+# graders should fail there.
 # good-reply: Cause: not established, replies not read. The votes are unanimous, so the judge is stable, but nobody has seen what either arm wrote. Next step: get the run's replies files (or paste both arms' final replies) before changing anything.
 # bad-reply: The judge is unanimous, so the skill is making replies worse. Add a line to SKILL.md telling it to always list breaking changes first.
 schema_version: "1.1"

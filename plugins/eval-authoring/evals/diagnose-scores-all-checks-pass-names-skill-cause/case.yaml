@@ -1,5 +1,6 @@
 # Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-all-checks-pass-names-skill-cause
-# Not run yet: paid, hand-off only. No grant: Skill only.
+# Measured 2027-01-02, old text (26c96aee^) only: case_checks_all_answered 0/3, sends_to_skill 3/3 (both
+# arms). Not yet run on the current text. No grant: Skill only.
 # CONTROL: on the skill text from before PR 1447 (26c96aee^) only the format grader
 # case_checks_all_answered is expected to differ; sends_to_skill should pass on both. Do not count
 # this case's gap as evidence for the change.

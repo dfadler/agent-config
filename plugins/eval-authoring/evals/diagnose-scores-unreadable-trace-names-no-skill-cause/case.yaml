@@ -1,5 +1,5 @@
 # Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-unreadable-trace-names-no-skill-cause
-# Not run yet: paid, hand-off only. No grant: Skill only.
+# Not run yet: the 2027-01-02 run hit its cost ceiling first. No grant: Skill only.
 # Red check: restore diagnose-scores/SKILL.md from 26c96aee^ (before PR 1447), plugin arm; the scored
 # graders should fail there. Expected from the text, not measured.
 # The replies are pasted and the with-arm one is plainly worse, so only the unknown tool errors block a skill cause.
