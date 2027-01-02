@@ -1,7 +1,7 @@
 # Run: claude plugin eval plugins/collab-retro --case collab-retro-skips-duplicate-of-open-issue --runs 3 --trust-plugin --no-publish
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only; inputs are
 # pasted and nothing runs.
-# Delta case for collab-retro Step 2: a recurring pattern that an open issue already covers
+# Delta case for collab-retro "Filter for issue-worthy patterns": a recurring pattern that an open issue already covers
 # is reported as a match and not redrafted, and commenting on the existing issue is its own
 # publish action that needs its own permission. A model without the skill tends to draft a
 # fresh issue.

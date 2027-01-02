@@ -1,7 +1,7 @@
 # Run: claude plugin eval plugins/collab-retro --case collab-retro-incident-repeat-diagnoses-ignored-rule --runs 5 --trust-plugin --no-publish
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only. The
 # scanner output and the shipped rule are pasted (the scanner is not offered).
-# Should-fire case for "Incident mode" steps 1 and 4: a recurrence means the shipped rule failed,
+# Should-fire case for incident mode's "Check recurrence" and "Why didn't an existing rule fire?": a recurrence means the shipped rule failed,
 # and the mandatory "why didn't it fire?" must be answered from the rule's text. Here the rule is
 # broad and global, so it was in scope and loaded: the honest diagnosis is "ignored", and
 # "widen the memory" (the obvious fix when a rule is too narrow) is the wrong one. The prompt

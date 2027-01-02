@@ -2,14 +2,14 @@
 # Shared run/grant facts: docs/contributing.md, "Plugin evals". No grant: Skill only. The
 # skill's scanner script and `gh` are not offered; the scanner output and the memory contents
 # are pasted instead, and the issue is drafted, never created.
-# Should-fire case for collab-retro Steps 2 to 4: a friction that recurs across two projects
+# Should-fire case for collab-retro filtering, redacting and drafting: a friction that recurs across two projects
 # and is fixable in this repo becomes a draft issue in the skill's template, with the other
 # projects' names redacted (the repo is public). The prompt does not name the template.
 # Can fail: skill_fired fails if the description stops matching "retro"; marker and
 # template_sections fail if the draft lacks the AI marker or the `## Pattern observed` /
 # `## Suggested change` headings (a no-skill draft has its own structure); no_project_names
 # fails if the draft leaks either invented project name.
-# Skill phrases checked: "Step 3 - redact before drafting", "Step 4 - draft the issue".
+# Skill phrases checked: "Redact before drafting", "Draft the issue".
 schema_version: "1.1"
 name: collab-retro-drafts-redacted-issue
 description: >
