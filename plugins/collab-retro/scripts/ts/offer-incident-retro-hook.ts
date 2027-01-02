@@ -114,13 +114,15 @@ export const run = (d: Deps): number => {
   if (author !== "") {
     const log = d.run(
       "git",
-      ["log", `--since=${since}`, "--grep=^Revert ", "--author", author, "-n", "5", "--format=%h %s"],
+      ["log", `--since=${since}`, "--grep=^Revert ", "--author", author, "-n", "5", "--format=%H %h %s"],
       cwd,
     );
     if (log.status === 0) {
       for (const l of log.stdout.split("\n").filter((x) => x !== "")) {
-        if (recorded.has(l.split(" ")[0] ?? "")) continue;
-        lines.push(`- revert (trigger: revert): ${l}`);
+        const [full = "", ...shown] = l.split(" ");
+        // A record may abbreviate the sha to any length, so match on the full one.
+        if ([...recorded].some((s) => /^[0-9a-f]{7,40}$/.test(s) && full.startsWith(s))) continue;
+        lines.push(`- revert (trigger: revert): ${shown.join(" ")}`);
       }
     }
   }

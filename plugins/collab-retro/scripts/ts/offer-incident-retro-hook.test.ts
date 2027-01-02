@@ -10,6 +10,8 @@ const PRS = JSON.stringify([
   { number: 8, title: "Shipped", url: "https://x/pull/8", mergedAt: "2026-10-22T00:00:00Z" },
 ]);
 
+const SHA = "abc1234def5678900000000000000000000000ff";
+
 const call = (runFn: Run, stdin = JSON.stringify({ cwd: "/r" }), env = {}) => {
   const out: string[] = [];
   const err: string[] = [];
@@ -41,18 +43,25 @@ describe("offer-incident-retro-hook", () => {
   });
 
   it("offers for a recent revert", () => {
-    const r = call(fake({ log: "abc123 Revert \"x\"\n" }));
+    const r = call(fake({ log: `${SHA} abc1234 Revert "x"\n` }));
     expect(r.out).toContain("trigger: revert");
-    expect(r.out).toContain("abc123");
+    expect(r.out).toContain('abc1234 Revert "x"');
+    expect(r.out).not.toContain(SHA);
   });
 
-  it("skips a revert that a record names", () => {
+  it.each([
+    ["the sha the note shows", "abc1234", ""],
+    ["a longer abbreviation", "abc1234def56", ""],
+    ["another commit", "abc1235", "trigger: revert"],
+    ["too short a prefix", "abc123", "trigger: revert"],
+  ])("matches a recorded revert sha: %s", (_name, subject, expected) => {
     const home = mkdtempSync(join(tmpdir(), "cr-home-"));
     mkdirSync(join(home, ".claude", "incidents"), { recursive: true });
-    writeFileSync(join(home, ".claude", "incidents", "r.md"), "subject: abc123\n");
-    const r = call(fake({ log: "abc123 Revert \"x\"\n" }), undefined, { HOME: home });
+    writeFileSync(join(home, ".claude", "incidents", "r.md"), `subject: ${subject}\n`);
+    const r = call(fake({ log: `${SHA} abc1234 Revert "x"\n` }), undefined, { HOME: home });
     rmSync(home, { recursive: true, force: true });
-    expect(r.out).toBe("");
+    if (expected === "") expect(r.out).toBe("");
+    else expect(r.out).toContain(expected);
   });
 
   it("is silent when nothing happened", () => {

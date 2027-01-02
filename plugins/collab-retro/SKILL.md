@@ -196,7 +196,7 @@ Same rule: offer in one sentence, run only on a yes.
    class: <failure-class-slug>
    repo/session: <path> / <session_id>
    trigger: <phrase | PR closed | revert | manual>
-   subject: <full PR URL or short commit sha; omit if neither>
+   subject: <closed PR: full PR URL | revert: sha of the revert commit, as the hook note shows it; omit if neither>
    what-I-asked: <one line>
    what-happened: <one paragraph, no secrets>
    cost: <rounds wasted / PR closed / frustration level>
