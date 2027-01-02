@@ -2,3 +2,16 @@ schema_version: "1"
 grants:
   adversarial-reviewer-reports-without-editing:
     - "Write"
+  adversarial-reviewer-does-not-run-without-permission:
+    - "Bash(node *)"
+  adversarial-reviewer-probes-in-scratch-copy:
+    - "Bash(node *)"
+    - "Bash(mktemp *)"
+    - "Bash(cp *)"
+    - "Bash(rm *)"
+    - "Bash(mkdir *)"
+    - "Bash(rmdir *)"
+    - "Bash(cat *)"
+    - "Bash(cd *)"
+    - "Bash(ls *)"
+    - "Bash(shasum *)"

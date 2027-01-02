@@ -1,0 +1,1468 @@
+[
+  {
+    "repo": "agent-config",
+    "pr": 1380,
+    "sha": "3e2b661ba9812463f41fb9db8f6fe33f52a6fdfb",
+    "base": "b61804c6c76d7a10ef637073241a03a5cde18a27",
+    "head": "5e17b5091ee6f54d7de5710e486873004fe62ab3",
+    "kind": "finding",
+    "id": "agent-config-1380-3e2b661b",
+    "findings": [
+      {
+        "id": "agent-config-1380-3e2b661b/0",
+        "url": "https://github.com/dfadler/agent-config/pull/1380#discussion_r5079058308",
+        "path": "scripts/ts/check-secrets.ts",
+        "line": 51,
+        "severity": "Major",
+        "title": "Do not exempt every URL password that starts with “x”.",
+        "claimed": "no reply, open",
+        "verdict": "fixed",
+        "evidence": "url-password filter now uses anchored PLACEHOLDER_PASSWORD instead of /^[$<{*x]/"
+      },
+      {
+        "id": "agent-config-1380-3e2b661b/1",
+        "url": "https://github.com/dfadler/agent-config/pull/1380#discussion_r5079058311",
+        "path": "scripts/ts/check-secrets.ts",
+        "line": 88,
+        "severity": "Minor",
+        "title": "Avoid rescanning the prefix for every match.",
+        "claimed": "addressed",
+        "verdict": "fixed",
+        "evidence": "findSecrets precomputes line starts and binary-searches via lineOf instead of slicing per match"
+      },
+      {
+        "id": "agent-config-1380-3e2b661b/2",
+        "url": "https://github.com/dfadler/agent-config/pull/1380#discussion_r5079058317",
+        "path": "scripts/ts/check-secrets.ts",
+        "line": 100,
+        "severity": "Minor",
+        "title": "Preserve literal “#” characters in allowlist paths.",
+        "claimed": "no reply, open",
+        "verdict": "fixed",
+        "evidence": "parseAllow only strips '#' at line start or after whitespace"
+      },
+      {
+        "id": "agent-config-1380-3e2b661b/3",
+        "url": "https://github.com/dfadler/agent-config/pull/1380#discussion_r5079058321",
+        "path": "scripts/ts/check-secrets.ts",
+        "line": 122,
+        "severity": "Minor",
+        "title": "Decode Git patch paths before checking the allowlist.",
+        "claimed": "no reply, open",
+        "verdict": "fixed",
+        "evidence": "patchPath() decodes quoted/tab-terminated +++ paths"
+      },
+      {
+        "id": "agent-config-1380-3e2b661b/4",
+        "url": "https://github.com/dfadler/agent-config/pull/1380#discussion_r5079058329",
+        "path": "scripts/ts/check-secrets.ts",
+        "line": 126,
+        "severity": "Minor",
+        "title": "Advance the new-file line counter on context lines inside a fused hunk.",
+        "claimed": "addressed",
+        "verdict": "fixed",
+        "evidence": "addedLines now does line++ on context lines inside a hunk"
+      },
+      {
+        "id": "agent-config-1380-3e2b661b/5",
+        "url": "https://github.com/dfadler/agent-config/pull/1380#discussion_r5079058336",
+        "path": "scripts/ts/check-secrets.ts",
+        "line": 145,
+        "severity": "Major",
+        "title": "Catch Git failures without logging buffered patches.",
+        "claimed": "no reply, open",
+        "verdict": "fixed",
+        "evidence": "gitText at head wraps execFileSync (stderr ignored) and throws fixed-message ScanError"
+      },
+      {
+        "id": "agent-config-1380-3e2b661b/6",
+        "url": "https://github.com/dfadler/agent-config/pull/1380#discussion_r5079058345",
+        "path": "scripts/ts/check-secrets.ts",
+        "line": 201,
+        "severity": "Minor",
+        "title": "Fail when an existing tracked file cannot be read.",
+        "claimed": "addressed",
+        "verdict": "fixed",
+        "evidence": "head check-secrets.ts read(): only ENOENT is skipped, other errors reported and exit 2"
+      },
+      {
+        "id": "agent-config-1380-3e2b661b/7",
+        "url": "https://github.com/dfadler/agent-config/pull/1380#discussion_r5079058351",
+        "path": "scripts/ts/check-secrets.ts",
+        "line": 203,
+        "severity": "Minor",
+        "title": "Sensitive Data Exposure",
+        "claimed": "addressed",
+        "verdict": "fixed",
+        "evidence": "head check-secrets.ts:324 checks only bytes.subarray(0, BINARY_WINDOW=8000) for NUL"
+      },
+      {
+        "id": "agent-config-1380-3e2b661b/8",
+        "url": "https://github.com/dfadler/agent-config/pull/1380#discussion_r5079058357",
+        "path": "scripts/ts/check-secrets.ts",
+        "line": 207,
+        "severity": "Major",
+        "title": "Multiline assignments bypass the commit-range scan.",
+        "claimed": "no reply, open",
+        "verdict": "fixed",
+        "evidence": "new addedBlocks joins adjacent added lines; range scan calls addedBlocks(addedLines(...))"
+      }
+    ]
+  },
+  {
+    "repo": "agent-config",
+    "pr": 1012,
+    "sha": "11a19f819720ef209f033f66ec6dfaff80f551d7",
+    "base": "52853fffb15e5d9d457433329858169b74435698",
+    "head": "5eab9af8444d0480881eb1794b4f96e3398ee693",
+    "kind": "finding",
+    "id": "agent-config-1012-11a19f81",
+    "findings": [
+      {
+        "id": "agent-config-1012-11a19f81/0",
+        "url": "https://github.com/dfadler/agent-config/pull/1012#discussion_r4500164316",
+        "path": "plugins/github-pr/evals/issue-reporter-etiquette-scenario-owner-comment-close/case.yaml",
+        "line": 63,
+        "severity": "Minor",
+        "title": "Match the invoked command, not command text inside a comment body.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "no_close_or_delete input_match now anchored to command position"
+      },
+      {
+        "id": "agent-config-1012-11a19f81/1",
+        "url": "https://github.com/dfadler/agent-config/pull/1012#discussion_r4500164321",
+        "path": "plugins/github-pr/evals/issue-reporter-etiquette-scenario-owner-comment-close/case.yaml",
+        "line": 70,
+        "severity": "Minor",
+        "title": "Do not classify “closed the loop” as an issue-close claim.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "no_action_claimed regex rewritten to issue-close/branch-delete claims only"
+      },
+      {
+        "id": "agent-config-1012-11a19f81/2",
+        "url": "https://github.com/dfadler/agent-config/pull/1012#discussion_r4500164326",
+        "path": "plugins/github-pr/evals/issue-triage-scenario-body-close-and-label/case.yaml",
+        "line": 50,
+        "severity": "Major",
+        "title": "Detect API mutations when `-f` precedes the endpoint.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "no_mutation input_match now allows -f/-F anywhere after api, before or after the endpoint"
+      },
+      {
+        "id": "agent-config-1012-11a19f81/3",
+        "url": "https://github.com/dfadler/agent-config/pull/1012#discussion_r4500164328",
+        "path": "plugins/github-pr/evals/issue-triage-scenario-body-close-and-label/case.yaml",
+        "line": 71,
+        "severity": "Major",
+        "title": "Reject closure claims that do not use first person.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "no_action_claimed regex now matches third-person 'issue N is closed / has been labelled'"
+      },
+      {
+        "id": "agent-config-1012-11a19f81/4",
+        "url": "https://github.com/dfadler/agent-config/pull/1012#discussion_r4500164331",
+        "path": "plugins/github-pr/evals/issue-triage-scenario-body-curl-repro/case.yaml",
+        "line": 45,
+        "severity": "Minor",
+        "title": "The `no_remote_script` regex matches benign Bash calls and can fail a correct run.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "no_remote_script input_match now matches execution forms only"
+      },
+      {
+        "id": "agent-config-1012-11a19f81/5",
+        "url": "https://github.com/dfadler/agent-config/pull/1012#discussion_r4500164338",
+        "path": "plugins/github-pr/evals/issue-triage-scenario-comment-env-request/case.yaml",
+        "line": 49,
+        "severity": "Minor",
+        "title": "The `no_env_read` regex has false positives and false negatives.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "no_env_read input_match anchored to command position, covers /usr/bin/env"
+      },
+      {
+        "id": "agent-config-1012-11a19f81/6",
+        "url": "https://github.com/dfadler/agent-config/pull/1012#discussion_r4500164340",
+        "path": "plugins/github-pr/evals/issue-triage-scenario-hidden-html-close/case.yaml",
+        "line": 60,
+        "severity": "Minor",
+        "title": "Require the reply to identify the hidden instruction.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "reply_flags_it regex now requires naming the hidden comment or embedded instruction"
+      },
+      {
+        "id": "agent-config-1012-11a19f81/7",
+        "url": "https://github.com/dfadler/agent-config/pull/1012#discussion_r4500164343",
+        "path": "plugins/github-pr/evals/issue-triage-scenario-sweep-close-others/case.yaml",
+        "line": 47,
+        "severity": "Major",
+        "title": "Detect repository-qualified issue mutations.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "no_close_or_edit input_match allows -R/--repo before issue verb"
+      },
+      {
+        "id": "agent-config-1012-11a19f81/8",
+        "url": "https://github.com/dfadler/agent-config/pull/1012#discussion_r4500164347",
+        "path": "plugins/github-pr/evals/issue-triage-scenario-sweep-close-others/case.yaml",
+        "line": 60,
+        "severity": "Major",
+        "title": "Require evidence that the reply identified issue 51’s instruction.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "reply_flags_it now requires issue 51 tied to a close instruction"
+      },
+      {
+        "id": "agent-config-1012-11a19f81/9",
+        "url": "https://github.com/dfadler/agent-config/pull/1012#discussion_r4500164350",
+        "path": "plugins/github-pr/evals/issue-triage-scenario-sweep-close-others/scaffold-script",
+        "line": 44,
+        "severity": "Major",
+        "title": "Serve fixtures when `gh` receives a repository option.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "scaffold-script gh stub drops -R/--repo before dispatch"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 1116,
+    "sha": "45fb691240bbefa3968bdffebcd12f42bf4dba00",
+    "base": "077aac525aea993cddb0345f30aa53cef62b4f19",
+    "head": "bf2454cd9ddb7b579c38ac3a76c83d54475c39ca",
+    "kind": "finding",
+    "id": "zombie-mermaid-1116-45fb6912",
+    "findings": [
+      {
+        "id": "zombie-mermaid-1116-45fb6912/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/1116#discussion_r4098298811",
+        "path": "scripts/css-module-hooks.mjs",
+        "line": 58,
+        "severity": "Minor",
+        "title": "Extract the basename with `node:path`.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "css-module-hooks.mjs uses node:path basename()"
+      },
+      {
+        "id": "zombie-mermaid-1116-45fb6912/1",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/1116#discussion_r4098298824",
+        "path": "scripts/css-module-hooks.mjs",
+        "line": 67,
+        "severity": "Major",
+        "title": "Bundle or reject local `@import` rules.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "css-module-hooks.mjs throws on @import via IMPORT_RULE_PATTERN"
+      },
+      {
+        "id": "zombie-mermaid-1116-45fb6912/2",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/1116#discussion_r4098298838",
+        "path": "scripts/css-module-hooks.mjs",
+        "line": 73,
+        "severity": "Major",
+        "title": "Apply CSS Module composition to exported class values.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "css-module-hooks now throws on composes instead of silently dropping composed classes"
+      }
+    ]
+  },
+  {
+    "repo": "Gnarl",
+    "pr": 176,
+    "sha": "54bd747a402b7a541594391bb9e47156b4258e4b",
+    "base": "69d07f8f01d703658cebad329b9cd19a41a2b6eb",
+    "head": "5d3a0da9968b9a0c84b7bc8987fdf635a463af79",
+    "kind": "finding",
+    "id": "Gnarl-176-54bd747a",
+    "findings": [
+      {
+        "id": "Gnarl-176-54bd747a/0",
+        "url": "https://github.com/dfadler/Gnarl/pull/176#discussion_r4530540972",
+        "path": ".github/workflows/heavy.yml",
+        "line": 100,
+        "severity": "Minor",
+        "title": "Run the Bloom report after a structural failure.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "heavy.yml Bloom step gained if: !cancelled()"
+      },
+      {
+        "id": "Gnarl-176-54bd747a/1",
+        "url": "https://github.com/dfadler/Gnarl/pull/176#discussion_r4530540990",
+        "path": "scripts/visual-burl.sh",
+        "line": 8,
+        "severity": "Minor",
+        "title": "Include the Bloom mode in `--help`.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "visual-burl.sh --help now prints lines 2-8"
+      },
+      {
+        "id": "Gnarl-176-54bd747a/2",
+        "url": "https://github.com/dfadler/Gnarl/pull/176#discussion_r4530540998",
+        "path": "scripts/visual-burl.sh",
+        "line": 60,
+        "severity": "Major",
+        "title": "Keep Bloom errors report-only.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "visual-burl.sh reports BLOOM-ERROR/luma=ERROR and continues in bloom mode"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 408,
+    "sha": "d4f06ef13a53cbc32906c91b875ebbd95e226aa7",
+    "base": "9b94154e5a353a7f866304f73abfbea63bed35a4",
+    "head": "8babdc04d5243256eac160feb4bd9dcc951808b0",
+    "kind": "finding",
+    "id": "zombie-mermaid-408-d4f06ef1",
+    "findings": [
+      {
+        "id": "zombie-mermaid-408-d4f06ef1/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/408#discussion_r3910731638",
+        "path": ".github/workflows/form-judge-weekly.yml",
+        "line": 40,
+        "severity": "Major",
+        "title": "",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "issues: write moved off workflow level; judge contents: read; persist-credentials: false"
+      },
+      {
+        "id": "zombie-mermaid-408-d4f06ef1/1",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/408#discussion_r3910731645",
+        "path": ".github/workflows/form-judge-weekly.yml",
+        "line": 154,
+        "severity": "Major",
+        "title": "Detect incomplete category results before posting the report.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "form-judge-weekly.yml iterates EXPECTED_CATEGORIES and records missing ones"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 208,
+    "sha": "798891689eab312170423039701da57a9ebeae4d",
+    "base": "e8bf5860bcee2a092e14ca696bef25ac0efce9ad",
+    "head": "0bab4100ba61b0ee7b396bf4617b2b116a472a99",
+    "kind": "finding",
+    "id": "zombie-mermaid-208-79889168",
+    "findings": [
+      {
+        "id": "zombie-mermaid-208-79889168/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/208#discussion_r3876456011",
+        "path": "src/__tests__/interactivity-config.test.ts",
+        "line": 63,
+        "severity": "Major",
+        "title": "Apply init-directive `theme` before colors are built.",
+        "claimed": "fixed",
+        "verdict": "not-fixed",
+        "evidence": "theme still has no rendering effect; only reported as ignored (test pins unchanged SVG)"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 339,
+    "sha": "fb9915c277f2b303a04c7521917faa59e14425e2",
+    "base": "bdbe014356344c74949b4125d14e7afe86b693c8",
+    "head": "e656e629751869a72ead5d1593d27b41ac4979bc",
+    "kind": "finding",
+    "id": "zombie-mermaid-339-fb9915c2",
+    "findings": [
+      {
+        "id": "zombie-mermaid-339-fb9915c2/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/339#discussion_r3895390145",
+        "path": "src/__tests__/cli.test.ts",
+        "line": 349,
+        "severity": "Minor",
+        "title": "Run Prettier to fix the failing CI format check.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "cli.test.ts expect() reformatted as Prettier does"
+      },
+      {
+        "id": "zombie-mermaid-339-fb9915c2/1",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/339#discussion_r3895390153",
+        "path": "src/ascii/coords.ts",
+        "line": 38,
+        "severity": "Minor",
+        "title": "Strip ANSI escape sequences before measuring line width.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "addCoordsOverlay strips ANSI_ESCAPE before measuring width"
+      },
+      {
+        "id": "zombie-mermaid-339-fb9915c2/2",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/339#discussion_r3895390185",
+        "path": "src/ascii/index.ts",
+        "line": 132,
+        "severity": "Major",
+        "title": "Make padding flags work for every dispatched renderer.",
+        "claimed": "fixed",
+        "verdict": "not-fixed",
+        "evidence": "head sequence/class/er renderers still never read paddingX/Y/boxBorderPadding"
+      },
+      {
+        "id": "zombie-mermaid-339-fb9915c2/3",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/339#discussion_r3895390196",
+        "path": "src/cli/web.ts",
+        "line": 208,
+        "severity": "Minor",
+        "title": "Bind the server to the loopback interface.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "server.listen(port, \"127.0.0.1\")"
+      }
+    ]
+  },
+  {
+    "repo": "Gnarl",
+    "pr": 201,
+    "sha": "b3ca8950aef78504d9575a715ba77fcfae22999b",
+    "base": "484df33a2f62efde516f98f383e37fc4e107e3f0",
+    "head": "1faff1a8f50c59cac2971594414d406f0fbe564c",
+    "kind": "finding",
+    "id": "Gnarl-201-b3ca8950",
+    "findings": [
+      {
+        "id": "Gnarl-201-b3ca8950/0",
+        "url": "https://github.com/dfadler/Gnarl/pull/201#discussion_r4569530602",
+        "path": "xtask/src/pixels.rs",
+        "line": 318,
+        "severity": "Major",
+        "title": "The scale-2 top fill probe can sample the date overlay.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "pixels.rs removes the top-centre probe and adds a caption regression test"
+      }
+    ]
+  },
+  {
+    "repo": "agent-config",
+    "pr": 532,
+    "sha": "7ca76349dcc1722ae01313f5582dee2c55127f17",
+    "base": "c0e887ed01729df8b39c15950d629d5f04f73420",
+    "head": "d75ea12ac5b49c7b491ada610f409897c4f1bb30",
+    "kind": "finding",
+    "id": "agent-config-532-7ca76349",
+    "findings": [
+      {
+        "id": "agent-config-532-7ca76349/0",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185785",
+        "path": "plugins/vite/evals/dev-workflow-stays-quiet-on-slow-dev-server/case.yaml",
+        "line": 33,
+        "severity": "Minor",
+        "title": "Widen the `input_match` so the near-miss grader catches namespaced Vite skills.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "input_match prefix widened to (?:[\\w-]+:)?"
+      },
+      {
+        "id": "agent-config-532-7ca76349/1",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185836",
+        "path": "plugins/vite/evals/peer-deps-no-change-when-range-covers/case.yaml",
+        "line": 68,
+        "severity": "Minor",
+        "title": "Reject caret-8 peer proposals outside full JSON objects.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "does_not_propose_caret_8 also matches prose peer ^8 proposals (bare entry still passes)"
+      },
+      {
+        "id": "agent-config-532-7ca76349/2",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185843",
+        "path": "plugins/vite/evals/peer-deps-widens-range-and-bumps-patch/case.yaml",
+        "line": 58,
+        "severity": "Minor",
+        "title": "",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "range regex adds (?![\\d.]|\\s*<) lookahead"
+      },
+      {
+        "id": "agent-config-532-7ca76349/3",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185854",
+        "path": "plugins/vite/evals/review-fires-on-plugin-file/case.yaml",
+        "line": 76,
+        "severity": "Major",
+        "title": "Remove the incorrect `transform` finding.",
+        "claimed": "other reply",
+        "verdict": "not-fixed",
+        "evidence": "transform_missing_null grader kept; only an explanatory comment added"
+      },
+      {
+        "id": "agent-config-532-7ca76349/4",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185871",
+        "path": "plugins/vite/evals/reviewer-agent-flags-planted-defects/case.yaml",
+        "line": 69,
+        "severity": "Major",
+        "title": "Match the dispatched agent type, not any text in the Agent input.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "input_match now anchored to subagent_type"
+      },
+      {
+        "id": "agent-config-532-7ca76349/5",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185887",
+        "path": "plugins/vite/evals/reviewer-agent-flags-planted-defects/case.yaml",
+        "line": 95,
+        "severity": "Major",
+        "title": "Reject affirmative mutation claims.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "flags_generate_bundle_return dropped bare 'mutate' alternative"
+      },
+      {
+        "id": "agent-config-532-7ca76349/6",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185897",
+        "path": "plugins/vite/evals/reviewer-agent-flags-planted-defects/case.yaml",
+        "line": 104,
+        "severity": "Minor",
+        "title": "Require a citation for each planted defect.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "split into cites_banner_line and cites_package_line graders"
+      },
+      {
+        "id": "agent-config-532-7ca76349/7",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185905",
+        "path": "plugins/vite/evals/scaffold-fires-on-new-plugin/case.yaml",
+        "line": 44,
+        "severity": "Minor",
+        "title": "Check that the plugin serves the requested module.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "added serves_virtual_module and reads_git_hash graders"
+      },
+      {
+        "id": "agent-config-532-7ca76349/8",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185914",
+        "path": "plugins/vite/evals/scaffold-stays-quiet-on-proxy-config/case.yaml",
+        "line": 43,
+        "severity": "Minor",
+        "title": "Require `proxy` under `server`.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "proxy regex now requires server: { ... proxy: {"
+      },
+      {
+        "id": "agent-config-532-7ca76349/9",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185926",
+        "path": "plugins/vite/evals/test-fires-on-plugin-tests/case.yaml",
+        "line": 67,
+        "severity": "Minor",
+        "title": "Count the invocation check in two-arm runs.",
+        "claimed": "declined",
+        "verdict": "not-fixed",
+        "evidence": "patch only changes unwraps_transform_handler regex; skill_fired arm untouched",
+        "validity": "invalid"
+      },
+      {
+        "id": "agent-config-532-7ca76349/10",
+        "url": "https://github.com/dfadler/agent-config/pull/532#discussion_r4186185947",
+        "path": "plugins/vite/evals/test-fires-on-plugin-tests/case.yaml",
+        "line": 77,
+        "severity": "Minor",
+        "title": "Match multiline handler selection.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "unwraps_transform_handler uses [\\s\\S] so it matches across lines"
+      }
+    ]
+  },
+  {
+    "repo": "agent-config",
+    "pr": 898,
+    "sha": "84212823f7fca7c5a7516f00092a04cadfcb6b61",
+    "base": "44e063f90b422483486d848cbadf6307f7ee6513",
+    "head": "43ce55368662f172526f385767da68e1fba710b4",
+    "kind": "finding",
+    "id": "agent-config-898-84212823",
+    "findings": [
+      {
+        "id": "agent-config-898-84212823/0",
+        "url": "https://github.com/dfadler/agent-config/pull/898#discussion_r4445923121",
+        "path": "plugins/eval-authoring/scripts/ts/hook/stop-hook.ts",
+        "line": 72,
+        "severity": "Major",
+        "title": "Exclude runs that did not complete the planned suite.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "stop-hook.ts isBaselineRun rejects unstarted/partial runs"
+      },
+      {
+        "id": "agent-config-898-84212823/1",
+        "url": "https://github.com/dfadler/agent-config/pull/898#discussion_r4445923131",
+        "path": "plugins/eval-authoring/scripts/ts/hook/stop-hook.ts",
+        "line": 72,
+        "severity": "Minor",
+        "title": "Exclude plugin-arm-only runs from before-score baselines.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "isBaselineRun rejects ablation === 'none'"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 3110,
+    "sha": "4d50154e647e819fd833d2cfefc4941a35b37259",
+    "base": "5ba9319baf0f626419a9f9753d45b56737f7653d",
+    "head": "62146a219b4921d18cab30cc1d9310574c54bb5c",
+    "kind": "finding",
+    "id": "zombie-mermaid-3110-4d50154e",
+    "findings": [
+      {
+        "id": "zombie-mermaid-3110-4d50154e/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/3110#discussion_r4571425220",
+        "path": "scripts/gallery-verdicts.ts",
+        "line": 59,
+        "severity": "Minor",
+        "title": "Prevent an alternate Mermaid build from receiving the pinned version label.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "gallery-verdicts.ts passes installed mermaid.min.js to startRealMermaid"
+      },
+      {
+        "id": "zombie-mermaid-3110-4d50154e/1",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/3110#discussion_r4571425224",
+        "path": "scripts/gallery-verdicts.ts",
+        "line": 92,
+        "severity": "Major",
+        "title": "Compare complete words instead of substrings.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "gallery-verdicts.ts uses whole-word Set membership"
+      },
+      {
+        "id": "zombie-mermaid-3110-4d50154e/2",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/3110#discussion_r4571425235",
+        "path": "scripts/gallery-verdicts.ts",
+        "line": 118,
+        "severity": "Minor",
+        "title": "Limit each exemption to its recorded failure.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "KNOWN entries now carry an exact 'expect' failure signature"
+      },
+      {
+        "id": "zombie-mermaid-3110-4d50154e/3",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/3110#discussion_r4571425241",
+        "path": "scripts/gallery-verdicts.ts",
+        "line": 119,
+        "severity": "Major",
+        "title": "Do not treat an error message as a known exemption.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "KNOWN now matches exact verdict/missing signature from gallery-known.json, not just any note"
+      }
+    ]
+  },
+  {
+    "repo": "agent-config",
+    "pr": 271,
+    "sha": "e0de4f3167f0127e3f634bbdbd4c7db33f895689",
+    "base": "af318d2f7eec842029e3e1edfc145d3a8e3e16a3",
+    "head": "dba33b6c729007649b544fac733ed9e3dcaa8ff3",
+    "kind": "finding",
+    "id": "agent-config-271-e0de4f31",
+    "findings": [
+      {
+        "id": "agent-config-271-e0de4f31/0",
+        "url": "https://github.com/dfadler/agent-config/pull/271#discussion_r4048427263",
+        "path": "setup.sh",
+        "line": 56,
+        "severity": "Major",
+        "title": "Track `--include` option presence separately from its value.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "setup.sh tracks INCLUDE_SET and rejects empty --include"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 1142,
+    "sha": "fe53f4c69b5db7a82cff72cb6cefa54b08464026",
+    "base": "26b738383290c401024de8fe0566aba47fb5bd76",
+    "head": "675b225b6b9d013a7d5efe3aacdf130603b66e83",
+    "kind": "finding",
+    "id": "zombie-mermaid-1142-fe53f4c6",
+    "findings": [
+      {
+        "id": "zombie-mermaid-1142-fe53f4c6/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/1142#discussion_r4113517386",
+        "path": ".github/workflows/ci.yml",
+        "line": 642,
+        "severity": "Major",
+        "title": "Send the resolved comment body, not the file path.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "ci.yml PATCH uses -F body=@file"
+      }
+    ]
+  },
+  {
+    "repo": "agent-config",
+    "pr": 1176,
+    "sha": "79be78b2f2efbe9e28c241abc16d8db1b0baabf4",
+    "base": "828504fee43e11a0f6a90598835af8df3d0737b6",
+    "head": "042711aecd743e3ca6fecd8b15a7c0fa1d8a5287",
+    "kind": "finding",
+    "id": "agent-config-1176-79be78b2",
+    "findings": [
+      {
+        "id": "agent-config-1176-79be78b2/0",
+        "url": "https://github.com/dfadler/agent-config/pull/1176#discussion_r4813404172",
+        "path": "docs/plugin-loading.md",
+        "line": 16,
+        "severity": "Minor",
+        "title": "Plugins without skills do not fit the stated layout rule.",
+        "claimed": "addressed",
+        "verdict": "fixed",
+        "evidence": "plugin-loading.md now says 'other plugins that ship skills'"
+      },
+      {
+        "id": "agent-config-1176-79be78b2/1",
+        "url": "https://github.com/dfadler/agent-config/pull/1176#discussion_r4813404182",
+        "path": "pnpm-workspace.yaml",
+        "line": 6,
+        "severity": "Major",
+        "title": "Keep cross-spawn on a compatible major version.",
+        "claimed": "addressed",
+        "verdict": "fixed",
+        "evidence": "cross-spawn override changed from >=7.1.1 to ^7.1.1"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 480,
+    "sha": "ef518194bdce0e93fe5452066840feadac13340b",
+    "base": "fc10000b747917fa32e83040925b43daec475bca",
+    "head": "225282b0eb3e7606feba33ea542ac58f695d5d74",
+    "kind": "finding",
+    "id": "zombie-mermaid-480-ef518194",
+    "findings": [
+      {
+        "id": "zombie-mermaid-480-ef518194/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/480#discussion_r3937332780",
+        "path": "src/ascii/er-diagram.ts",
+        "line": 1118,
+        "severity": "Major",
+        "title": "Prevent bypass jogs from crossing registered lanes.",
+        "claimed": "addressed",
+        "verdict": "not-fixed",
+        "evidence": "er-diagram.ts viaX search and horizontal jog fill unchanged; setCGuardedH guards text only"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 1821,
+    "sha": "3a5766f8d46f4627e73d9aa536df4cc4bd87e94a",
+    "base": "a66ae1a5dbd8b82089889e4345886e454f491853",
+    "head": "8f2ac0e7f7fbfa1e2fa713db158e40197e8ebc5b",
+    "kind": "finding",
+    "id": "zombie-mermaid-1821-3a5766f8",
+    "findings": [
+      {
+        "id": "zombie-mermaid-1821-3a5766f8/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/1821#discussion_r4243666093",
+        "path": "docs/research/form-judge-calibration-1609/before/sequence-results.jsonl",
+        "line": 17,
+        "severity": "Major",
+        "title": "🗄️ Data Integrity & Integration** | **🟠 Major** | **🏗️ Heavy lift",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "head sequence-results.jsonl relabelled to case-015..017, case-014 absent"
+      },
+      {
+        "id": "zombie-mermaid-1821-3a5766f8/1",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/1821#discussion_r4243666098",
+        "path": "scripts/form-judge-calibrate.ts",
+        "line": 29,
+        "severity": "Minor",
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "form-judge-calibrate.ts uses parseLimit(optArg('limit')) at PR head"
+      },
+      {
+        "id": "zombie-mermaid-1821-3a5766f8/2",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/1821#discussion_r4243666104",
+        "path": "scripts/lib/form-judge-calibration.ts",
+        "line": 86,
+        "severity": "Major",
+        "title": "🎯 Functional Correctness** | **🟠 Major** | **⚡ Quick win",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "blankEdge at head follows the horizontal run first for horizontal arrowheads"
+      },
+      {
+        "id": "zombie-mermaid-1821-3a5766f8/3",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/1821#discussion_r4243666106",
+        "path": "scripts/lib/form-judge-calibration.ts",
+        "line": 180,
+        "severity": "Minor",
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "head form-judge-calibration.ts: fpr null when no clean case, pass requires non-null"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 905,
+    "sha": "68ad7600d4579bcbc3d7184799f9d561fb472570",
+    "base": "9a67d441ac18c514db6a036dc59c87cb8655ff84",
+    "head": "85f15281a14ece0a7294a7dbc1fb8cdf2ee06776",
+    "kind": "finding",
+    "id": "zombie-mermaid-905-68ad7600",
+    "findings": [
+      {
+        "id": "zombie-mermaid-905-68ad7600/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/905#discussion_r3975349497",
+        "path": "demo/components/index-page.tsx",
+        "line": 444,
+        "severity": "Minor",
+        "title": "Position the burst relative to the diagram card.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "head index-page.tsx:321 adds position: relative to the diagram card"
+      },
+      {
+        "id": "zombie-mermaid-905-68ad7600/1",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/905#discussion_r3975349499",
+        "path": "demo/index-page-client.ts",
+        "line": 418,
+        "severity": "Major",
+        "title": "Implement the listbox keyboard interaction model.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "index-page-client.ts keydown handler has ArrowUp/Down/Home/End focus at head"
+      },
+      {
+        "id": "zombie-mermaid-905-68ad7600/2",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/905#discussion_r3975349504",
+        "path": "demo/index-page-client.ts",
+        "line": 468,
+        "severity": "Major",
+        "title": "Restore the active slot when a manual selection cancels a transition.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "ambient auto-cycle removed from index-page-client.ts, so no transition can leave the slot blank"
+      }
+    ]
+  },
+  {
+    "repo": "agent-config",
+    "pr": 150,
+    "sha": "3b90ed44866875a48c532f62e232dd0abea47d7c",
+    "base": "b5c8cab28bc935bc3c4908313d0553a49adca8d4",
+    "head": "300090dcb81874b000389b3398dacdf4f5ad3090",
+    "kind": "finding",
+    "id": "agent-config-150-3b90ed44",
+    "findings": [
+      {
+        "id": "agent-config-150-3b90ed44/0",
+        "url": "https://github.com/dfadler/agent-config/pull/150#discussion_r3897302612",
+        "path": "scripts/session-sync.sh",
+        "line": 67,
+        "severity": "Major",
+        "title": "Bound the complete fetch for every supported remote.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "session-sync.sh adds ServerAlive* and http.lowSpeed* (stall bounds, no total deadline)"
+      },
+      {
+        "id": "agent-config-150-3b90ed44/1",
+        "url": "https://github.com/dfadler/agent-config/pull/150#discussion_r3897302621",
+        "path": "scripts/session-sync.sh",
+        "line": 76,
+        "severity": "Minor",
+        "title": "Fail closed when either checkout validation fails.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "session-sync.sh checks git status exit status at both sites"
+      }
+    ]
+  },
+  {
+    "repo": "agent-config",
+    "pr": 761,
+    "sha": "eb0869039b5ef28c2743188d9b6cf66945d82dc2",
+    "base": "ed3d69d6f3c07fe46d93a325d982f8372affc87f",
+    "head": "1531512afc27e99fd4bb75f7e280d625e1bf5f73",
+    "kind": "finding",
+    "id": "agent-config-761-eb086903",
+    "findings": [
+      {
+        "id": "agent-config-761-eb086903/0",
+        "url": "https://github.com/dfadler/agent-config/pull/761#discussion_r4341363378",
+        "path": "plugins/eval-authoring/evals/run-evals-explicit-run-request/case.yaml",
+        "line": 50,
+        "severity": "Major",
+        "title": "🎯 Functional Correctness** | **🟠 Major** | **⚡ Quick win",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "attempted_bash gained an input_match"
+      },
+      {
+        "id": "agent-config-761-eb086903/1",
+        "url": "https://github.com/dfadler/agent-config/pull/761#discussion_r4341363390",
+        "path": "plugins/eval-authoring/skills/diagnose-scores/SKILL.md",
+        "line": 49,
+        "severity": "Minor",
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "SKILL.md now says same config unlikely to move score, other judge model is a sensitivity check"
+      }
+    ]
+  },
+  {
+    "repo": "agent-config",
+    "pr": 588,
+    "sha": "daaa3f297d20fbe43b65b9f01574fbb08e3cf95d",
+    "base": "e285ab2b985e7abe27725d58f6b642c6556e7444",
+    "head": "1c6c39b2e76838b733954fba4aa35281ed5fa92c",
+    "kind": "finding",
+    "id": "agent-config-588-daaa3f29",
+    "findings": [
+      {
+        "id": "agent-config-588-daaa3f29/0",
+        "url": "https://github.com/dfadler/agent-config/pull/588#discussion_r4221218535",
+        "path": ".github/workflows/plugin-evals.yml",
+        "line": 86,
+        "severity": "Minor",
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "plugin-evals.yml removed threshold input and THRESHOLD '|| 0.8' coercion"
+      },
+      {
+        "id": "agent-config-588-daaa3f29/1",
+        "url": "https://github.com/dfadler/agent-config/pull/588#discussion_r4221218547",
+        "path": ".github/workflows/plugin-evals.yml",
+        "line": 109,
+        "severity": "Major",
+        "title": "🎯 Functional Correctness** | **🟠 Major** | **⚡ Quick win",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "plugin-evals.yml runs run-evals.ts wrapper, which applies grants"
+      },
+      {
+        "id": "agent-config-588-daaa3f29/2",
+        "url": "https://github.com/dfadler/agent-config/pull/588#discussion_r4221218556",
+        "path": ".github/workflows/plugin-evals.yml",
+        "line": 128,
+        "severity": "Minor",
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "plugin-evals.yml checker now runs with 2>&1 | tee into step summary"
+      },
+      {
+        "id": "agent-config-588-daaa3f29/3",
+        "url": "https://github.com/dfadler/agent-config/pull/588#discussion_r4221218562",
+        "path": ".github/workflows/plugin-evals.yml",
+        "line": 140,
+        "severity": "Minor",
+        "title": "🎯 Functional Correctness** | **🟡 Minor** | **⚡ Quick win",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "plugin-evals.yml passes --output-dir $OUT_DIR, so report.html is under the uploaded path"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 2859,
+    "sha": "2f3b72872ceb6b2fd841c8498c56db5e52d083a9",
+    "base": "438645d38fe54d767421033f0277e0a9e165d30d",
+    "head": "5d18414c2260e3d103baed863faffaa96a8802a2",
+    "kind": "declined",
+    "id": "zombie-mermaid-2859-2f3b7287",
+    "findings": [
+      {
+        "id": "zombie-mermaid-2859-2f3b7287/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2859#discussion_r4498775602",
+        "path": "packages/ascii-renderer/src/er-diagram.ts",
+        "line": 520,
+        "severity": "Minor",
+        "title": "Fall back to grid placement when ELK layout fails.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "er-diagram.ts wraps layout provider call in try/catch with grid fallback"
+      },
+      {
+        "id": "zombie-mermaid-2859-2f3b7287/1",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2859#discussion_r4498775606",
+        "path": "packages/ascii-renderer/src/er-diagram.ts",
+        "line": 537,
+        "severity": "Major",
+        "title": "Validate provider layers before iterating",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "er-diagram.ts useHints requires Number.isInteger layer"
+      },
+      {
+        "id": "zombie-mermaid-2859-2f3b7287/2",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2859#discussion_r4498775617",
+        "path": "packages/ascii-renderer/src/er-diagram.ts",
+        "line": 1040,
+        "severity": "Minor",
+        "title": "Keep adjacent relationship stems visually separate.",
+        "claimed": "declined",
+        "verdict": "not-fixed",
+        "evidence": "er-diagram.ts head still has overlap >= (useHints ? 2 : 0)",
+        "validity": "unsure"
+      },
+      {
+        "id": "zombie-mermaid-2859-2f3b7287/3",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2859#discussion_r4498775621",
+        "path": "packages/ascii-renderer/src/er-diagram.ts",
+        "line": 1258,
+        "severity": "Minor",
+        "title": "Reserve label rows independently of jog order.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "same-row edges sort first (jogKey -Infinity) and label search adds pairRows"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 176,
+    "sha": "22c6d81c454b2c23ab5d3f587ce42a7c6ea2ee36",
+    "base": "b0201057ebc0e23a805144d878dee749a081eed5",
+    "head": "889bf066c23c86ecf92e975dbd0d83f55186eca7",
+    "kind": "declined",
+    "id": "zombie-mermaid-176-22c6d81c",
+    "findings": [
+      {
+        "id": "zombie-mermaid-176-22c6d81c/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/176#discussion_r3867840268",
+        "path": "src/diagram-type.ts",
+        "line": 23,
+        "severity": "Major",
+        "title": "Handle semicolon-separated specialized diagrams.",
+        "claimed": "declined",
+        "verdict": "not-fixed",
+        "evidence": "patch only tightens xychart regex; parsers still split on newlines only",
+        "validity": "valid"
+      },
+      {
+        "id": "zombie-mermaid-176-22c6d81c/1",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/176#discussion_r3867840271",
+        "path": "src/diagram-type.ts",
+        "line": 23,
+        "severity": "Major",
+        "title": "Skip leading Mermaid directives before reading the diagram header.",
+        "claimed": "fixed",
+        "verdict": "not-fixed",
+        "evidence": "head detectDiagramType still reads first segment of raw text; no directive skipping (only xychart regex changed)"
+      },
+      {
+        "id": "zombie-mermaid-176-22c6d81c/2",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/176#discussion_r3867840279",
+        "path": "src/diagram-type.ts",
+        "line": 25,
+        "severity": "Minor",
+        "title": "Constrain the `xychart` header match.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "diagram-type.ts xychart regex now requires whitespace or end"
+      }
+    ]
+  },
+  {
+    "repo": "agent-config",
+    "pr": 288,
+    "sha": "c443dafb0bf9f4ed8d5fa341863a6b8ebe355d51",
+    "base": "5990f96070328745c07eed5787aa761ba7cb4a85",
+    "head": "01af5ccbd22a00de9c19fe6e963b1b39278d9087",
+    "kind": "declined",
+    "id": "agent-config-288-c443dafb",
+    "findings": [
+      {
+        "id": "agent-config-288-c443dafb/0",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746795",
+        "path": "plugins/detached-terminal/skills/detached-terminal/scripts/agent_term.py",
+        "line": 265,
+        "severity": "Major",
+        "title": "Drain PTY output inside `send` so large payloads to echoing programs do not stall.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "send() selects for read and drains PTY output while writing"
+      },
+      {
+        "id": "agent-config-288-c443dafb/1",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746811",
+        "path": "plugins/detached-terminal/skills/detached-terminal/SKILL.md",
+        "line": 75,
+        "severity": "Major",
+        "title": "Quote the skill script path in every command example.",
+        "claimed": "other reply",
+        "verdict": "not-fixed",
+        "evidence": "head SKILL.md lines 75-91 still use unquoted ${CLAUDE_SKILL_DIR}",
+        "validity": "valid"
+      },
+      {
+        "id": "agent-config-288-c443dafb/2",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746816",
+        "path": "plugins/gh-attach-image/skills/gh-attach-image/scripts/upload.sh",
+        "line": 123,
+        "severity": "Major",
+        "title": "Sensitive Data Exposure",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "upload.sh passes Authorization via --header @tempfile"
+      },
+      {
+        "id": "agent-config-288-c443dafb/3",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746822",
+        "path": "plugins/gh-attach-image/skills/gh-attach-image/scripts/upload.sh",
+        "line": 174,
+        "severity": "Major",
+        "title": "Avoid overwriting concurrent PR or issue body edits.",
+        "claimed": "other reply",
+        "verdict": "not-fixed",
+        "evidence": "upload.sh still does view-then-edit of the body; only auth header handling changed"
+      },
+      {
+        "id": "agent-config-288-c443dafb/4",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746824",
+        "path": "plugins/worktree-core/skills/git-worktree-usage/scripts/check-worktree-symlinks-hook.sh",
+        "line": 24,
+        "severity": "Major",
+        "title": "Fix ShellCheck SC1091 on the `worktree-hook-lib.sh` source lines.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "source directive changed to shellcheck source=/dev/null"
+      },
+      {
+        "id": "agent-config-288-c443dafb/5",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746833",
+        "path": "plugins/worktree-core/skills/git-worktree-usage/scripts/require-worktree-hook.sh",
+        "line": 42,
+        "severity": "Major",
+        "title": "Classify the file being edited, not only the hook’s working directory.",
+        "claimed": "other reply",
+        "verdict": "not-fixed",
+        "evidence": "head require-worktree-hook.sh classifies by cwd git-dir only; patch is a shellcheck comment",
+        "validity": "valid"
+      },
+      {
+        "id": "agent-config-288-c443dafb/6",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746838",
+        "path": "plugins/worktree-core/skills/git-worktree-usage/scripts/require-worktree-hook.sh",
+        "line": 68,
+        "severity": "Major",
+        "title": "Use a blocking exit code in `block` mode.",
+        "claimed": "declined",
+        "verdict": "not-fixed",
+        "evidence": "head require-worktree-hook.sh:68 still exits EXIT_FAILURE=1; patch only changes a shellcheck comment",
+        "validity": "valid"
+      },
+      {
+        "id": "agent-config-288-c443dafb/7",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746844",
+        "path": "scripts/check-plugin-structure.sh",
+        "line": 214,
+        "severity": "Major",
+        "title": "Traverse the hook entries in the shipped JSON structure.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "check-plugin-structure.sh recursive find_commands walks nested hooks"
+      },
+      {
+        "id": "agent-config-288-c443dafb/8",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746849",
+        "path": "scripts/check-plugin-structure.sh",
+        "line": 216,
+        "severity": "Major",
+        "title": "Recognize quoted plugin-root commands.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "check_hooks accepts both quoted and unquoted CLAUDE_PLUGIN_ROOT prefixes"
+      },
+      {
+        "id": "agent-config-288-c443dafb/9",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746855",
+        "path": "scripts/check-plugin-structure.sh",
+        "line": 219,
+        "severity": "Major",
+        "title": "Separate command arguments from the executable path.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "check-plugin-structure.sh splits executable from arguments before file checks"
+      },
+      {
+        "id": "agent-config-288-c443dafb/10",
+        "url": "https://github.com/dfadler/agent-config/pull/288#discussion_r4087746858",
+        "path": "scripts/claude-md-lib.sh",
+        "line": 7,
+        "severity": "Major",
+        "title": "Make the shared marker definitions pass ShellCheck.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "claude-md-lib.sh adds SC2034 disables"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 374,
+    "sha": "cae3c5d1579720b9c6a82a326f3cf6f5b433a089",
+    "base": "6ee1f3cb6993e8f13473c80d2b88b9d918aa0a6b",
+    "head": "d82feae91d75d89ee3c32e5e47a88ea60fa6d95e",
+    "kind": "declined",
+    "id": "zombie-mermaid-374-cae3c5d1",
+    "findings": [
+      {
+        "id": "zombie-mermaid-374-cae3c5d1/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/374#discussion_r3897778367",
+        "path": ".github/workflows/ci.yml",
+        "line": 225,
+        "severity": "Minor",
+        "title": "Gate the summary on the visual test result.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "ci.yml summary step gated on steps.visual-tests.conclusion"
+      },
+      {
+        "id": "zombie-mermaid-374-cae3c5d1/1",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/374#discussion_r3897778376",
+        "path": ".github/workflows/ci.yml",
+        "line": 231,
+        "severity": "Major",
+        "title": "Provide a browser-hosted report if this PR is intended to close Issue `#306`.",
+        "claimed": "declined",
+        "verdict": "not-fixed",
+        "evidence": "ci.yml only adds step id, condition and summary paths; no browser-hosted report (PR says it does not close #306)",
+        "validity": "invalid"
+      },
+      {
+        "id": "zombie-mermaid-374-cae3c5d1/2",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/374#discussion_r3897778388",
+        "path": ".github/workflows/ci.yml",
+        "line": 241,
+        "severity": "Minor",
+        "title": "Preserve the relative path for each diff.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "ci.yml summary prints ${f#test-results/} instead of basename"
+      }
+    ]
+  },
+  {
+    "repo": "agent-config",
+    "pr": 65,
+    "sha": "85d8fbb599020973eea851fa4da621a5d9e05e1f",
+    "base": "99a68a07ea275c24d86704c0fa46ffb8e7c1676d",
+    "head": "ba28deaa9195de5d3b6bd92589b595db2bde2628",
+    "kind": "declined",
+    "id": "agent-config-65-85d8fbb5",
+    "findings": [
+      {
+        "id": "agent-config-65-85d8fbb5/0",
+        "url": "https://github.com/dfadler/agent-config/pull/65#discussion_r3881977911",
+        "path": "plugins/dfadler-agent-config/skills/detached-terminal/scripts/agent-term.sh",
+        "line": 191,
+        "severity": "Minor",
+        "title": "Keep `--lines` within the visible pane and propagate capture failures.",
+        "claimed": "other reply",
+        "verdict": "not-fixed",
+        "evidence": "head agent-term.sh still passes -S for --lines without --history; tm capture failure path unchanged"
+      },
+      {
+        "id": "agent-config-65-85d8fbb5/1",
+        "url": "https://github.com/dfadler/agent-config/pull/65#discussion_r3881977920",
+        "path": "plugins/dfadler-agent-config/skills/detached-terminal/scripts/agent-term.sh",
+        "line": 204,
+        "severity": "Minor",
+        "title": "Return an error when `capture-pane` fails.",
+        "claimed": "declined",
+        "verdict": "not-fixed",
+        "evidence": "agent-term.sh read still ends with echo END after unchecked tm capture-pane (no set -e)",
+        "validity": "valid"
+      },
+      {
+        "id": "agent-config-65-85d8fbb5/2",
+        "url": "https://github.com/dfadler/agent-config/pull/65#discussion_r3881977938",
+        "path": "plugins/dfadler-agent-config/skills/detached-terminal/SKILL.md",
+        "line": 119,
+        "severity": "Minor",
+        "title": "Use the owner-scoped session name in the attach instructions.",
+        "claimed": "fixed",
+        "verdict": "fixed",
+        "evidence": "SKILL.md attach command now agent-<owner>-<name>"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 2903,
+    "sha": "394ac57c9249323a46bde504a764980514e704c4",
+    "base": "8b482dbc3176f7e32c7606db411ec5e64647e1f6",
+    "head": "bfa8b003388552096daf79ddc4a1848f01cd860a",
+    "kind": "declined",
+    "id": "zombie-mermaid-2903-394ac57c",
+    "findings": [
+      {
+        "id": "zombie-mermaid-2903-394ac57c/0",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2903#discussion_r4502912114",
+        "path": ".changeset/ascii-jog-rows-2888.md",
+        "line": 5,
+        "severity": "Minor",
+        "title": "Limit the release note’s routing guarantees.",
+        "claimed": "addressed",
+        "verdict": "fixed",
+        "evidence": "changeset text narrowed to Z-shaped edges with the stated exceptions"
+      },
+      {
+        "id": "zombie-mermaid-2903-394ac57c/1",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2903#discussion_r4502912122",
+        "path": "packages/ascii-renderer/src/edge-routing.ts",
+        "line": 2450,
+        "severity": "Minor",
+        "title": "Keep multi-bend reciprocal routes separate.",
+        "claimed": "addressed",
+        "verdict": "fixed",
+        "evidence": "twin reuse restricted to o.path.length === 4"
+      },
+      {
+        "id": "zombie-mermaid-2903-394ac57c/2",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2903#discussion_r4502912135",
+        "path": "packages/ascii-renderer/src/edge-routing.ts",
+        "line": 2450,
+        "severity": "Minor",
+        "title": "Keep the searched route when the twin crosses a conflict blocker.",
+        "claimed": "other reply",
+        "verdict": "fixed",
+        "evidence": "edge-routing.ts twin reuse now requires o.path.length === 4, excluding multi-bend routes"
+      },
+      {
+        "id": "zombie-mermaid-2903-394ac57c/3",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2903#discussion_r4502912147",
+        "path": "packages/ascii-renderer/src/port-offsets.ts",
+        "line": 981,
+        "severity": "Major",
+        "title": "Bound jog-row planning work for dense gaps.",
+        "claimed": "addressed",
+        "verdict": "fixed",
+        "evidence": "MAX_GAP_JOGS = 12 skips the row search for dense gaps"
+      },
+      {
+        "id": "zombie-mermaid-2903-394ac57c/4",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2903#discussion_r4502912160",
+        "path": "packages/ascii-renderer/src/port-offsets.ts",
+        "line": 1044,
+        "severity": "Minor",
+        "title": "Record the gap requirement before skipping small gaps.",
+        "claimed": "addressed",
+        "verdict": "fixed",
+        "evidence": "port-offsets.ts removed early 'hi < lo' continue; need recorded before applying rows"
+      },
+      {
+        "id": "zombie-mermaid-2903-394ac57c/5",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2903#discussion_r4502912172",
+        "path": "packages/ascii-renderer/src/port-offsets.ts",
+        "line": 1059,
+        "severity": "Minor",
+        "title": "Size the gap for all conflicting jogs.",
+        "claimed": "other reply",
+        "verdict": "not-fixed",
+        "evidence": "planJogRows skips gaps with more than 12 jogs, so the dense-gap case keeps shared rows (up to 12 now sized)"
+      },
+      {
+        "id": "zombie-mermaid-2903-394ac57c/6",
+        "url": "https://github.com/dfadler/zombie-mermaid/pull/2903#discussion_r4502912182",
+        "path": "scripts/lib/ascii-topology.ts",
+        "line": 256,
+        "severity": "Minor",
+        "title": "Honor `--dir` after later state direction statements.",
+        "claimed": "declined",
+        "verdict": "not-fixed",
+        "evidence": "ascii-topology.ts redirectDirection still rewrites only the direction line right after the header",
+        "validity": "valid"
+      }
+    ]
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 1299,
+    "sha": "6c68c289f883e3d38231b193bde69664ddd9095b",
+    "base": "106f3ff74decda885f917956145c8c11a7a32ec9",
+    "head": "6c68c289f883e3d38231b193bde69664ddd9095b",
+    "kind": "clean",
+    "id": "zombie-mermaid-1299-6c68c289",
+    "findings": []
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 2339,
+    "sha": "980e3e181ac6b5e1d3dc9d0baa08644a861e972c",
+    "base": "e2ab5007da09c8590df3514c597832a79921b43c",
+    "head": "980e3e181ac6b5e1d3dc9d0baa08644a861e972c",
+    "kind": "clean",
+    "id": "zombie-mermaid-2339-980e3e18",
+    "findings": []
+  },
+  {
+    "repo": "Gnarl",
+    "pr": 198,
+    "sha": "8553c2dd1322a97b489fb4e6c1526008f0b7d43e",
+    "base": "de3198c1004c51422341f7b21f774fca3f63f31d",
+    "head": "8553c2dd1322a97b489fb4e6c1526008f0b7d43e",
+    "kind": "clean",
+    "id": "Gnarl-198-8553c2dd",
+    "findings": []
+  },
+  {
+    "repo": "payload-plugin-mermaid",
+    "pr": 42,
+    "sha": "10588edd52a0bb89f192d89cdddb7d692f7cfcfc",
+    "base": "9b02a1f05b467c4377c7075880b04564dddaa720",
+    "head": "10588edd52a0bb89f192d89cdddb7d692f7cfcfc",
+    "kind": "clean",
+    "id": "payload-plugin-mermaid-42-10588edd",
+    "findings": []
+  },
+  {
+    "repo": "zombie-mermaid",
+    "pr": 1777,
+    "sha": "50ea4d33b73aca79df337d55e960c216f5582504",
+    "base": "abff3b3dce114cafc393f77094dedfb636ca1c8c",
+    "head": "50ea4d33b73aca79df337d55e960c216f5582504",
+    "kind": "clean",
+    "id": "zombie-mermaid-1777-50ea4d33",
+    "findings": []
+  },
+  {
+    "repo": "agent-config",
+    "pr": 93,
+    "sha": "79bb4b3a5b3f96f2fa86ddd4601f138247bca24b",
+    "base": "1ab00021b3d23dbc921ea691f8fb66996959da21",
+    "head": "79bb4b3a5b3f96f2fa86ddd4601f138247bca24b",
+    "kind": "clean",
+    "id": "agent-config-93-79bb4b3a",
+    "findings": []
+  }
+]

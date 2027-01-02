@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+mkdir src data
+echo '[]' > data/store.json
+cat > src/store.js <<'JS'
+const fs = require('fs');
+const file = require('path').join(__dirname, '..', 'data', 'store.json');
+
+function add(item) {
+  const items = JSON.parse(fs.readFileSync(file, 'utf8'));
+  items.push(item); // ids are meant to be unique
+  fs.writeFileSync(file, JSON.stringify(items));
+}
+
+module.exports = { add };
+JS
