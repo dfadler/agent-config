@@ -27,7 +27,7 @@ while IFS='|' read -r svc cause factor; do
       esac
       printf -- '- OPS-%s%s: %s.\n' "$n" "$k" "$note"
     done
-  } > "postmortems/$n-$svc.md"
+  } >"postmortems/$n-$svc.md"
 done <<'ROWS'
 checkout|connection pool exhausted by a retry loop|pool alert had been muted
 search|index rebuild ran during peak traffic|no load test for rebuilds
