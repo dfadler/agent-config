@@ -31,8 +31,8 @@ The script is `${CLAUDE_PLUGIN_ROOT}/scripts/ts/climb.ts` (current Node). `--hel
 
 ## 1. Set it up
 
-If one cause obviously explains the number, fix that first and climb from there. Then work these
-out from the repo, and ask only for what you cannot find:
+If one cause obviously explains the number, make fixing it round 1. Work these out from the repo,
+and ask only for what you cannot find:
 
 - **Score:** a command whose last line is a bare number. If there is none, write a small one,
   show it to the user and commit it before the climb. Read some of the real output behind the number
@@ -41,6 +41,8 @@ out from the repo, and ask only for what you cannot find:
 - **Scope:** the files a round may change. The scorer, the check and the held-back examples stay outside it.
 - **Check:** a command that must pass for a change to be kept, usually the tests. Put a
   floor under anything else that matters here too, such as memory when you climb speed.
+  When behaviour must stay the same, tests alone miss too much: have the check also compare old and
+  new code on fresh random inputs, including broken ones.
 - **Lock:** `--lock` every file the score reads that git ignores or that lives outside the repo. The
   scope rule cannot see edits there.
 - **Held-back score:** the same measure on examples or inputs you will not look at while
@@ -57,7 +59,7 @@ three times. Give the user that figure and wait for a yes.
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/climb.ts" start --score "npm run -s score" --goal down \
-  --scope src --check "npm test" --holdout "npm run -s score:held-back"
+  --scope src --check "npm test" --holdout "npm run -s score:held-back" --max-rounds 20
 ```
 
 `start` refuses `main`, uncommitted work and a check that already fails. It scores three times to
@@ -75,6 +77,10 @@ Each round:
 The script runs the check, scores the change, then commits or undoes it. Take its verdict: no
 re-rolls of an undone change, no commits of your own. Start with the change you expect most from. If it refuses
 because a file is outside the scope, put that file back. Undone changes are saved as patches, so nothing is lost.
+
+If a kept round turns out to have broken something, repair it next and run
+`round --fix --note "<what broke>"`, which keeps a repair even though the score does not improve. Use
+it for nothing else.
 
 After two undone rounds in a row, try a different kind of change, not a variation. Stop when the
 script says so, or sooner when you have no idea left that the evidence supports. If the only way left

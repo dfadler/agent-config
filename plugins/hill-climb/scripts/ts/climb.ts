@@ -25,11 +25,13 @@ const USAGE = `Usage:
                  [--check CMD] [--holdout CMD] [--lock PATH ...]
                  [--repeats N] [--min-gain X]
                  [--max-rounds N] [--flat-limit N] [--timeout SECONDS]
-  climb.ts round --note "what changed"
+  climb.ts round --note "what changed" [--fix]
   climb.ts status
   climb.ts finish
 
 CMD runs at the repo root; the last line it prints must be the score, a bare number.
+  --fix         this round repairs something an earlier one broke: keep it if the check
+                passes and the score is no worse than the noise
   --scope       the only files a round may change (keep the scorer out of it)
   --check       must exit 0 for a change to be kept, e.g. the tests
   --holdout     a second score, compared only at finish
@@ -37,7 +39,8 @@ CMD runs at the repo root; the last line it prints must be the score, a bare num
                 anything git ignores or outside the repo, which --scope cannot see
   --repeats     score N times and take the median (default 3). A gain is then rechecked,
                 old code against new. Use 1, which skips the recheck, if it never varies
-  --min-gain    a gain must be more than this (default: the spread of the first scores)
+  --min-gain    a gain must be more than this, and more than the spread of the best
+                version's scores, which is measured again each time a change is kept
   --max-rounds  default 20
   --flat-limit  stop after N rounds in a row with no gain (default 5)
   --timeout     per command run, default 600
@@ -72,6 +75,8 @@ interface Climb {
   lock: string[];
   lockHash: string;
   repeats: number;
+  /** What the user asked for; minGain is this or the noise, whichever is larger. */
+  floor: number;
   minGain: number;
   maxRounds: number;
   flatLimit: number;
@@ -365,6 +370,7 @@ const start = (root: string, args: string[]): string => {
     lock,
     lockHash,
     repeats,
+    floor: minGain,
     minGain: Math.max(minGain, base.spread),
     maxRounds,
     flatLimit,
@@ -387,7 +393,10 @@ const start = (root: string, args: string[]): string => {
   ].join("\n");
 };
 
-const judge = (root: string, c: Climb): Omit<Round, "note"> => {
+/** `noise` is the spread of the new best version's scores, when it was measured afresh. */
+type Judged = Omit<Round, "note"> & { noise?: number };
+
+const judge = (root: string, c: Climb, fix: boolean): Judged => {
   if (c.check !== null) {
     const r = shell(root, c.check, c.timeout);
     if (!r.ok)
@@ -398,6 +407,10 @@ const judge = (root: string, c: Climb): Omit<Round, "note"> => {
     return { score: null, verdict: "failed", reason: m };
   const undone = (score: number, reason: string) =>
     ({ score, verdict: "undone", reason: `${reason}, needs a gain over ${String(c.minGain)}` }) as const;
+  if (fix)
+    return gain(c.goal, c.best, m.median) >= -c.minGain
+      ? { score: m.median, verdict: "kept", reason: `a repair, ${String(c.best)} to ${String(m.median)}` }
+      : { score: m.median, verdict: "undone", reason: `best is ${String(c.best)}, and a repair may not lose more than ${String(c.minGain)}` };
   if (gain(c.goal, c.best, m.median) <= c.minGain)
     return undone(m.median, `best is ${String(c.best)}`);
   if (c.repeats === 1)
@@ -410,14 +423,18 @@ const judge = (root: string, c: Climb): Omit<Round, "note"> => {
   const to = again.to.median;
   const seen = `rechecked side by side, ${String(from)} to ${String(to)}`;
   return gain(c.goal, from, to) > c.minGain
-    ? { score: to, verdict: "kept", reason: seen }
+    ? { score: to, verdict: "kept", reason: seen, noise: again.to.spread }
     : undone(to, seen);
 };
 
 const round = (root: string, args: string[]): string => {
-  const { values } = parseArgs({ args, options: { note: { type: "string" } } });
-  const note = values.note?.trim().replace(/\s+/g, " ");
-  if (!note) throw usageError("round needs --note");
+  const { values } = parseArgs({
+    args,
+    options: { note: { type: "string" }, fix: { type: "boolean", default: false } },
+  });
+  const text = values.note?.trim().replace(/\s+/g, " ");
+  const note = values.fix ? `repair: ${text ?? ""}` : text;
+  if (!text || !note) throw usageError("round needs --note");
   const c = load(root);
   const stop = stopReason(c);
   if (stop !== null) throw new ClimbError(`the climb is over: ${stop}; run \`finish\``);
@@ -442,14 +459,16 @@ const round = (root: string, args: string[]): string => {
   git(root, "add", "-A", "--", ...c.scope);
   writeFileSync(patch, git(root, "diff", "--cached", "--binary", "HEAD"));
 
-  const scored = judge(root, c);
-  const result: typeof scored =
+  const scored = judge(root, c, values.fix);
+  const { noise, ...result }: Judged =
     hashOf(root, c.lock) === c.lockHash
       ? scored
       : { score: null, verdict: "failed", reason: "running this change altered a locked file" };
   if (result.verdict === "kept") {
     git(root, "commit", "-q", "-m", `hill-climb round ${String(n)}: ${note}`, "-m", `Score: ${result.reason}`);
     c.best = result.score ?? c.best;
+    // A version ten times faster is also steadier; the first version's noise would hide its gains.
+    if (noise !== undefined) c.minGain = Math.max(c.floor, noise);
     c.head = headOf(root);
   } else {
     git(root, "restore", "--source=HEAD", "--staged", "--worktree", "--", ...c.scope);
@@ -493,6 +512,7 @@ const compare = (root: string, c: Climb, command: string, label: string) => {
   const noise = Math.max(m.from.spread, m.to.spread);
   return {
     text: `${label} ${String(m.from.median)} to ${String(m.to.median)}`,
+    gained: g,
     moved: g > noise ? "better" : g < -noise ? "worse" : "flat",
   } as const;
 };
@@ -512,9 +532,13 @@ const results = (root: string, c: Climb): string[] => {
       ...lines,
       "No held-back score was set, so nothing here shows the gain holds beyond the score it was tuned on.",
     ];
-  const { text, moved } = compare(root, c, c.holdout, "Held-back score");
+  const { text, moved, gained } = compare(root, c, c.holdout, "Held-back score");
+  const practice = gain(c.goal, c.baseline, c.best);
   const verdict = {
-    better: "it improved too. Quote this one.",
+    better:
+      gained < practice / 2
+        ? "it improved, but by less than half as much as the practice score, so much of that gain is fitted to the practice examples. Quote this one."
+        : "it improved too. Quote this one.",
     worse: "it got WORSE. The climb fitted the practice score; do not ship it as a gain.",
     flat: "no real change. The climb may only have fitted the practice score.",
   };

@@ -178,6 +178,30 @@ describe("rounds", () => {
     expect(attempt("12")).toContain("kept: scored 12; rechecked side by side, 10 to 12");
   });
 
+  it("measures the noise again after a kept change, so a steadier version can keep small gains", () => {
+    // Below 100 the score swings by 10 between runs; from 100 up it is steady.
+    const settles = 'n=$((1 - $(cat .git/n 2>/dev/null || echo 0))); echo $n > .git/n; v=$(cat src/value); [ $v -lt 100 ] && v=$((v + 10 * n)); echo $v';
+    expect(run("start", "--score", settles, "--goal", "up", "--scope", "src", "--min-gain", "1")).toContain("more than 10");
+    expect(attempt("100")).toContain("kept");
+    expect(attempt("101")).toContain("undone: scored 101; best is 100, needs a gain over 1");
+    expect(attempt("102")).toContain("kept");
+  });
+
+  it("keeps a repair that holds the score, and undoes one that loses or fails the check", () => {
+    begin("--check", "test ! -e src/broken", "--min-gain", "1");
+    write("src/repaired", "");
+    expect(run("round", "--fix", "--note", "handle empty input")).toContain("kept");
+    expect(attempt("9")).toContain("undone");
+    write("src/value", "9\n");
+    expect(run("round", "--fix", "--note", "slower")).toContain("kept: scored 9; a repair, 10 to 9");
+    write("src/value", "7\n");
+    expect(run("round", "--fix", "--note", "too slow")).toContain("undone");
+    write("src/broken", "");
+    expect(run("round", "--fix", "--note", "broken")).toContain("failed");
+    expect(run("status")).toContain("| 1 | repair: handle empty input | 10 | kept |");
+    expect(() => run("round", "--fix")).toThrow(/needs --note/);
+  });
+
   it("rechecks added and deleted files against the old code, and commits the new", () => {
     write("src/other", "x\n");
     git("add", ".");
@@ -294,6 +318,7 @@ describe("start", () => {
 describe("finish", () => {
   it.each([
     ["echo $((100 + $(cat src/value)))", "improved too"],
+    ["echo $((1000 + 4 * $(cat src/value))) | sed 's/.$/.&/'", "less than half"],
     ["echo $((100 - $(cat src/value)))", "WORSE"],
     ["echo 7", "no real change"],
   ])("judges the gain by the held-back score %s", (holdout, verdict) => {
