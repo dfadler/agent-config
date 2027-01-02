@@ -309,7 +309,7 @@ plan_plugin_dirs() {
 plan_skipped_plugins() {
   local plugin_dir name
   while IFS= read -r plugin_dir; do
-    name="$(basename "$plugin_dir")"
+    name="${plugin_dir##*/}"
     if is_skipped "$name" && ! { in_list "$name" "${OPT_IN_PLUGINS[@]}" && ! in_list "$name" ${PLUG_SKIP[@]+"${PLUG_SKIP[@]}"}; }; then
       printf 'skip-plugin\t%s\t%s\n' "$name" "$(exclude_reason "$name")"
     fi
@@ -401,7 +401,7 @@ plan_dir_contents() {
   local entry name feature
   for entry in "$src_dir"/*; do
     [[ -e "$entry" ]] || continue
-    name="$(basename "$entry")"
+    name="${entry##*/}"
     # Feature name = basename minus a .md suffix (this is only used for
     # commands/, whose names are built the same way in setup.sh).
     feature="${name%.md}"
@@ -424,7 +424,7 @@ plan_prune_opted_out() {
     target="$(readlink "$entry")"
     resolved="$(resolve_symlink_target "$target" "$dest_dir")" || continue
     [[ "$resolved" == "$src_dir/"* ]] || continue
-    name="$(basename "$entry")"
+    name="${entry##*/}"
     feature="${name%.md}"
     is_skipped "$feature" || continue
     printf 'unlink\topted-out\t%s\t%s\n' "$entry" "$target"
@@ -442,8 +442,8 @@ plan_plugin_link_is_stale() {
   resolved="$(resolve_symlink_target "$target" "$dest_dir")" || return 1
   [[ "$resolved" == "$REPO_ROOT/plugins/"* ]] || return 1
   while IFS= read -r plugin_dir; do
-    is_skipped "$(basename "$plugin_dir")" && continue
-    if [[ "$entry" == "$CLAUDE_DIR/skills/$(basename "$plugin_dir")" && "$resolved" == "$plugin_dir" ]]; then
+    is_skipped "${plugin_dir##*/}" && continue
+    if [[ "$entry" == "$CLAUDE_DIR/skills/${plugin_dir##*/}" && "$resolved" == "$plugin_dir" ]]; then
       return 1
     fi
   done < <(plan_plugin_dirs)
@@ -467,7 +467,7 @@ plan_prune_stale_plugin_links() {
 plan_plugin_links() {
   local plugin_dir name dest assume_absent
   while IFS= read -r plugin_dir; do
-    name="$(basename "$plugin_dir")"
+    name="${plugin_dir##*/}"
     is_skipped "$name" && continue
     dest="$CLAUDE_DIR/skills/$name"
     assume_absent=0
