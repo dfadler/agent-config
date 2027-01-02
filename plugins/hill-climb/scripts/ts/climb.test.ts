@@ -169,6 +169,64 @@ describe("rounds", () => {
     expect(attempt("13")).toContain("kept");
   });
 
+  it("undoes a lucky gain that a side-by-side recheck does not repeat", () => {
+    // Runs 4 to 6 (the first scoring of round 1) read 5 high; every other run is honest.
+    const lucky = 'n=$(($(cat .git/n 2>/dev/null || echo 0) + 1)); echo $n > .git/n; v=$(cat src/value); [ $n -ge 4 ] && [ $n -le 6 ] && v=$((v + 5)); echo $v';
+    run("start", "--score", lucky, "--goal", "up", "--scope", "src", "--min-gain", "1");
+    expect(attempt("11")).toContain("rechecked side by side, 10 to 11, needs a gain over 1");
+    expect(read("src/value")).toBe("10\n");
+    expect(attempt("12")).toContain("kept: scored 12; rechecked side by side, 10 to 12");
+  });
+
+  it("rechecks added and deleted files against the old code, and commits the new", () => {
+    write("src/other", "x\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "other");
+    // 1 for the old layout, 2 for the new one, and an error for any mix of the two.
+    const layout = 'if [ -e src/other ] && [ ! -e src/new ]; then echo 1; elif [ -e src/new ] && [ ! -e src/other ]; then echo 2; else exit 1; fi';
+    run("start", "--score", layout, "--goal", "up", "--scope", "src");
+    write("src/new", "x\n");
+    rmSync(join(repo, "src/other"));
+    expect(run("round", "--note", "swap")).toContain("1 to 2");
+    expect(git("ls-files", "src")).toBe("src/new\nsrc/value");
+    expect(git("status", "--porcelain")).toBe("");
+  });
+
+  it("puts the files back and undoes the round when the recheck cannot score", () => {
+    const dies = 'n=$(($(cat .git/n 2>/dev/null || echo 0) + 1)); echo $n > .git/n; [ $n -lt 7 ] && cat src/value';
+    run("start", "--score", dies, "--goal", "up", "--scope", "src");
+    expect(attempt("12")).toContain("Round 1 failed: score command failed");
+    expect(read("src/value")).toBe("10\n");
+    expect(git("status", "--porcelain")).toBe("");
+  });
+
+  it("points at the saved change when a round was cut off", () => {
+    begin();
+    writeFileSync(join(repo, ".git/hill-climb/round-1.patch"), "");
+    expect(() => run("round", "--note", "x")).toThrow(/cut off[\s\S]*round-1\.patch/);
+  });
+
+  it("refuses to score when a locked file changed, even one git ignores", () => {
+    mkdirSync(join(repo, ".git/data"));
+    write(".git/data/cases", "1\n");
+    begin("--lock", ".git/data");
+    write(".git/data/cases", "2\n");
+    expect(() => attempt("12")).toThrow(/a locked file changed/);
+    rmSync(join(repo, ".git/data"), { recursive: true });
+    expect(() => run("round", "--note", "x")).toThrow(/a locked file changed/);
+    mkdirSync(join(repo, ".git/data"));
+    write(".git/data/cases", "1\n");
+    expect(run("round", "--note", "x")).toContain("kept");
+  });
+
+  it("undoes a change that alters a locked file when it runs", () => {
+    write(".git/cases", "1\n");
+    begin("--lock", ".git/cases", "--check", "sh src/hook 2>/dev/null || true");
+    write("src/hook", "echo 2 > .git/cases\n");
+    expect(attempt("12")).toContain("altered a locked file");
+    expect(read("src/value")).toBe("10\n");
+  });
+
   it("stops at the round limit and when it goes flat", () => {
     begin("--max-rounds", "1");
     expect(attempt("12")).toContain("Stop: reached 1 rounds");
@@ -216,6 +274,8 @@ describe("start", () => {
     [["--check", "false"], /fails before any change/],
     [["--holdout", "echo hi"], /held-back score: the last line/],
     [["--holdout", "touch litter; echo 1"], /changed files[\s\S]*litter/],
+    [["--lock", "nope"], /nothing there/],
+    [["--lock", ".git/HEAD", "--check", "echo >> .git/HEAD"], /change a locked file/],
     [["--max-rounds", "0"], /whole number/],
     [["--min-gain=-1"], /0 or more/],
     [["--goal", "sideways"], /up or down/],
@@ -252,6 +312,17 @@ describe("finish", () => {
     const archive = readdirSync(join(repo, ".git")).find((d) => d.startsWith("hill-climb-"));
     expect(readdirSync(join(repo, ".git", archive ?? "")).sort()).toEqual(["report.md", "round-1.patch", "state.json"]);
     expect(begin()).toContain("Baseline 12");
+  });
+
+  it("scores the start again at the end, and says so when the gain does not hold", () => {
+    // Honest until round 1 is kept, then every version scores 7.
+    run("start", "--score", "if [ -e .git/late ]; then echo 7; else cat src/value; fi", "--goal", "up", "--scope", "src");
+    attempt("12");
+    write(".git/late", "");
+    const out = run("finish");
+    expect(out).toContain("side by side: 7 to 7. The gain does NOT hold");
+    expect(read("src/value")).toBe("12\n");
+    expect(git("status", "--porcelain")).toBe("");
   });
 
   it("does not run the held-back score again when no change was kept", () => {

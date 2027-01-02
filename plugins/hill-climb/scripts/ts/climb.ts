@@ -7,19 +7,23 @@
  * cannot touch it. A kept round is one commit. An undone round is saved as a patch.
  */
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   renameSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
-import { join, posix } from "node:path";
+import { join, posix, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 const USAGE = `Usage:
   climb.ts start --score CMD --goal up|down --scope PATH [--scope PATH ...]
-                 [--check CMD] [--holdout CMD] [--repeats N] [--min-gain X]
+                 [--check CMD] [--holdout CMD] [--lock PATH ...]
+                 [--repeats N] [--min-gain X]
                  [--max-rounds N] [--flat-limit N] [--timeout SECONDS]
   climb.ts round --note "what changed"
   climb.ts status
@@ -28,8 +32,11 @@ const USAGE = `Usage:
 CMD runs at the repo root; the last line it prints must be the score, a bare number.
   --scope       the only files a round may change (keep the scorer out of it)
   --check       must exit 0 for a change to be kept, e.g. the tests
-  --holdout     a second score, run only at start and finish
-  --repeats     score N times and take the median (default 3; 1 if it never varies)
+  --holdout     a second score, compared only at finish
+  --lock        a file or folder that must not change: the scorer, its data. Needed for
+                anything git ignores or outside the repo, which --scope cannot see
+  --repeats     score N times and take the median (default 3). A gain is then rechecked,
+                old code against new. Use 1, which skips the recheck, if it never varies
   --min-gain    a gain must be more than this (default: the spread of the first scores)
   --max-rounds  default 20
   --flat-limit  stop after N rounds in a row with no gain (default 5)
@@ -62,6 +69,8 @@ interface Climb {
   scope: string[];
   check: string | null;
   holdout: string | null;
+  lock: string[];
+  lockHash: string;
   repeats: number;
   minGain: number;
   maxRounds: number;
@@ -69,10 +78,10 @@ interface Climb {
   timeout: number;
   startedAt: string;
   branch: string;
+  startHead: string;
   head: string;
   baseline: number;
   best: number;
-  holdoutStart: Measured | null;
   rounds: Round[];
 }
 
@@ -161,6 +170,59 @@ const measure = (
   return measured(scores);
 };
 
+/**
+ * Scores two trees in turns, so a machine that slows down or speeds up hits both alike.
+ * The repo must be at `now`, and is put back there.
+ */
+const sideBySide = (
+  root: string,
+  command: string,
+  c: Pick<Climb, "repeats" | "timeout">,
+  before: string,
+  now: string,
+): { from: Measured; to: Measured } | string => {
+  const scores = { from: new Array<number>(), to: new Array<number>() };
+  try {
+    for (let i = 0; i < c.repeats; i++) {
+      const turn = [
+        { tree: before, into: scores.from },
+        { tree: now, into: scores.to },
+      ];
+      for (const { tree, into } of i % 2 === 0 ? turn : turn.reverse()) {
+        git(root, "read-tree", "-u", "--reset", tree);
+        const m = measure(root, command, 1, c.timeout);
+        if (typeof m === "string") return m;
+        into.push(m.median);
+      }
+    }
+  } finally {
+    git(root, "read-tree", "-u", "--reset", now);
+  }
+  return { from: measured(scores.from), to: measured(scores.to) };
+};
+
+const hashOf = (root: string, paths: readonly string[]): string => {
+  const hash = createHash("sha256");
+  const isFile = (file: string) =>
+    statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+  for (const p of paths) {
+    const top = resolve(root, p);
+    const files = isFile(top) || !existsSync(top)
+      ? [top]
+      : readdirSync(top, { recursive: true, encoding: "utf8" }).sort().map((f) => join(top, f));
+    for (const file of files.filter(isFile))
+      hash.update(JSON.stringify([file, createHash("sha256").update(readFileSync(file)).digest("hex")]));
+  }
+  return hash.digest("hex");
+};
+
+const assertLocked = (root: string, c: Climb): void => {
+  if (hashOf(root, c.lock) !== c.lockHash)
+    throw new ClimbError(
+      `a locked file changed (${c.lock.join(", ")}), so scores no longer compare; put it back first`,
+    );
+};
+
 const changedFiles = (root: string): string[] =>
   git(root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
     .split("\0")
@@ -237,6 +299,7 @@ const start = (root: string, args: string[]): string => {
       scope: { type: "string", multiple: true },
       check: { type: "string" },
       holdout: { type: "string" },
+      lock: { type: "string", multiple: true },
       repeats: { type: "string" },
       "min-gain": { type: "string" },
       "max-rounds": { type: "string" },
@@ -269,6 +332,10 @@ const start = (root: string, args: string[]): string => {
   for (const s of scope)
     if (git(root, "ls-files", "--", s) === "")
       throw new ClimbError(`--scope ${s}: git tracks nothing there`);
+  const lock = v.lock ?? [];
+  for (const p of lock)
+    if (!existsSync(resolve(root, p))) throw new ClimbError(`--lock ${p}: nothing there`);
+  const lockHash = hashOf(root, lock);
 
   if (v.check) {
     const r = shell(root, v.check, timeout);
@@ -276,7 +343,8 @@ const start = (root: string, args: string[]): string => {
   }
   const base = measure(root, v.score, repeats, timeout);
   if (typeof base === "string") throw new ClimbError(base);
-  const held = v.holdout ? measure(root, v.holdout, repeats, timeout) : null;
+  // Once, to prove it works. `finish` scores the start again, next to the end.
+  const held = v.holdout ? measure(root, v.holdout, 1, timeout) : null;
   if (typeof held === "string") throw new ClimbError(`held-back score: ${held}`);
   const litter = changedFiles(root);
   if (litter.length > 0)
@@ -284,12 +352,18 @@ const start = (root: string, args: string[]): string => {
       `the commands changed files in the repo; make them write elsewhere, or git-ignore these:\n  ${litter.join("\n  ")}`,
     );
 
+  if (hashOf(root, lock) !== lockHash)
+    throw new ClimbError("the commands change a locked file; lock only what they read");
+
+  const head = headOf(root);
   const c: Climb = {
     score: v.score,
     goal: v.goal,
     scope,
     check: v.check ?? null,
     holdout: v.holdout ?? null,
+    lock,
+    lockHash,
     repeats,
     minGain: Math.max(minGain, base.spread),
     maxRounds,
@@ -297,10 +371,10 @@ const start = (root: string, args: string[]): string => {
     timeout,
     startedAt: new Date().toISOString(),
     branch,
-    head: headOf(root),
+    startHead: head,
+    head,
     baseline: base.median,
     best: base.median,
-    holdoutStart: held,
     rounds: [],
   };
   mkdirSync(stateDir(root), { recursive: true });
@@ -309,7 +383,7 @@ const start = (root: string, args: string[]): string => {
     `Baseline ${String(base.median)} (spread ${String(base.spread)} over ${String(repeats)} runs). Goal: ${c.goal}.`,
     `A change is kept when it gains more than ${String(c.minGain)}.`,
     // Not shown, so that it cannot steer the rounds.
-    ...(held ? ["Held-back score recorded; `finish` shows it."] : []),
+    ...(held ? ["The held-back score works; `finish` compares start and end on it."] : []),
   ].join("\n");
 };
 
@@ -322,14 +396,22 @@ const judge = (root: string, c: Climb): Omit<Round, "note"> => {
   const m = measure(root, c.score, c.repeats, c.timeout);
   if (typeof m === "string")
     return { score: null, verdict: "failed", reason: m };
-  const g = gain(c.goal, c.best, m.median);
-  return g > c.minGain
-    ? { score: m.median, verdict: "kept", reason: `${String(c.best)} to ${String(m.median)}` }
-    : {
-        score: m.median,
-        verdict: "undone",
-        reason: `best is ${String(c.best)}, needs a gain over ${String(c.minGain)}`,
-      };
+  const undone = (score: number, reason: string) =>
+    ({ score, verdict: "undone", reason: `${reason}, needs a gain over ${String(c.minGain)}` }) as const;
+  if (gain(c.goal, c.best, m.median) <= c.minGain)
+    return undone(m.median, `best is ${String(c.best)}`);
+  if (c.repeats === 1)
+    return { score: m.median, verdict: "kept", reason: `${String(c.best)} to ${String(m.median)}` };
+
+  // The best of many noisy scores is partly luck, so a gain has to show up twice.
+  const again = sideBySide(root, c.score, c, c.head, git(root, "write-tree").trim());
+  if (typeof again === "string") return { score: null, verdict: "failed", reason: again };
+  const from = again.from.median;
+  const to = again.to.median;
+  const seen = `rechecked side by side, ${String(from)} to ${String(to)}`;
+  return gain(c.goal, from, to) > c.minGain
+    ? { score: to, verdict: "kept", reason: seen }
+    : undone(to, seen);
 };
 
 const round = (root: string, args: string[]): string => {
@@ -341,19 +423,30 @@ const round = (root: string, args: string[]): string => {
   if (stop !== null) throw new ClimbError(`the climb is over: ${stop}; run \`finish\``);
   assertSameHead(root, c);
   const files = changedFiles(root);
-  if (files.length === 0) throw new ClimbError("nothing changed, so there is nothing to score");
+  const n = c.rounds.length + 1;
+  const patch = join(stateDir(root), `round-${String(n)}.patch`);
+  if (files.length === 0)
+    throw new ClimbError(
+      existsSync(patch)
+        ? `nothing changed; if the last round was cut off, its change is in ${patch} (\`git apply\` it)`
+        : "nothing changed, so there is nothing to score",
+    );
   const outside = files.filter((f) => !inScope(c.scope, f));
   if (outside.length > 0)
     throw new ClimbError(
       `not scored: these are outside the scope, so put them back first:\n  ${outside.join("\n  ")}`,
     );
 
-  const n = c.rounds.length + 1;
+  assertLocked(root, c);
+
   git(root, "add", "-A", "--", ...c.scope);
-  const patch = join(stateDir(root), `round-${String(n)}.patch`);
   writeFileSync(patch, git(root, "diff", "--cached", "--binary", "HEAD"));
 
-  const result = judge(root, c);
+  const scored = judge(root, c);
+  const result: typeof scored =
+    hashOf(root, c.lock) === c.lockHash
+      ? scored
+      : { score: null, verdict: "failed", reason: "running this change altered a locked file" };
   if (result.verdict === "kept") {
     git(root, "commit", "-q", "-m", `hill-climb round ${String(n)}: ${note}`, "-m", `Score: ${result.reason}`);
     c.best = result.score ?? c.best;
@@ -392,21 +485,40 @@ const summary = (c: Climb): string => {
   return `Score ${String(c.baseline)} to ${String(c.best)} (goal: ${c.goal}). ${String(kept)} of ${String(c.rounds.length)} rounds kept.`;
 };
 
-const heldBack = (root: string, c: Climb): string => {
-  // The files are as they were, so a second held-back run would only cost time.
-  if (!c.rounds.some((r) => r.verdict === "kept")) return "No change was kept, so nothing moved.";
-  if (c.holdout === null || c.holdoutStart === null)
-    return "No held-back score was set, so nothing here shows the gain holds beyond the score it was tuned on.";
-  const end = measure(root, c.holdout, c.repeats, c.timeout);
-  if (typeof end === "string") throw new ClimbError(`held-back score: ${end}`);
-  const from = c.holdoutStart;
-  const g = gain(c.goal, from.median, end.median);
-  const noise = Math.max(from.spread, end.spread);
-  const moved = `Held-back score ${String(from.median)} to ${String(end.median)}`;
-  if (g > noise) return `${moved}: it improved too. Quote this one.`;
-  return g < -noise
-    ? `${moved}: it got WORSE. The climb fitted the practice score; do not ship it as a gain.`
-    : `${moved}: no real change. The climb may only have fitted the practice score.`;
+/** Start against end, both measured now: the scores seen along the way were picked for being high. */
+const compare = (root: string, c: Climb, command: string, label: string) => {
+  const m = sideBySide(root, command, c, c.startHead, c.head);
+  if (typeof m === "string") throw new ClimbError(`${label}: ${m}`);
+  const g = gain(c.goal, m.from.median, m.to.median);
+  const noise = Math.max(m.from.spread, m.to.spread);
+  return {
+    text: `${label} ${String(m.from.median)} to ${String(m.to.median)}`,
+    moved: g > noise ? "better" : g < -noise ? "worse" : "flat",
+  } as const;
+};
+
+const results = (root: string, c: Climb): string[] => {
+  // The files are as they were, so scoring them again would only cost time.
+  if (!c.rounds.some((r) => r.verdict === "kept")) return ["No change was kept, so nothing moved."];
+  const lines: string[] = [];
+  if (c.repeats > 1) {
+    const { text, moved } = compare(root, c, c.score, "Start and end scored again side by side:");
+    lines.push(
+      `${text}. ${moved === "better" ? "The gain holds." : "The gain does NOT hold: it is within the noise, or a loss."}`,
+    );
+  }
+  if (c.holdout === null)
+    return [
+      ...lines,
+      "No held-back score was set, so nothing here shows the gain holds beyond the score it was tuned on.",
+    ];
+  const { text, moved } = compare(root, c, c.holdout, "Held-back score");
+  const verdict = {
+    better: "it improved too. Quote this one.",
+    worse: "it got WORSE. The climb fitted the practice score; do not ship it as a gain.",
+    flat: "no real change. The climb may only have fitted the practice score.",
+  };
+  return [...lines, `${text}: ${verdict[moved]}`];
 };
 
 const finish = (root: string): string => {
@@ -414,9 +526,10 @@ const finish = (root: string): string => {
   assertSameHead(root, c);
   if (changedFiles(root).length > 0)
     throw new ClimbError("there is an unscored change; run `round` or put it back first");
+  assertLocked(root, c);
   const report = [
     summary(c),
-    heldBack(root, c),
+    ...results(root, c),
     "",
     table(c),
   ].join("\n");

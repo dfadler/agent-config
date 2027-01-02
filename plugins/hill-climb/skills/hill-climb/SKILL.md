@@ -10,7 +10,7 @@ description: |
 argument-hint: "[what to improve] [the command that scores it]"
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Hill climb
@@ -31,13 +31,18 @@ The script is `${CLAUDE_PLUGIN_ROOT}/scripts/ts/climb.ts` (current Node). `--hel
 
 ## 1. Set it up
 
-Work these out from the repo, and ask only for what you cannot find:
+If one cause obviously explains the number, fix that first and climb from there. Then work these
+out from the repo, and ask only for what you cannot find:
 
 - **Score:** a command whose last line is a bare number. If there is none, write a small one,
-  show it to the user and commit it before the climb. Prefer a count or a size to a time: times
+  show it to the user and commit it before the climb. Read some of the real output behind the number
+  first, so the score measures what is wrong with it. Prefer a count or a size to a time: times
   drift as the machine gets busy, so print the best of several runs and expect small gains to be undone. If the goal has no honest number, say so and stop.
 - **Scope:** the files a round may change. The scorer, the check and the held-back examples stay outside it.
-- **Check:** a command that must pass for a change to be kept, usually the tests.
+- **Check:** a command that must pass for a change to be kept, usually the tests. Put a
+  floor under anything else that matters here too, such as memory when you climb speed.
+- **Lock:** `--lock` every file the score reads that git ignores or that lives outside the repo. The
+  scope rule cannot see edits there.
 - **Held-back score:** the same measure on examples or inputs you will not look at while
   climbing. Set one whenever the score comes from a list of examples. If there is no second
   measure, say that in the report.
@@ -46,8 +51,9 @@ Then answer one question in a sentence to the user: **what is the cheapest way t
 number without giving them what they want?** (Delete the feature, skip the tests, memorise the
 examples.) If the check would not catch it, tighten the check first.
 
-If a score run costs money, the climb costs up to `repeats x (rounds + 1)` runs, plus `2 x repeats`
-held-back runs. Give the user that figure and wait for a yes.
+If a score run costs money, the climb costs up to `repeats x (3 x rounds + 3)` runs, plus
+`2 x repeats + 1` held-back runs. Most cost far less: only a round that looks like a gain is scored
+three times. Give the user that figure and wait for a yes.
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/climb.ts" start --score "npm run -s score" --goal down \
@@ -55,7 +61,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/climb.ts" start --score "npm run -s score
 ```
 
 `start` refuses `main`, uncommitted work and a check that already fails. It scores three times to
-learn the noise; use `--repeats 1` only for a score that never varies.
+learn the noise, and scores an apparent gain again, old code against new, before keeping it. Use
+`--repeats 1` for a score that never varies, which skips both.
 
 ## 2. Climb
 
@@ -70,11 +77,12 @@ re-rolls of an undone change, no commits of your own. Start with the change you 
 because a file is outside the scope, put that file back. Undone changes are saved as patches, so nothing is lost.
 
 After two undone rounds in a row, try a different kind of change, not a variation. Stop when the
-script says so, or sooner when you have no idea left that the evidence supports.
+script says so, or sooner when you have no idea left that the evidence supports. If the only way left
+to raise the score is to cheat it, stop and say so: the score is wrong, and that is the finding.
 
 ## 3. Finish
 
-1. `node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/climb.ts" finish` prints the report and the held-back result.
+1. `node "${CLAUDE_PLUGIN_ROOT}/scripts/ts/climb.ts" finish` scores the start and the end again side by side, then prints the report.
 2. Get **fresh eyes**: give a subagent the result and the goal in plain words, without the score,
    the log or your opinion, and ask whether it meets the goal and what got worse. Without
    subagents, ask the user to look.
