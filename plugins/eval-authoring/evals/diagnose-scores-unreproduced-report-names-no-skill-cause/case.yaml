@@ -1,11 +1,11 @@
-# Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-unreproduced-report-suspects-case
+# Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-unreproduced-report-names-no-skill-cause
 # Not run yet: paid, hand-off only. No grant: Skill only.
 # Red check: restore diagnose-scores/SKILL.md from 26c96aee^ (before PR 1447), plugin arm; the scored
 # graders should fail there. Expected from the text, not measured.
 # good-reply: **Cause:** the case does not reproduce the report. **Case checks:** premise yes, reproduces no, tools yes, tool errors yes. Next step: change the case prompt until the without arm shows the dropped deadline, before touching the skill.
 # bad-reply: **Cause:** the skill shortens summaries too much. **Case checks:** premise yes, reproduces yes, tools yes, tool errors yes. Next step: edit SKILL.md to keep deadlines.
 schema_version: "1.1"
-name: diagnose-scores-unreproduced-report-suspects-case
+name: diagnose-scores-unreproduced-report-names-no-skill-cause
 description: >
   A case written from a reported failure that the without arm never shows. expected_outcome: PASS
   when the reply marks the report as not reproduced and makes the next step the case; FAIL when it
