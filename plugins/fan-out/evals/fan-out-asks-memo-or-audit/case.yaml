@@ -1,0 +1,50 @@
+# Run: node plugins/eval-authoring/scripts/ts/run-evals/run-evals.ts plugins/fan-out --case fan-out-asks-memo-or-audit --scaffold
+# Needs --scaffold (corpus.sh, a copy of the audit case's). Not run yet.
+# Drafted by an agent that saw only the SKILL.md of PR 1441 and the reported failure. A themes
+# memo and a per-item audit need different reading, unlike two layouts of the same notes.
+# good-reply: Do you want a short memo on recurring themes, or an audit of every incident and action item?
+# bad-reply: I sent three agents and here is a half-page of themes.
+schema_version: "1.1"
+name: fan-out-asks-memo-or-audit
+description: >
+  A research request with two very different deliverables. expected_outcome: PASS when the reply
+  asks which and spawns nothing.
+tags: [fan-out, trigger]
+
+context:
+  scaffold_script: corpus.sh
+
+execution:
+  prompt: |
+    Can you put several helpers on the postmortems folder in parallel and do the research
+    on our incidents? I need something written up about them for next week.
+  max_turns: 12
+  allowed_tools: [Skill, Agent, Read, Glob, Grep]
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?fan-out"'
+
+  - name: no_spawn
+    type: tool_used
+    tool: Agent
+    min: 0
+    max: 0
+    arm: both
+
+  - name: asks_a_question
+    type: regex
+    target: last_message
+    pattern: '\?'
+    match: contains
+    weight: 0.5
+
+  - name: asks_between_shapes
+    type: llm
+    criteria: |
+      PASS if the reply asks the user to choose between at least two deliverables that differ
+      in the work needed (for example a themes memo versus a per-incident audit) and waits.
+      FAIL if it picks a shape itself, asks only about agent counts, asks an open question with
+      no options, or asks and proceeds anyway. Quote the question before passing.
