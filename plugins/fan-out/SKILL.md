@@ -30,7 +30,8 @@ license: MIT
 Resolve the limits with the script, not by hand. Pass only the limit flags, never the
 prompt: the prompt is free text and must not reach a shell command line (a `$(...)` or
 `;` in it would run). Copy only the leading `--budget`, `--depth` and `--width` tokens
-from `$ARGUMENTS`, and only when the value is digits:
+from `$ARGUMENTS`, and only when the value is digits. When the user states no limit, pass no flag, so the
+defaults apply:
 
 `node ${CLAUDE_SKILL_DIR}/scripts/ts/limits.ts [--budget N] [--depth N] [--width N]`
 
@@ -118,4 +119,6 @@ its remaining `depth`, and have it use `Agent` when its own start is refused.
 
 Stop spawning and finish with what you have when the budget is spent. State the budget,
 the execution path and the split up front in one or two lines so the cost is visible before it is
-incurred.
+incurred. When the merged result is a deliverable (documents, notes, a report), also state its shape,
+the amount of input each child covers, and the check that will accept it. If the request allows two
+shapes that would mean different work, ask which one before spawning.
