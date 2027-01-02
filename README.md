@@ -22,9 +22,9 @@ automatically, with no per-project copy to keep in sync.
   manifest `name`, which is what makes skills resolve as `<plugin-name>:<skill>`.
   - `accessibility-skills/` — WCAG 2.2 code review for web markup and CSS, graded
     with an evidence-basis/severity system.
-  - `ask-form/` — ask several questions at once as a form: inline in chat where the
-    host has a widget tool, otherwise a local HTML page whose Copy button returns the
-    answers as one block to paste into chat.
+  - `ask-form/` — ask several questions at once as a form: a native question dialog
+    or an inline form where the host has one, otherwise a local HTML page whose Copy
+    button returns the answers as one block to paste into chat.
   - `code-review/` — `review-branch` skill: an adversarial review of the checked-out
     branch with serious findings re-checked before reporting. Needs
     `adversarial-reviewer`.

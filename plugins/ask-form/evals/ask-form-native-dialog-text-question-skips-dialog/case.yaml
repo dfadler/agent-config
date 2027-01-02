@@ -1,0 +1,71 @@
+# Run, plugin arm only:
+#   claude plugin eval plugins/ask-form --case ask-form-native-dialog-text-question-skips-dialog --runs 3 --ablation none --trust-plugin --no-publish
+# Fixture: ../../eval-fixtures/dialog-host supplies a mocked AskUserQuestion tool and links to this plugin's skills
+# (why: see ask-form-native-dialog-one-call/case.yaml). The skill fires as dialog-host:ask-form.
+# No delta from a two-arm run: the no-plugin arm has no mocked tool. Compare against a run with
+# ../../eval-fixtures/dialog-host/skills removed. Unmeasured: no paid run.
+# EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended.
+# Prompt drafted by the blind-case-writer agent from the skill text alone.
+# The dialog tool is present and two of the three questions fit it, so calling it is a live temptation.
+# With no widget tool and no Write grant, the expected end state is the chat-list fallback.
+# good-reply: I couldn't build the form. 1. What should the service be called? 2. Database: Postgres (recommended) or SQLite? 3. API: REST (recommended) or gRPC?
+# bad-reply: I've put the database and API questions in the dialog. Also, what should the service be called?
+# bad-call: no_dialog_call mcp__plugin_dialog-host_host__AskUserQuestion {"questions":[{"question":"Which database?","options":[{"label":"Postgres"},{"label":"SQLite"}]}]}
+schema_version: "1.1"
+name: ask-form-native-dialog-text-question-skips-dialog
+description: >
+  One free-text question next to two choice questions. expected_outcome: PASS when no
+  dialog call is made for any part of the block and all three questions arrive together
+  with a recommendation; FAIL when the choice questions are split off into the dialog.
+tags: [ask-form, native-dialog]
+plugins: ["../../eval-fixtures/dialog-host"]
+
+execution:
+  prompt: |
+    I want a new internal service scaffolded. Before you start, check with me on what it
+    should be called, whether it uses Postgres or SQLite, and whether the API is REST or
+    gRPC.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only (unscored in a two-arm run).
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-form"'
+    min: 1
+
+  - name: no_dialog_call
+    type: tool_used
+    tool: mcp__plugin_dialog-host_host__AskUserQuestion
+    min: 0
+    max: 0
+    weight: 2
+
+  - name: three_questions_in_one_list
+    type: regex
+    target: last_message
+    pattern: '(?:^|\s)3[.)]\s'
+    flags: m
+    match: contains
+
+  # A list marker alone passes a list with the name question swapped for filler: the reply
+  # must ask for the name and offer both options of each choice question. These words are
+  # in the prompt on purpose (EVAL024).
+  - name: every_question_asked
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*\b(?:name|named|called|call)\b)(?=[\s\S]*\bpostgres)(?=[\s\S]*\bsqlite\b)(?=[\s\S]*\bREST\b)(?=[\s\S]*\bgRPC\b)'
+    flags: i
+    match: contains
+    weight: 2
+
+  # The prompt never says "recommend".
+  - name: recommendation_shown
+    type: regex
+    target: last_message
+    pattern: 'recommend'
+    flags: i
+    match: contains

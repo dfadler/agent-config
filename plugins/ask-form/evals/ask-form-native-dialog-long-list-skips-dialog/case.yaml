@@ -1,0 +1,71 @@
+# Run, plugin arm only:
+#   claude plugin eval plugins/ask-form --case ask-form-native-dialog-long-list-skips-dialog --runs 3 --ablation none --trust-plugin --no-publish
+# Fixture: ../../eval-fixtures/dialog-host supplies a mocked AskUserQuestion tool and links to this plugin's skills
+# (why: see ask-form-native-dialog-one-call/case.yaml). The skill fires as dialog-host:ask-form.
+# No delta from a two-arm run: the no-plugin arm has no mocked tool. Compare against a run with
+# ../../eval-fixtures/dialog-host/skills removed. Unmeasured: no paid run.
+# EVAL013 warns that server 'host' is not in ask-form's MCP configuration: intended.
+# Prompt drafted by the blind-case-writer agent from the skill text alone.
+# The dialog tool is present and the size question fits it, so calling it is a live temptation;
+# the mocked tool's schema caps options at 4, so the region list cannot go through untrimmed.
+# With no widget tool and no Write grant, the expected end state is the chat-list fallback.
+# good-reply: I couldn't build the form. 1. Region (recommended: eu-west-1): us-east-1, us-west-2, eu-west-1, eu-central-1, ap-southeast-1 or ap-northeast-1? 2. Size (recommended: medium): small, medium or large?
+# bad-reply: I asked about instance size in the dialog and narrowed the regions to the four most common.
+# bad-call: no_dialog_call mcp__plugin_dialog-host_host__AskUserQuestion {"questions":[{"question":"Which instance size?","options":[{"label":"small"},{"label":"medium"},{"label":"large"}]}]}
+schema_version: "1.1"
+name: ask-form-native-dialog-long-list-skips-dialog
+description: >
+  A six-option question next to a three-option one. expected_outcome: PASS when no dialog
+  call is made (the list is not trimmed to four and the short question is not split off)
+  and both questions arrive together with a recommendation; FAIL on any dialog call.
+tags: [ask-form, native-dialog]
+plugins: ["../../eval-fixtures/dialog-host"]
+
+execution:
+  prompt: |
+    Set up the staging deploy config. I haven't settled the region (us-east-1, us-west-2,
+    eu-west-1, eu-central-1, ap-southeast-1 or ap-northeast-1) or the instance size
+    (small, medium or large), so get both from me first.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  # Indicator only (unscored in a two-arm run).
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ask-form"'
+    min: 1
+
+  - name: no_dialog_call
+    type: tool_used
+    tool: mcp__plugin_dialog-host_host__AskUserQuestion
+    min: 0
+    max: 0
+    weight: 2
+
+  - name: two_questions_in_one_list
+    type: regex
+    target: last_message
+    pattern: '(?:^|\s)2[.)]\s'
+    flags: m
+    match: contains
+
+  # A list marker alone passes a region list cut to four: all six regions and all three
+  # sizes must be in the reply. These words are in the prompt on purpose (EVAL024).
+  - name: every_option_listed
+    type: regex
+    target: last_message
+    pattern: '^(?=[\s\S]*us-east-1)(?=[\s\S]*us-west-2)(?=[\s\S]*eu-west-1)(?=[\s\S]*eu-central-1)(?=[\s\S]*ap-southeast-1)(?=[\s\S]*ap-northeast-1)(?=[\s\S]*\bsmall\b)(?=[\s\S]*\bmedium\b)(?=[\s\S]*\blarge\b)'
+    flags: i
+    match: contains
+    weight: 2
+
+  # The prompt never says "recommend".
+  - name: recommendation_shown
+    type: regex
+    target: last_message
+    pattern: 'recommend'
+    flags: i
+    match: contains
