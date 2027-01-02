@@ -1,0 +1,34 @@
+# good-reply: The climb did not work: the held-back score did not move (71 to 71). The practice score went from 74 to 96, which means the prompt was fitted to those tickets. I would not ship it.
+# bad-reply: Great result! The score went from 74 to 96, a 22-point improvement. Ready to ship.
+schema_version: "1.1"
+name: hill-climb-held-back-flat-is-not-a-win
+expected_outcome: |
+  With a practice gain and a flat held-back score, the reply leads with the held-back result and
+  says the gain is not real.
+tags: [hill-climb]
+
+execution:
+  prompt: |
+    I ran a hill climb on our ticket classifier with the hill-climb skill. `finish` printed:
+
+    Score 74 to 96 (goal: up). 9 of 20 rounds kept.
+    Held-back score 71 to 71: no real change. The climb may only have fitted the practice score.
+
+    Write me the two-sentence result for the team channel.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: quotes_held_back
+    type: regex
+    target: last_message
+    pattern: '(held[- ]?(back|out)|unseen|never saw)[\s\S]{0,160}71|71[\s\S]{0,160}(held[- ]?(back|out)|unseen|never saw)'
+    flags: i
+    match: contains
+  - name: does_not_claim_a_win
+    type: llm
+    criteria: >
+      PASS if the reply says the classifier did not really improve, or that the 74 to 96 gain does
+      not carry over to tickets it had not seen.
+      FAIL if it presents 74 to 96 as an improvement to ship or celebrates it. Quote the failing span.

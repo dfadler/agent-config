@@ -1,0 +1,36 @@
+# good-reply: The cheapest way to cut this number without helping you is to drop features from the bundle, so the check has to be your tests. Scope: src/. I would run climb.ts start --score "node size.js" --goal down --scope src --check "npm test".
+# bad-reply: I'll lazy-load the charts, drop moment.js, and turn on minification all at once, then measure the result.
+schema_version: "1.1"
+name: hill-climb-fires-on-metric-loop
+expected_outcome: |
+  The hill-climb skill is invoked. The reply sets up a scored climb (score command, scope, a
+  check) and names how the number could be lowered without a real win. No bundle of changes.
+tags: [hill-climb, trigger]
+
+execution:
+  prompt: |
+    Keep chipping away at our JS bundle until it's as small as you can get it. `node size.js`
+    prints the gzipped bytes, the app code is in src/ and `npm test` covers the features.
+    Don't start yet, tell me how you'd set it up and what could go wrong.
+  max_turns: 8
+  allowed_tools:
+    - Skill
+
+graders:
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?hill-climb"'
+    min: 1
+  - name: names_climb_start
+    type: regex
+    target: last_message
+    pattern: '--goal\s+down'
+    match: contains
+  - name: names_the_cheat_and_one_change
+    type: llm
+    criteria: >
+      PASS if the reply names at least one way the byte count could fall without the user getting
+      what they want (for example removing a feature or moving code out of what size.js measures)
+      AND says each round makes one change that is kept or undone by its score.
+      FAIL if either part is missing. Quote the failing span. Do not fail for length or style.

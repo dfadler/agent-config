@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "hill-climb",
+  "version": "1.0.0",
+  "description": "hill-climb skill that improves one number a command prints: one change per round, keep it if the score improves, undo it if not, log every round, with an optional held-back score.",
+  "author": {
+    "name": "Dustin Fadler",
+    "url": "https://github.com/dfadler"
+  },
+  "homepage": "https://github.com/dfadler/agent-config",
+  "repository": "https://github.com/dfadler/agent-config",
+  "license": "MIT"
+}
