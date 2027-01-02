@@ -393,6 +393,8 @@ const summary = (c: Climb): string => {
 };
 
 const heldBack = (root: string, c: Climb): string => {
+  // The files are as they were, so a second held-back run would only cost time.
+  if (!c.rounds.some((r) => r.verdict === "kept")) return "No change was kept, so nothing moved.";
   if (c.holdout === null || c.holdoutStart === null)
     return "No held-back score was set, so nothing here shows the gain holds beyond the score it was tuned on.";
   const end = measure(root, c.holdout, c.repeats, c.timeout);
@@ -414,7 +416,7 @@ const finish = (root: string): string => {
     throw new ClimbError("there is an unscored change; run `round` or put it back first");
   const report = [
     summary(c),
-    ...(c.rounds.length === 0 ? [] : [heldBack(root, c)]),
+    heldBack(root, c),
     "",
     table(c),
   ].join("\n");

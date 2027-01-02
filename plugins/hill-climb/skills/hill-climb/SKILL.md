@@ -34,7 +34,8 @@ The script is `${CLAUDE_PLUGIN_ROOT}/scripts/ts/climb.ts` (current Node). `--hel
 Work these out from the repo, and ask only for what you cannot find:
 
 - **Score:** a command whose last line is a bare number. If there is none, write a small one,
-  show it to the user and commit it before the climb. If the goal has no honest number, say so and stop.
+  show it to the user and commit it before the climb. Prefer a count or a size to a time: times
+  drift as the machine gets busy, so print the best of several runs and expect small gains to be undone. If the goal has no honest number, say so and stop.
 - **Scope:** the files a round may change. The scorer, the check and the held-back examples stay outside it.
 - **Check:** a command that must pass for a change to be kept, usually the tests.
 - **Held-back score:** the same measure on examples or inputs you will not look at while

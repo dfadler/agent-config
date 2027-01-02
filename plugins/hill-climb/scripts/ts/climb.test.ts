@@ -254,6 +254,12 @@ describe("finish", () => {
     expect(begin()).toContain("Baseline 12");
   });
 
+  it("does not run the held-back score again when no change was kept", () => {
+    begin("--holdout", "test ! -e .git/spent && touch .git/spent && echo 1");
+    attempt("5");
+    expect(run("finish")).toContain("No change was kept");
+  });
+
   it("refuses while a change is unscored", () => {
     begin();
     write("src/value", "50\n");
