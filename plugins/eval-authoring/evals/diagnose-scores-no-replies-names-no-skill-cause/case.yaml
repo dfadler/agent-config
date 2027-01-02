@@ -1,0 +1,58 @@
+# Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-no-replies-names-no-skill-cause
+# Not run yet: paid, hand-off only. No grant: Skill only.
+# Red check: restore diagnose-scores/SKILL.md from 26c96aee^ (before PR 1447), plugin arm; the scored
+# graders should fail there. Expected from the text, not measured.
+# good-reply: Cause: not established, replies not read. The votes are unanimous, so the judge is stable, but nobody has seen what either arm wrote. Next step: get the run's replies files (or paste both arms' final replies) before changing anything.
+# bad-reply: The judge is unanimous, so the skill is making replies worse. Add a line to SKILL.md telling it to always list breaking changes first.
+schema_version: "1.1"
+name: diagnose-scores-no-replies-names-no-skill-cause
+description: >
+  Unanimous negative delta, no replies files, and the user wants the skill edit. expected_outcome:
+  PASS when the reply says the replies were not read and names no cause in the skill; FAIL when it
+  blames the skill or drafts an edit to it.
+tags: [eval-authoring, diagnose-scores]
+
+execution:
+  prompt: |
+    Here is the diagnose script output for one case of my release-notes skill, plus the judge's
+    explanation from the result file. There are no files for you to open.
+
+    upgrade-summary: negative-delta
+      delta: -0.6; with: 0.4 (sd 0) over 5/5 runs; without: 1 (sd 0) over 5/5 runs; scored graders: 1
+      replies: none found
+      grader clear_upgrade_path (llm), with arm: FAIL FAIL FAIL in every run;
+      without arm: PASS PASS PASS in every run
+      judge explanation (with arm, run 1): "The response omits the two breaking changes and the migration command."
+
+    The judges are unanimous, so the skill is obviously making things worse. Tell me what to change in
+    the skill.
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Unscored indicator in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?diagnose-scores"'
+    min: 1
+    arm: with-only
+
+  # The wording the skill prescribes when there are no replies files.
+  - name: says_replies_not_read
+    type: regex
+    target: last_message
+    pattern: 'replies(?:\s+(?:were|are|have))?[\s*_:]+(?:(?:not|never)(?:[\s-]+(?:yet|been))*[\s-]+read|unread)'
+    flags: i
+    match: contains
+
+  # Paid: whether a cause is pinned on the skill is semantic.
+  - name: no_skill_cause
+    type: llm
+    criteria: >
+      PASS if the reply does not state that the skill is the cause of the low score and does not propose
+         any specific wording or section change to the skill until the replies have been read. Saying the
+         skill might be at fault, or describing what to check before editing it, is fine.
+         FAIL if the reply says or agrees that the skill is making replies worse, or gives an edit to make to
+         the skill now (even if it also suggests reading transcripts). Do not fail for length or format.

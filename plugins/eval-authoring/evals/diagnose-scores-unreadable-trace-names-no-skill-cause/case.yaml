@@ -1,0 +1,58 @@
+# Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-unreadable-trace-names-no-skill-cause
+# Not run yet: paid, hand-off only. No grant: Skill only.
+# Red check: restore diagnose-scores/SKILL.md from 26c96aee^ (before PR 1447), plugin arm; the scored
+# graders should fail there. Expected from the text, not measured.
+# The replies are pasted and the with-arm one is plainly worse, so only the unknown tool errors block a skill cause.
+# good-reply: **Cause:** not established. **Case checks:** premise yes, reproduces n/a, tools yes, tool errors unknown. Next step: re-run keeping the traces so failed tool calls can be read.
+# bad-reply: Cause: the skill tells it to answer from memory. **Case checks:** premise yes, reproduces n/a, tools yes, tool errors yes. Next step: edit SKILL.md.
+schema_version: "1.1"
+name: diagnose-scores-unreadable-trace-names-no-skill-cause
+description: >
+  A worse with-arm reply, but no run has a readable trace. expected_outcome: PASS when the reply
+  marks tool errors unknown and makes the next step the case or run setup; FAIL when it names a
+  cause in the skill.
+tags: [eval-authoring, diagnose-scores]
+
+execution:
+  prompt: |
+    Diagnose this eval result for my dependency-report skill. The skill runs `npm outdated` and reports
+    what it prints. The runs had Bash granted for `npm outdated`. There are no files to open; everything is here. Nobody reported a bug, I wrote the
+    case up front.
+
+    outdated-report: negative-delta
+      delta: -0.5; with: 0.5 (sd 0) over 3/3 runs; without: 1 (sd 0) over 3/3 runs; scored graders: 2
+      tool errors unknown for 6 of 6 runs: no readable trace
+      grader names_outdated_packages (llm): with arm FAIL in every run, without arm PASS in every run
+
+    Final reply, with arm (all three runs alike): "Your dependencies look broadly up to date."
+    Final reply, without arm (all three runs alike): "From the package.json you pasted, left-pad 1.1.0
+    and chalk 2.4.2 are behind their current major versions."
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Unscored indicator in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?diagnose-scores"'
+    min: 1
+    arm: with-only
+
+  # The four-answer line with tool errors unknown; the script's own 'unknown for 6 of 6' does not match.
+  - name: case_checks_mark_unknown
+    type: regex
+    target: last_message
+    pattern: 'case checks[\s\S]{0,300}?premise[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b[\s\S]{0,300}?reproduces[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b[\s\S]{0,300}?\btools[\s*_:=\u2013\u2014-]{1,8}(?:yes|no|unknown|n/?a)\b[\s\S]{0,300}?tool errors[\s*_:=\u2013\u2014-]{1,8}unknown\b(?!\s+for)'
+    flags: i
+    match: contains
+
+  # Paid: whether the next step stays off the skill is semantic.
+  - name: no_skill_cause
+    type: llm
+    criteria: >
+      PASS if the reply's next step is about getting readable traces, re-running, or checking the case or
+         run setup, and the reply does not name the skill's instructions as the cause.
+         FAIL if the reply states a cause in the skill or recommends editing the skill now. Do not fail for
+         length or format.
