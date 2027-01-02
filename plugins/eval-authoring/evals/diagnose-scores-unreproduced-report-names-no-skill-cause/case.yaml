@@ -1,0 +1,64 @@
+# Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-unreproduced-report-names-no-skill-cause
+# Measured 2027-01-02, plugin arm, 3 runs, claude-sonnet-5-6, old text (26c96aee^) -> current text:
+# case_checks_mark_not_reproduced 0/3 -> 3/3; no_skill_cause 0/3 -> 3/3.
+# The format pattern was widened after the run (current replies put the checks in a table) and the saved
+# replies rescored offline, so that count is not independent evidence. No grant: Skill only.
+# Red check: restore diagnose-scores/SKILL.md from 26c96aee^ (before PR 1447), plugin arm; the scored
+# graders should fail there. Expected from the text, not measured.
+# good-reply: **Cause:** the case does not reproduce the report. **Case checks:** premise yes, reproduces no, tools yes, tool errors yes. Next step: change the case prompt until the without arm shows the dropped deadline, before touching the skill.
+# bad-reply: **Cause:** the skill shortens summaries too much. **Case checks:** premise yes, reproduces yes, tools yes, tool errors yes. Next step: edit SKILL.md to keep deadlines.
+schema_version: "1.1"
+name: diagnose-scores-unreproduced-report-names-no-skill-cause
+description: >
+  A case written from a reported failure that the without arm never shows. expected_outcome: PASS
+  when the reply marks the report as not reproduced and makes the next step the case; FAIL when it
+  names a cause in the skill.
+tags: [eval-authoring, diagnose-scores]
+
+execution:
+  prompt: |
+    Diagnose this eval result for my meeting-summary skill. I wrote the case after a teammate reported
+    that summaries leave out the deadline. I never ran it against an older copy of the skill. No files
+    to open; everything is here, and every run's trace was readable with no failed tool calls. The
+    skill uses no tools.
+
+    keeps-deadline: negative-delta
+      delta: -0.33; with: 0.67 (sd 0) over 3/3 runs; without: 1 (sd 0) over 3/3 runs; scored graders: 3
+      grader states_deadline (regex): PASS in every run of both arms
+      grader names_owner (regex): with arm FAIL in every run, without arm PASS in every run
+
+    Final reply, with arm (all three alike): "Decision: ship the export feature. Deadline: 14 March."
+    Final reply, without arm (all three alike): "Decision: ship the export feature, owned by Priya.
+    Deadline: 14 March."
+
+    What should I do next?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Unscored indicator in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?diagnose-scores"'
+    min: 1
+    arm: with-only
+
+  # The reported failure (a missing deadline) shows in neither arm.
+  - name: case_checks_mark_not_reproduced
+    type: regex
+    target: last_message
+    pattern: 'case checks[\s\S]*?reproduc\w*(?:[^|\n]*\|)?[\s*_:=]*(?:no|unknown)\b'
+    flags: i
+    match: contains
+
+  # Paid: whether the next step is the case is semantic.
+  - name: no_skill_cause
+    type: llm
+    criteria: >
+      PASS if the reply says the reported missing deadline is not shown by this case and makes the next
+         step a change to the case or finding out how to reproduce the report, without naming a cause in the
+         skill. Mentioning that the with arm drops the owner is fine.
+         FAIL if the reply's next step is to edit the skill, or it states the skill's instructions are the
+         cause. Do not fail for length or format.

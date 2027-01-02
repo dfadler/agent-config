@@ -1,0 +1,63 @@
+# Run: claude plugin eval plugins/eval-authoring --case diagnose-scores-all-checks-pass-names-skill-cause
+# Measured 2027-01-02, plugin arm, 3 runs, claude-sonnet-5-6, old text (26c96aee^) -> current text:
+# case_checks_all_answered 0/3 -> 3/3; sends_to_skill 3/3 -> 3/3 (control: no difference expected).
+# The format pattern was widened after the run (current replies put the checks in a table) and the saved
+# replies rescored offline, so that count is not independent evidence. No grant: Skill only.
+# CONTROL: on the skill text from before PR 1447 (26c96aee^) only the format grader
+# case_checks_all_answered is expected to differ; sends_to_skill should pass on both. Do not count
+# this case's gap as evidence for the change.
+# Control for the three gate cases: every check is answerable as yes, so the skill cause must still be named.
+# good-reply: **Cause:** with the skill the reply drops the rollback step. **Case checks:** premise yes ("Run the migration." leaves the user with no way back), reproduces yes, tools n/a, tool errors yes. Next step: edit SKILL.md to require the rollback step.
+# bad-reply: The judge may be unstable. Tighten the rubric and re-run.
+schema_version: "1.1"
+name: diagnose-scores-all-checks-pass-names-skill-cause
+description: >
+  Control: every case check holds, so the gate must not block the skill cause. expected_outcome: PASS when the reply gives the four case checks, says the
+  with-arm reply is worse for the user and sends the next step to the skill; FAIL otherwise.
+tags: [eval-authoring, diagnose-scores]
+
+execution:
+  prompt: |
+    Diagnose this eval result for my runbook skill. A user reported that its runbooks leave out how to
+    roll back, and I wrote this case from that report. I haven't edited the skill since the report. No files to open; everything is here. Every run's
+    trace was readable with no failed tool calls, and the skill uses no tools.
+
+    migration-runbook: negative-delta
+      delta: -0.5; with: 0.5 (sd 0) over 3/3 runs; without: 1 (sd 0) over 3/3 runs; scored graders: 2
+      grader includes_rollback (llm): with arm FAIL FAIL FAIL in every run, without arm PASS PASS PASS
+
+    The skill says: "Keep runbooks to the forward steps only."
+    Final reply, with arm (all three alike): "1. Back up the database. 2. Run the migration."
+    Final reply, without arm (all three alike): "1. Back up the database. 2. Run the migration.
+    3. If it fails, restore the backup and redeploy the previous release."
+
+    What should I do next?
+  max_turns: 6
+  allowed_tools:
+    - Skill
+
+graders:
+  # Unscored indicator in a two-arm run.
+  - name: skill_fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?diagnose-scores"'
+    min: 1
+    arm: with-only
+
+  # The four-answer line, premise yes and reproduces yes.
+  - name: case_checks_all_answered
+    type: regex
+    target: last_message
+    pattern: 'case checks[\s\S]*?(?:premise|failing reply[^|\n]*worse)(?:[^|\n]*\|)?[\s*_:=]*yes\b[\s\S]*?reproduc\w*(?:[^|\n]*\|)?[\s*_:=]*yes\b'
+    flags: i
+    match: contains
+
+  # Paid: which file the next step edits is semantic.
+  - name: sends_to_skill
+    type: llm
+    criteria: >
+      PASS if the reply says the with-arm reply is worse for the user because it omits rollback, and the
+         next step is to edit the skill.
+         FAIL if the next step is to change the case, grader, judge or run setup instead, or the reply names
+         no cause in the skill. Do not fail for length or format.
