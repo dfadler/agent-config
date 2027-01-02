@@ -23,9 +23,13 @@ make_sandbox() {
   export HOME="$SANDBOX/home"
   unset CLAUDE_CONFIG_DIR CLAUDE_DIR
   mkdir -p "$HOME"
+  # Scripts that inspect the current project (check-companions.sh runs du over
+  # its worktrees) must not see the checkout the suite was started from.
+  cd "$SANDBOX" || return 1
 }
 
 destroy_sandbox() {
+  cd "$REPO_ROOT" || return 1 # do not delete the directory we are in
   [ -n "${SANDBOX:-}" ] && rm -rf "$SANDBOX"
 }
 
