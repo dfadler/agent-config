@@ -7,6 +7,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -281,6 +282,36 @@ describe("main against a fixture tree", () => {
         '// import("../other/x.ts");\n/* import "../other/y.ts"; */\nconst s = `import("../other/z.ts")`;\nconst t = \'from "../other/w.ts"\';\n',
       );
       expect(check().tag).toBe("ok");
+    });
+
+    // The check skips parsing a file when its text alone shows no import can leave.
+    // Each of these is an import the parser sees and a careless text filter does not.
+    it.each([
+      ["a dot spelled as an escape", String.raw`import "\x2e./other/x.ts";`],
+      ["a slash spelled as an escape", String.raw`import "..\u{2f}other/x.ts";`],
+      ["a path broken over two lines", 'import "..\\\n/other/x.ts";'],
+      ["a template with no substitution", "await import(`../other/x.ts`);"],
+      ["a newline before the specifier", 'import(\n"../other/x.ts")'],
+      ["an unclosed string", 'import "../other/x.ts'],
+      ["a reserved word the parser skips", 'import(else.else, "../other/x.ts")'],
+      ["a method named import", 'x.import("./ok.ts"); import("../other/x.ts")'],
+    ])("rejects an import that leaves the plugin through %s", (_label, source) => {
+      put("plugins/demo/a.ts", `${source}\n`);
+      expect(failure()).toContain("imports '../other/x.ts'");
+    });
+
+    it("loads TypeScript only when a file needs parsing", () => {
+      const loaded = createRequire(import.meta.url).cache;
+      const typescript = () => Object.keys(loaded).filter((f) => f.endsWith("/typescript.js"));
+      for (const f of typescript()) Reflect.deleteProperty(loaded, f);
+
+      put("plugins/demo/a.ts", 'import { b } from "./b.ts";\nrun("../other/x.ts");\n');
+      expect(check().tag).toBe("ok");
+      expect(typescript()).toEqual([]);
+
+      put("plugins/demo/a.ts", 'import "../other/x.ts";\n');
+      expect(check().tag).not.toBe("ok");
+      expect(typescript()).toHaveLength(1);
     });
 
     it("ignores node_modules and non-source files", () => {
